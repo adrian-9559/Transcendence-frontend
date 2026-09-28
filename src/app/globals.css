@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+@theme {
+  --color-void: #000000;
+  --color-vector: #f2feff;
+  --color-vector-dim: #6e8f97;
+  --color-vector-mid: #3a5a62;
+  --color-vector-line: #0e333c;
+  --color-neon: #22e5ff;
+  --color-neon-soft: #8df4ff;
+  --color-neon-deep: #06414f;
+
+  --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-void);
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-void);
+  color: var(--color-vector);
+  font-family: var(--font-vector);
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-neon);
+  color: var(--color-void);
+}
+
+*:focus-visible {
+  outline: 1px solid var(--color-neon);
+  outline-offset: 3px;
+}
+
+@utility hud {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+@utility hud-label {
+  color: var(--color-vector-dim);
+  text-shadow: 0 0 10px rgba(34, 229, 255, 0.12);
+}
+
+@utility hud-value {
+  color: var(--color-vector);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility tracking-title {
+  letter-spacing: 0.3em;
+  font-weight: 300;
+}
+
+@utility wire {
+  border: 1px solid var(--color-vector-line);
+}
+
+@utility glow-text {
+  color: var(--color-neon);
+  text-shadow:
+    0 0 5px rgba(34, 229, 255, 0.55),
+    0 0 18px rgba(34, 229, 255, 0.28);
+}
+
+@utility glow-ring {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-neon) 40%, transparent),
+    0 0 24px -8px rgba(34, 229, 255, 0.55);
+}
+
+.mode-card {
+  flex: 1 1 0%;
+  min-width: 0;
+  text-align: left;
+  transition:
+    flex-grow 0.5s cubic-bezier(0.22, 0.7, 0.2, 1),
+    opacity 0.4s ease,
+    filter 0.4s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.mode-card:hover,
+.mode-card:focus-visible {
+  flex-grow: 1.45;
+  border-color: color-mix(in oklab, var(--color-neon) 55%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-neon) 45%, transparent),
+    0 0 40px -10px rgba(34, 229, 255, 0.7);
+}
+
+.mode-card[data-state="selected"] {
+  flex-grow: 2.1;
+  border-color: color-mix(in oklab, var(--color-neon) 80%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-neon) 60%, transparent),
+    0 0 46px -10px rgba(34, 229, 255, 0.8);
+}
+
+.mode-card[data-state="dimmed"] {
+  flex-grow: 0.9;
+  border-color: color-mix(in oklab, var(--color-vector-line) 70%, transparent);
+  box-shadow: none;
+}
+
+.mode-card[data-state="dimmed"],
+.mode-grid:has(.mode-card:hover) .mode-card:not(:hover),
+.mode-grid:has(.mode-card:focus-visible) .mode-card:not(:focus-visible) {
+  opacity: 0.24;
+  filter: grayscale(1) brightness(0.8);
+}
+
+.mode-scene {
+  transition:
+    opacity 0.4s ease,
+    filter 0.4s ease;
+}
+
+.mode-title {
+  transition:
+    color 0.35s ease,
+    text-shadow 0.35s ease;
+}
+
+.mode-card:hover .mode-title,
+.mode-card:focus-visible .mode-title,
+.mode-card[data-state="selected"] .mode-title {
+  color: var(--color-neon);
+  text-shadow:
+    0 0 6px rgba(34, 229, 255, 0.6),
+    0 0 24px rgba(34, 229, 255, 0.3);
+}
+
+.mode-play {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.mode-card:hover .mode-play,
+.mode-card:focus-visible .mode-play,
+.mode-card[data-state="selected"] .mode-play {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .mode-play {
+    opacity: 1;
+    transform: none;
+  }
+
+  .mode-card[data-state="dimmed"] {
+    opacity: 0.35;
+  }
+}
+
+@keyframes blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0.2;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@utility blink {
+  animation: blink 1.6s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink {
+    animation: none;
+  }
+
+  .mode-card,
+  .mode-play {
+    transition: none;
+  }
+}
