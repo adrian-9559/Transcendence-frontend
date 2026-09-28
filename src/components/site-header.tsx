@@ -4,6 +4,7 @@ type NavLink = { href: string; label: string; external?: boolean };
 
 const sections: NavLink[] = [
   { href: "/#game", label: "GAME" },
+  { href: "/leaderboard", label: "LEADERBOARD" },
   { href: "/achievements", label: "ACHIEVEMENTS" },
 ];
 
