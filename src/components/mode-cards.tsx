@@ -77,7 +77,7 @@ export function ModeCards({
                 <button
                   type="button"
                   onClick={() => onPlay(mode.id)}
-                  className="hud pointer-events-auto cursor-pointer relative border-2 border-neon bg-neon px-9 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-void shadow-[0_0_26px_rgba(34,229,255,0.6)] transition-colors duration-300 hover:bg-void hover:text-neon hover:shadow-[0_0_34px_rgba(34,229,255,0.95)]"
+                  className="hud pointer-events-auto cursor-pointer relative border-2 border-neon bg-neon px-9 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-void shadow-[0_0_26px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon hover:shadow-[0_0_34px_var(--glow-strong)]"
                 >
                   PLAY
                 </button>

@@ -22,7 +22,7 @@ function MetricList({ items }: { items: Metric[] }) {
           {item.level === undefined ? null : (
             <div className="h-px w-full bg-vector-line">
               <div
-                className="h-px bg-neon shadow-[0_0_6px_rgba(34,229,255,0.8)]"
+                className="glow-bar h-px bg-neon"
                 style={{ width: `${Math.round(item.level * 100)}%` }}
               />
             </div>

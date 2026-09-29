@@ -1,0 +1,213 @@
+"use client";
+
+import { themes } from "@/data/themes";
+import { EYE_LOOKS, EYE_SHAPES, type EyeLook, type EyeShape } from "@/data/eye";
+import { Watcher } from "@/components/eye-tracker";
+import { useSettings } from "@/components/settings-provider";
+
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="border border-vector-line">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line px-4 py-3">
+        <h2 className="hud glow-text">{title}</h2>
+        <p className="hud text-vector-mid">{hint}</p>
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+function ThemeSwatches() {
+  const { theme, setTheme } = useSettings();
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Color de tema"
+      className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
+    >
+      {themes.map((item) => {
+        const selected = item.id === theme;
+
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => setTheme(item.id)}
+            className={`hud flex cursor-pointer flex-col items-center gap-2 border px-3 py-3 transition-colors ${
+              selected
+                ? "border-neon bg-neon text-void"
+                : "border-vector-line text-vector-dim hover:border-neon/60 hover:text-neon"
+            }`}
+          >
+            <span
+              aria-hidden
+              className="h-6 w-6 rounded-full border border-white/15"
+              style={{ background: item.neon }}
+            />
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MotionToggle() {
+  const { reduceMotion, setReduceMotion } = useSettings();
+
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-6 border border-vector-line px-4 py-3 transition-colors hover:border-neon/60">
+      <span className="min-w-0">
+        <span className="hud block text-vector">REDUCIR MOVIMIENTO</span>
+        <span className="hud mt-1 block text-vector-mid">
+          DESACTIVA PARPADEO, TRANSICIONES Y DESPLAZAMIENTO SUAVE
+        </span>
+      </span>
+
+      <input
+        type="checkbox"
+        checked={reduceMotion}
+        onChange={(event) => setReduceMotion(event.target.checked)}
+        className="h-5 w-5 shrink-0 cursor-pointer accent-[var(--color-neon)]"
+      />
+    </label>
+  );
+}
+
+function Choice<T extends string>({
+  options,
+  value,
+  onChange,
+  columns,
+}: {
+  options: readonly T[];
+  value: T;
+  onChange: (value: T) => void;
+  columns: string;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      className={`grid gap-2 ${columns}`}
+    >
+      {options.map((option) => {
+        const selected = option === value;
+
+        return (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(option)}
+            className={`hud cursor-pointer border px-3 py-2 transition-colors ${
+              selected
+                ? "border-neon bg-neon text-void"
+                : "border-vector-line text-vector-dim hover:border-neon/60 hover:text-neon"
+            }`}
+          >
+            {option}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AccountMark() {
+  const { eyeShape, eyeLook, setEyeShape, setEyeLook } = useSettings();
+
+  return (
+    <Section
+      title="MARCA DE CUENTA"
+      hint="OJO QUE SIGUE EL CURSOR"
+    >
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+        {/* bigger than the dock's mark because this one is being
+            judged rather than used */}
+        <div className="eyt-preview shrink-0 self-center">
+          <Watcher size={120} shape={eyeShape} eyes={eyeLook} />
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-4">
+          <div className="space-y-2">
+            <p className="hud hud-label">FORMA</p>
+            <Choice
+              options={EYE_SHAPES}
+              value={eyeShape}
+              onChange={(next) => setEyeShape(next as EyeShape)}
+              columns="grid-cols-2 sm:grid-cols-3"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <p className="hud hud-label">OJOS</p>
+            <Choice
+              options={EYE_LOOKS}
+              value={eyeLook}
+              onChange={(next) => setEyeLook(next as EyeLook)}
+              columns="grid-cols-3"
+            />
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+export function SettingsPanel() {
+  const { theme, reduceMotion, reset } = useSettings();
+  const active = themes.find((item) => item.id === theme) ?? themes[0];
+
+  return (
+    <div className="space-y-6">
+      <Section title="COLOR DE TEMA" hint={`${themes.length} ACENTOS NEON`}>
+        <ThemeSwatches />
+      </Section>
+
+      <Section title="MOVIMIENTO" hint="ACCESIBILIDAD">
+        <MotionToggle />
+      </Section>
+
+      <AccountMark />
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          <div>
+            <dt className="hud hud-label">THEME</dt>
+            <dd className="hud glow-text mt-1">{active.label}</dd>
+          </div>
+          <div>
+            <dt className="hud hud-label">MOTION</dt>
+            <dd className="hud hud-value mt-1">
+              {reduceMotion ? "REDUCED" : "FULL"}
+            </dd>
+          </div>
+          <div>
+            <dt className="hud hud-label">STORAGE</dt>
+            <dd className="hud hud-value mt-1">LOCAL</dd>
+          </div>
+        </dl>
+
+        <button
+          type="button"
+          onClick={reset}
+          className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+        >
+          RESET DEFAULTS
+        </button>
+      </div>
+    </div>
+  );
+}

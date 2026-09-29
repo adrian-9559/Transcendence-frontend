@@ -165,7 +165,7 @@ export function Terrain({ className }: { className?: string }) {
         stroke="var(--color-neon)"
         strokeWidth={4}
         vectorEffect="non-scaling-stroke"
-        className="drop-shadow-[0_0_7px_rgba(34,229,255,0.55)]"
+        className="glow-drop"
       />
     </svg>
   );
@@ -191,7 +191,7 @@ export function Ridge({
         stroke="var(--color-neon)"
         strokeWidth={4}
         vectorEffect="non-scaling-stroke"
-        className="drop-shadow-[0_0_6px_rgba(34,229,255,0.5)]"
+        className="glow-drop"
       />
     </svg>
   );

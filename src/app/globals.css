@@ -13,7 +13,77 @@
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Paletas de tema. Cada selector re-declara las variables del acento sobre
+   `html`, que gana especificidad sobre el bloque `@theme` de arriba. Los
+   ajustes guardados en localStorage fijan `data-theme` antes del primer pintado. */
+html[data-theme="cyan"] {
+  --shadow-rgb: 34 229 255;
+  --color-neon: #22e5ff;
+  --color-neon-soft: #8df4ff;
+  --color-neon-deep: #06414f;
+  --color-vector-line: #0e333c;
+}
+
+html[data-theme="magenta"] {
+  --shadow-rgb: 255 43 214;
+  --color-neon: #ff2bd6;
+  --color-neon-soft: #ffa8f0;
+  --color-neon-deep: #4a0739;
+  --color-vector-line: #3c0a30;
+}
+
+html[data-theme="lime"] {
+  --shadow-rgb: 77 255 77;
+  --color-neon: #4dff4d;
+  --color-neon-soft: #bdffbd;
+  --color-neon-deep: #0d3a0d;
+  --color-vector-line: #0c2c0c;
+}
+
+html[data-theme="amber"] {
+  --shadow-rgb: 255 166 43;
+  --color-neon: #ffa62b;
+  --color-neon-soft: #ffd9a8;
+  --color-neon-deep: #452600;
+  --color-vector-line: #331c05;
+}
+
+html[data-theme="crimson"] {
+  --shadow-rgb: 255 45 61;
+  --color-neon: #ff2d3d;
+  --color-neon-soft: #ffa0a8;
+  --color-neon-deep: #45060d;
+  --color-vector-line: #33060b;
+}
+
+html[data-theme="violet"] {
+  --shadow-rgb: 157 77 255;
+  --color-neon: #9d4dff;
+  --color-neon-soft: #d9bcff;
+  --color-neon-deep: #2a0a4f;
+  --color-vector-line: #21093b;
+}
+
+html[data-theme="acid"] {
+  --shadow-rgb: 234 255 46;
+  --color-neon: #eaff2e;
+  --color-neon-soft: #f8ff9c;
+  --color-neon-deep: #3d3a05;
+  --color-vector-line: #2d2b05;
+}
+
+/* Derivadas del acento activo: se resuelven en el punto de uso, así que
+   basta con redefinir `--color-neon` para que toda la interfaz siga al tema. */
 html {
+  --glow-faint: color-mix(in oklab, var(--color-neon) 12%, transparent);
+  --glow-soft: color-mix(in oklab, var(--color-neon) 30%, transparent);
+  --glow-mid: color-mix(in oklab, var(--color-neon) 55%, transparent);
+  --glow-strong: color-mix(in oklab, var(--color-neon) 80%, transparent);
+
+  /* El color con el que la luna proyecta su sombra. Las paletas de arriba lo
+     redefinen por tema; este es el valor previo a que `data-theme` exista. */
+  --shadow-rgb: 34 229 255;
+
   background: var(--color-void);
   color-scheme: dark;
   scroll-behavior: smooth;
@@ -47,7 +117,7 @@ body {
 
 @utility hud-label {
   color: var(--color-vector-dim);
-  text-shadow: 0 0 10px rgba(34, 229, 255, 0.12);
+  text-shadow: 0 0 10px var(--glow-faint);
 }
 
 @utility hud-value {
@@ -67,14 +137,22 @@ body {
 @utility glow-text {
   color: var(--color-neon);
   text-shadow:
-    0 0 5px rgba(34, 229, 255, 0.55),
-    0 0 18px rgba(34, 229, 255, 0.28);
+    0 0 5px var(--glow-mid),
+    0 0 18px var(--glow-soft);
 }
 
 @utility glow-ring {
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--color-neon) 40%, transparent),
-    0 0 24px -8px rgba(34, 229, 255, 0.55);
+    0 0 24px -8px var(--glow-mid);
+}
+
+@utility glow-bar {
+  box-shadow: 0 0 6px var(--glow-strong);
+}
+
+@utility glow-drop {
+  filter: drop-shadow(0 0 7px var(--glow-mid));
 }
 
 .mode-card {
@@ -95,7 +173,7 @@ body {
   border-color: color-mix(in oklab, var(--color-neon) 55%, transparent);
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--color-neon) 45%, transparent),
-    0 0 40px -10px rgba(34, 229, 255, 0.7);
+    0 0 40px -10px color-mix(in oklab, var(--color-neon) 70%, transparent);
 }
 
 .mode-card[data-state="selected"] {
@@ -103,7 +181,7 @@ body {
   border-color: color-mix(in oklab, var(--color-neon) 80%, transparent);
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--color-neon) 60%, transparent),
-    0 0 46px -10px rgba(34, 229, 255, 0.8);
+    0 0 46px -10px var(--glow-strong);
 }
 
 .mode-card[data-state="dimmed"] {
@@ -136,8 +214,8 @@ body {
 .mode-card[data-state="selected"] .mode-title {
   color: var(--color-neon);
   text-shadow:
-    0 0 6px rgba(34, 229, 255, 0.6),
-    0 0 24px rgba(34, 229, 255, 0.3);
+    0 0 6px color-mix(in oklab, var(--color-neon) 60%, transparent),
+    0 0 24px var(--glow-soft);
 }
 
 .mode-play {
@@ -187,6 +265,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .blink {
     animation: none;
   }
@@ -195,4 +277,230 @@ body {
   .mode-play {
     transition: none;
   }
+}
+
+/* Interruptor de "reducir movimiento" de la página de ajustes. Combina con la
+   preferencia del sistema: basta con que cualquiera de los dos esté activo. */
+html[data-motion="reduced"] {
+  scroll-behavior: auto;
+}
+
+html[data-motion="reduced"] .blink {
+  animation: none;
+}
+
+html[data-motion="reduced"] .mode-card,
+html[data-motion="reduced"] .mode-play {
+  transition: none;
+}
+
+
+/* ══ magnifying dock ══════════════════════════════════════
+   The magnification is Bencho's MagnifyingDock (MIT —
+   bencho.dev/licence). What survives is the whole of what made
+   it worth copying: scale that falls off with distance from the
+   cursor rather than only on the hovered item, the raised cosine
+   that does the falling off, the bar reading the pointer instead
+   of the items, and the touch choosing on lift.
+
+   The material is not his. His dock is glass — backdrop-filter
+   frost, a gradient rim punched out of the border box with two
+   masks, a shadow that says the pane floats above the page. None
+   of that belongs here: this is a black page with hairline
+   vector strokes drawn on it, and a blurred pill sitting on top
+   reads as a phone UI laid over an arcade cabinet. So the bar is
+   made of the same stuff as every other panel in the project — a
+   wire hairline on the void, lit by the accent — and only the
+   behaviour is his. */
+
+.gdock {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  /* the extra bottom padding is the row the dots sit in */
+  padding: 10px 10px 16px;
+  color: var(--color-vector);
+  position: relative;
+  /* sideways is the dock's, up and down stays the page's — a
+     finger passing over this on the way down the wall is
+     scrolling, not picking. */
+  touch-action: pan-y;
+}
+
+/* no tile behind the icon: scaling a translucent rectangle over
+   glass is what made this look cheap. The glyph scales instead,
+   and SVG scales cleanly at any size. */
+.gdock-item {
+  position: relative;
+  /* as wide as its own name. Fixed-width boxes are how the labels
+     ended up printed on top of each other — a 48px item cannot
+     hold "ACHIEVEMENTS`, and the glyph does not care how wide the
+     box is as long as the centre stays put, which is the point
+     the nearest-centre hit test in the component relies on. */
+  width: auto;
+  min-width: 44px;
+  padding: 0 4px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  /* his 0.42 floor. Bencho sets it for a bright page, where a
+     recessed glyph reads as recessed; on black it reads as
+     broken, and the icons all but vanish. Lifted to 0.55 for the
+     same "not hovered" reading on a dark ground. */
+  opacity: 0.55;
+  display: grid; place-items: center;
+  cursor: pointer;
+  transition: opacity 220ms ease, color 220ms ease;}
+
+/* the magnification lives here, so the dot and the label keep
+   their own size and their own distance from the bar */
+.gdock-glyph {
+  display: grid; place-items: center;
+  transform-origin: center bottom;
+  transition: transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);}
+
+.gdock-item[data-near="1"] { opacity: 0.78; }
+
+.gdock-item[data-near="0"],
+.gdock-item[data-active="true"] { opacity: 1; color: var(--color-neon); }
+
+.gdock-item:focus-visible { outline: 1px solid var(--color-neon); outline-offset: 3px; }
+
+/* the running dot, the only persistent mark in the dock */
+.gdock-dot {
+  position: absolute;
+  /* inside the item, not slung underneath it. The glyph is
+     20px in a 44px box, so anything hung off the bottom edge
+     lands 17px from the mark it belongs to. */
+  left: 50%; bottom: 2px;
+  width: 3px; height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: var(--color-neon);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 240ms ease, transform 360ms cubic-bezier(0.28, 1.4, 0.36, 1);}
+
+.gdock-dot[data-on="true"] { opacity: 0.9; transform: scale(1); }
+
+/* The name sits under the glyph and stays put. It is a sibling of
+   .gdock-glyph, not a child, which is the whole reason the glyph
+   can lift and scale without dragging its own label with it — the
+   reason that split exists at all. It arrives as a hover tooltip
+   above the bar; here it is always there, because an arcade
+   panel labels its gauges rather than making you find out. */
+.gdock-label {
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-vector-mid);
+  white-space: nowrap;
+  transition: color 220ms ease;
+}
+
+.gdock-item[data-near="1"] .gdock-label { color: var(--color-vector-dim); }
+
+.gdock-item[data-near="0"] .gdock-label,
+.gdock-item[data-active="true"] .gdock-label { color: var(--color-neon); }
+
+/* ── the dock in this project's reduced-motion mode ──────────
+   The magnification itself is an inline transform the component
+   writes from JS, so CSS cannot switch it off; the component
+   reads the same setting and flattens magnify and lift to zero.
+   What is left to kill here is the movement around it. */
+html[data-motion="reduced"] .gdock-glyph,
+html[data-motion="reduced"] .gdock-item,
+html[data-motion="reduced"] .gdock-dot,
+html[data-motion="reduced"] .gdock-label {
+  transition: none;
+}
+
+@media (min-width: 640px) {
+  .gdock {
+    gap: 12px;
+    padding: 10px 18px 16px;
+  }
+
+  .gdock-item {
+    padding: 0 10px 12px;
+  }
+
+  .gdock-label {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+}
+
+/* ══ Eye tracker ═══════════════════════════════════════════
+   See components/eye-tracker.tsx. Bencho's, MIT —
+   bencho.dev/licence.
+
+   ── token map ─────────────────────────────────────────────
+     --fill-slab  -> --color-neon    the ball is this project's
+                                     accent, so it retints itself
+                                     with the theme; the eyes are
+                                     the void punched back out of
+                                     it, which is the same
+                                     inverted chip the buttons use
+     --fill-on    -> --color-void    see above
+     --ink        -> --color-vector  the page's own foreground
+     --bg         -> --color-void    the page's own ground
+
+   None of them is defined as a new global — all four are mapped,
+   and the mapping is what makes the ball follow /settings. */
+
+/* the frame holds the largest ball the Size knob allows, so the
+   wall never rescales it */
+.eyt {
+  --fill-slab: var(--color-neon);
+  --fill-on: var(--color-void);
+  --ink: var(--color-vector);
+  --bg: var(--color-void);
+
+  width: 200px;
+  height: 200px;
+  display: grid;
+  place-items: center;
+}
+
+.eyt-ball {
+  width: var(--eyt-size, 100px);
+  height: var(--eyt-size, 100px);
+  overflow: visible;
+}
+
+/* the ball is the Fill's own slab and the eyes its ink: white
+   with dark eyes on a light fill, near-black with light eyes on
+   a dark one */
+.eyt-body { fill: var(--fill-slab); }
+
+.eyt-eye { fill: var(--fill-on); }
+
+/* ── as the dock's account mark ─────────────────────────────
+   The frame above is sized for the largest ball the knob
+   allows, which at 200px is two orders of magnitude bigger than
+   anything a navigation bar can carry. These two rules bring it
+   down to a mark, scoped to the dock so the standalone
+   component keeps its own size. */
+.gdock .eyt {
+  width: 34px;
+  height: 34px;
+}
+
+.gdock .eyt-ball {
+  width: 26px;
+  height: 26px;
+}
+
+/* ── the eye tracker on the settings page ────────────────────
+   The live preview. Bigger than the dock's mark because it is
+   being judged, not used. */
+.eyt-preview {
+  --eyt-size: 120px;
+}
+
+.eyt-preview .eyt {
+  width: 132px;
+  height: 132px;
 }

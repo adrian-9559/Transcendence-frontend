@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani } from "next/font/google";
+import Script from "next/script";
+import { SettingsProvider } from "@/components/settings-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { settingsScript } from "@/lib/settings";
 import "./globals.css";
 
 const vector = Rajdhani({
@@ -30,13 +33,26 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // `data-theme` / `data-motion` los fija el script de abajo antes de hidratar,
+    // así que el servidor no puede conocerlos: se silencia el aviso de
+    // desajuste de atributos en <html>.
     <html
       lang="en"
       className={`${vector.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <Script
+          id="ll-settings"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: settingsScript }}
+        />
+      </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
-        <SiteHeader />
-        {children}
+        <SettingsProvider>
+          <SiteHeader />
+          {children}
+        </SettingsProvider>
         <SiteFooter />
       </body>
     </html>

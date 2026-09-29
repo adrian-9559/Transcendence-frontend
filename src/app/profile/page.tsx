@@ -18,6 +18,18 @@ const runs = [
   { mode: "ENDLESS", score: "00975", result: "LANDED", time: "3:41" },
 ];
 
+// Mismo template en la cabecera y en cada fila: es lo que garantiza que las
+// columnas caigan unas bajo otras en lugar de repartirse con justify-between.
+const runGrid =
+  "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)] items-center gap-x-4";
+
+const runColumns = [
+  { label: "MODE", align: "left" },
+  { label: "SCORE", align: "right" },
+  { label: "TIME", align: "right" },
+  { label: "RESULT", align: "right" },
+] as const;
+
 export default function ProfilePage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
@@ -32,7 +44,7 @@ export default function ProfilePage() {
                 fill="none"
                 stroke="var(--color-neon)"
                 strokeWidth="2"
-                className="drop-shadow-[0_0_6px_rgba(34,229,255,0.6)]"
+                className="glow-drop"
               />
               <path
                 d="M28 52 L40 26 L52 52 M33 44 H47"
@@ -77,21 +89,31 @@ export default function ProfilePage() {
           <h2 className="hud text-vector">RECENT RUNS</h2>
           <span className="hud text-vector-mid">LAST 4</span>
         </div>
+        <div className={`${runGrid} hud hud-label border-b border-vector-line pb-3`}>
+          {runColumns.map((column) => (
+            <span
+              key={column.label}
+              className={column.align === "right" ? "text-right" : "text-left"}
+            >
+              {column.label}
+            </span>
+          ))}
+        </div>
+
         <ul className="divide-y divide-vector-line">
           {runs.map((run) => (
-            <li
-              key={`${run.mode}-${run.time}`}
-              className="flex flex-wrap items-center justify-between gap-3 py-3"
-            >
-              <span className="hud text-vector">{run.mode}</span>
-              <span className="hud text-vector-dim tabular-nums">
-                {run.score} PTS
+            <li key={`${run.mode}-${run.time}`} className={`${runGrid} py-3`}>
+              <span className="hud truncate text-vector">{run.mode}</span>
+              <span className="hud text-right text-vector-dim tabular-nums">
+                {run.score}
               </span>
-              <span className="hud text-vector-mid tabular-nums">
+              <span className="hud text-right text-vector-mid tabular-nums">
                 {run.time}
               </span>
               <span
-                className={`hud ${run.result === "LANDED" ? "glow-text" : "text-vector-mid"}`}
+                className={`hud text-right ${
+                  run.result === "LANDED" ? "glow-text" : "text-vector-mid"
+                }`}
               >
                 {run.result}
               </span>

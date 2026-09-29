@@ -19,7 +19,7 @@ export default function AchievementsPage() {
 
       <div className="mb-10 h-px w-full bg-vector-line">
         <div
-          className="h-px bg-neon shadow-[0_0_8px_rgba(34,229,255,0.8)]"
+          className="h-px bg-neon shadow-[0_0_8px_var(--glow-strong)]"
           style={{ width: `${(unlocked / achievements.length) * 100}%` }}
         />
       </div>

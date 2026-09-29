@@ -83,7 +83,7 @@ export default function SignInPage() {
 
           <button
             type="submit"
-            className="hud mt-7 w-full cursor-pointer border-2 border-neon bg-neon py-3 font-semibold text-void shadow-[0_0_22px_rgba(34,229,255,0.5)] transition-colors duration-300 hover:bg-void hover:text-neon"
+            className="hud mt-7 w-full cursor-pointer border-2 border-neon bg-neon py-3 font-semibold text-void shadow-[0_0_22px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon"
           >
             {register ? "CREATE ACCOUNT" : "SIGN IN"}
           </button>
