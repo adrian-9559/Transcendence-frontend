@@ -60,21 +60,129 @@ const stillness = () =>
 const R = 50; /* the ball's radius, in the 100-unit viewBox */
 
 /* ── the eyes: a style, and where they rest ─────────────────
-   Every style is two rounded rectangles, the same size as each
-   other — the difference between styles is only their width,
-   height and corner — so they all ride the same sphere and
-   blink the same way. Any difference in SIZE between the two is
-   depth, worked out from the turn, never drawn in.
+   A style is three numbers — a width, a height and a corner
+   radius — and a GLYPH that turns them into an outline. Every eye
+   is drawn from the same three, and the pair is always the same
+   size: any difference in SIZE between the two is depth, worked
+   out from the turn, never drawn in.
+
+   The first three styles are rounded rectangles and nothing more,
+   which is all they ever were. The rest are shapes the settings
+   panel offers, and they take the same width and height for the
+   same reason: a style narrowed for depth or squashed by a blink
+   goes through one code path whatever it is drawn with.
 
    The face goes where you are: straight on, centred and level
    when you are on top of it, and it comes back to centre when
    the pointer leaves the window. */
 type Eye = { w: number; h: number; r: number };
+/** An eye's outline in eye-local units, for whatever width and height
+    it is handed. A path rather than an element per style, so the
+    per-frame write further down stays one attribute. */
+type Glyph = (w: number, h: number, r: number) => string;
+type Style = Eye & { glyph: Glyph; rule?: "evenodd" };
 
-const STYLES: Record<string, Eye> = {
-  Slant: { w: 9, h: 15, r: 4.5 },
-  Dots: { w: 11, h: 11, r: 5.5 },
-  Squares: { w: 12, h: 12, r: 3.5 },
+/* these are built by string, so the numbers are trimmed on the way
+   rather than left to fill an attribute with fifteen decimals */
+const n = (v: number) => `${Math.round(v * 100) / 100}`;
+
+/* the rounded rectangle, and the corner it is drawn with: a scale
+   would stretch the corner with the shape, which is the whole
+   reason the size is written as a size. Clamped to half the
+   shorter side, so a blink can never turn the corner inside out. */
+const rrect: Glyph = (w, h, r) => {
+  const c = Math.min(r, w / 2, h / 2);
+  const x = w / 2;
+  const y = h / 2;
+  const a = `${n(c)} ${n(c)} 0 0 1`;
+  return (
+    `M${n(-x + c)} ${n(-y)}H${n(x - c)}` +
+    `A${a} ${n(x)} ${n(-y + c)}V${n(y - c)}` +
+    `A${a} ${n(x - c)} ${n(y)}H${n(-x + c)}` +
+    `A${a} ${n(-x)} ${n(y - c)}V${n(-y + c)}` +
+    `A${a} ${n(-x + c)} ${n(-y)}Z`
+  );
+};
+
+/* a lens, pointed at both ends: the sleepy one */
+const almond: Glyph = (w, h) => {
+  const x = w / 2;
+  const y = h / 2;
+  return (
+    `M${n(-x)} 0C${n(-x)} ${n(-y)} ${n(x)} ${n(-y)} ${n(x)} 0` +
+    `C${n(x)} ${n(y)} ${n(-x)} ${n(y)} ${n(-x)} 0Z`
+  );
+};
+
+/* a ring: two circles, the inner one punched back out of the outer
+   one. The only style that needs a fill rule of its own. */
+const ring: Glyph = (w, h) => {
+  const o = Math.min(w, h) / 2;
+  const c = (r: number) =>
+    `M${n(-r)} 0A${n(r)} ${n(r)} 0 0 1 ${n(r)} 0A${n(r)} ${n(r)} 0 0 1 ${n(-r)} 0Z`;
+  return c(o) + c(o * 0.52);
+};
+
+/* a heart. The one glyph that is taller than it is wide, because the
+   point wants the room — and a blink squashes it, which is exactly
+   what a squashed heart should do. */
+const heart: Glyph = (w, h) => {
+  const x = w / 2;
+  const y = h / 2;
+  const p = (a: number, b: number) => `${n(a * x)} ${n(b * y)}`;
+  return (
+    `M0 ${n(y)}` +
+    `C${p(-0.45, 0.72)} ${p(-1, 0.34)} ${p(-1, -0.1)}` +
+    `C${p(-1, -0.86)} ${p(-0.48, -0.92)} ${p(-0.24, -0.4)}` +
+    `C${p(-0.1, -0.2)} ${p(-0.05, -0.1)} ${p(0, 0)}` +
+    `C${p(0.05, -0.1)} ${p(0.1, -0.2)} ${p(0.24, -0.4)}` +
+    `C${p(0.48, -0.92)} ${p(1, -0.86)} ${p(1, -0.1)}` +
+    `C${p(1, 0.34)} ${p(0.45, 0.72)} 0 ${n(y)}Z`
+  );
+};
+
+/* four points, four concave sides */
+const sparkle: Glyph = (w, h) => {
+  const x = w / 2;
+  const y = h / 2;
+  const k = 0.26;
+  return (
+    `M0 ${n(-y)}Q${n(k * x)} ${n(-k * y)} ${n(x)} 0` +
+    `Q${n(k * x)} ${n(k * y)} 0 ${n(y)}` +
+    `Q${n(-k * x)} ${n(k * y)} ${n(-x)} 0` +
+    `Q${n(-k * x)} ${n(-k * y)} 0 ${n(-y)}Z`
+  );
+};
+
+/* a rhombus */
+const diamond: Glyph = (w, h) =>
+  `M0 ${n(-h / 2)}L${n(w / 2)} 0L0 ${n(h / 2)}L${n(-w / 2)} 0Z`;
+
+/* a five-point star, drawn as the polygon it is: the spline that
+   softens the rest of the faces would only blur this one at the
+   fifteen units across it is drawn */
+const star: Glyph = (w, h) => {
+  const m = Math.min(w, h);
+  const r = m / 2;
+  const p: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = ((i / 10) * 360 - 90) * (Math.PI / 180);
+    const d = i % 2 ? 0.44 : 1;
+    p.push(`${n(Math.cos(a) * r * d * (w / m))} ${n(Math.sin(a) * r * d)}`);
+  }
+  return `M${p.join("L")}Z`;
+};
+
+const STYLES: Record<string, Style> = {
+  Slant: { w: 9, h: 15, r: 4.5, glyph: rrect },
+  Dots: { w: 11, h: 11, r: 5.5, glyph: rrect },
+  Squares: { w: 12, h: 12, r: 3.5, glyph: rrect },
+  Almonds: { w: 14, h: 16, r: 0, glyph: almond },
+  Rings: { w: 14, h: 14, r: 0, glyph: ring, rule: "evenodd" },
+  Hearts: { w: 15, h: 16, r: 0, glyph: heart },
+  Sparkles: { w: 15, h: 15, r: 0, glyph: sparkle },
+  Stars: { w: 15, h: 15, r: 0, glyph: star },
+  Diamonds: { w: 13, h: 13, r: 0, glyph: diamond },
 };
 /* half the gap between the eyes, as a fraction of the radius */
 const GAP = 0.19;
@@ -84,16 +192,27 @@ const TILT = 64;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-/* ── the body, in three shapes ──────────────────────────────
+/* ── the body, in twelve shapes ──────────────────────────────
    The eyes are worked out on a sphere whatever the body is, so
-   the turn reads the same on all three; the body is only the
+   the turn reads the same on all of them; the body is only the
    outline they are clipped to. The cube is a soft square, the
    pill lies on its side — both keep the eyes' resting spot
-   inside them. */
+   inside them.
+
+   ── and every one of them is star-shaped about the centre ──
+   The morph below reads a shape as one radius per angle, which
+   only works while a ray out from the middle crosses the outline
+   once. A lightning bolt or a cat's ear breaks that, so those are
+   not here: the new shapes are drawn to stay inside the rule
+   rather than checked afterwards. Everything also has to hold
+   together at the 26px the dock draws the mark, which is why a
+   star is a soft star and a heart carries a point rather than a
+   pair of lobes you cannot see. */
 const SHAPES: Record<string, string> = {
-  Ball: "M50 0 A50 50 0 1 1 49.99 0 Z",
-  /* a smaller circle, the same area as the hexagon, for the mark
-     that changes between the two */
+  /* a smaller circle — the same area as the hexagon, so the mark can
+     change between the two without appearing to grow. This, and the
+     cube below it, are what a shape name that is not in the map falls
+     back to; a shape that is not offered is not in the map either. */
   Circle: "M50 7 A43 43 0 1 1 49.99 7 Z",
   Cube: "M30 6 H70 A24 24 0 0 1 94 30 V70 A24 24 0 0 1 70 94 H30 A24 24 0 0 1 6 70 V30 A24 24 0 0 1 30 6 Z",
   Pill: "M34 17 H66 A33 33 0 0 1 66 83 H34 A33 33 0 0 1 34 17 Z",
@@ -101,6 +220,31 @@ const SHAPES: Record<string, string> = {
      on a flat side */
   Hexagon: "M59.53 8.50 L81.18 21.00 Q90.70 26.50 90.70 37.50 L90.70 62.50 Q90.70 73.50 81.18 79.00 L59.53 91.50 Q50.00 97.00 40.47 91.50 L18.82 79.00 Q9.30 73.50 9.30 62.50 L9.30 37.50 Q9.30 26.50 18.82 21.00 L40.47 8.50 Q50.00 3.00 59.53 8.50 Z",
   "Hex flat": "M91.50 59.53 L79.00 81.18 Q73.50 90.70 62.50 90.70 L37.50 90.70 Q26.50 90.70 21.00 81.18 L8.50 59.53 Q3.00 50.00 8.50 40.47 L21.00 18.82 Q26.50 9.30 37.50 9.30 L62.50 9.30 Q73.50 9.30 79.00 18.82 L91.50 40.47 Q97.00 50.00 91.50 59.53 Z",
+  /* five points, rounded off at the tips: drawn sharp it reads as
+     a sticker, and the inner radius is the smallest that still
+     leaves the eyes a body to sit in */
+  Star: "M50.00 1.00 C52.55 1.00 57.53 29.51 62.34 33.01 C67.16 36.51 95.81 32.43 96.60 34.86 C97.39 37.28 71.81 50.83 69.97 56.49 C68.13 62.15 80.87 88.14 78.80 89.64 C76.74 91.14 55.95 71.00 50.00 71.00 C44.05 71.00 23.26 91.14 21.20 89.64 C19.13 88.14 31.87 62.15 30.03 56.49 C28.19 50.83 2.61 37.28 3.40 34.86 C4.19 32.43 32.84 36.51 37.66 33.01 C42.47 29.51 47.45 1.00 50.00 1.00 Z",
+  /* a heart, and the only shape here with a corner sharp enough to
+     need a word for it */
+  Heart: "M50.00 92.00 C32.00 77.00 8.00 60.00 8.00 38.00 C8.00 16.00 29.00 6.00 40.00 18.00 C45.00 23.00 48.00 28.00 50.00 33.00 C52.00 28.00 55.00 23.00 60.00 18.00 C71.00 6.00 92.00 16.00 92.00 38.00 C92.00 60.00 68.00 77.00 50.00 92.00 Z",
+  /* six petals. The valleys between them are shallow enough to be
+     a flower rather than a gear, and deep enough that the spline
+     does not fill them in */
+  Flower: "M50.00 5.00 C53.68 5.00 57.48 24.30 63.00 27.48 C68.52 30.67 87.13 24.31 88.97 27.50 C90.81 30.69 76.00 43.63 76.00 50.00 C76.00 56.38 90.81 69.31 88.97 72.50 C87.13 75.69 68.52 69.33 63.00 72.52 C57.48 75.70 53.68 95.00 50.00 95.00 C46.32 95.00 42.52 75.70 37.00 72.52 C31.48 69.33 12.87 75.69 11.03 72.50 C9.19 69.31 24.00 56.38 24.00 50.00 C24.00 43.63 9.19 30.69 11.03 27.50 C12.87 24.31 31.48 30.67 37.00 27.48 C42.52 24.30 46.32 5.00 50.00 5.00 Z",
+  /* twelve shallow rays: a sun, and as round as anything here */
+  Sun: "M62.68 2.67 C65.24 3.36 67.75 12.91 70.50 14.49 C73.25 16.08 82.77 13.48 84.65 15.35 C86.52 17.23 83.92 26.75 85.51 29.50 C87.09 32.25 96.64 34.76 97.33 37.32 C98.02 39.88 91.00 46.83 91.00 50.00 C91.00 53.17 98.02 60.12 97.33 62.68 C96.64 65.24 87.09 67.75 85.51 70.50 C83.92 73.25 86.52 82.77 84.65 84.65 C82.77 86.52 73.25 83.92 70.50 85.51 C67.75 87.09 65.24 96.64 62.68 97.33 C60.12 98.02 53.17 91.00 50.00 91.00 C46.83 91.00 39.88 98.02 37.32 97.33 C34.76 96.64 32.25 87.09 29.50 85.51 C26.75 83.92 17.23 86.52 15.35 84.65 C13.48 82.77 16.08 73.25 14.49 70.50 C12.91 67.75 3.36 65.24 2.67 62.68 C1.98 60.12 9.00 53.17 9.00 50.00 C9.00 46.83 1.98 39.88 2.67 37.32 C3.36 34.76 12.91 32.25 14.49 29.50 C16.08 26.75 13.48 17.23 15.35 15.35 C17.23 13.48 26.75 16.08 29.50 14.49 C32.25 12.91 34.76 3.36 37.32 2.67 C39.88 1.98 46.83 9.00 50.00 9.00 C53.17 9.00 60.12 1.98 62.68 2.67 Z",
+  /* a diamond, soft at the points: the cube turned on its corner,
+     with the corners taken off so it is not a spike at 26px */
+  Diamond: "M50.00 1.00 C58.17 1.00 99.00 41.83 99.00 50.00 C99.00 58.17 58.17 99.00 50.00 99.00 C41.83 99.00 1.00 58.17 1.00 50.00 C1.00 41.83 41.83 1.00 50.00 1.00 Z",
+  /* an egg, standing up: an oval that is not a circle, which is a
+     harder thing to tell apart than it sounds until it is next to
+     one */
+  Egg: "M50.00 2.00 C57.33 2.00 66.00 6.67 72.00 12.00 C78.00 17.33 82.50 26.00 86.00 34.00 C89.50 42.00 92.67 52.33 93.00 60.00 C93.33 67.67 91.83 74.50 88.00 80.00 C84.17 85.50 76.33 90.17 70.00 93.00 C63.67 95.83 56.67 97.00 50.00 97.00 C43.33 97.00 36.33 95.83 30.00 93.00 C23.67 90.17 15.83 85.50 12.00 80.00 C8.17 74.50 6.67 67.67 7.00 60.00 C7.33 52.33 10.50 42.00 14.00 34.00 C17.50 26.00 22.00 17.33 28.00 12.00 C34.00 6.67 42.67 2.00 50.00 2.00 Z",
+  /* a ghost, which is the one shape here that is a character rather
+     than a face. The hem is three scallops rather than the four a
+     ghost is usually drawn with: a fourth is one pair of points too
+     many for the outline to stay single-valued. */
+  Ghost: "M50.00 5.00 C55.37 5.00 68.57 8.62 73.00 12.00 C77.43 15.38 86.02 28.17 88.00 34.00 C89.98 39.83 91.05 56.75 90.00 62.00 C88.95 67.25 81.80 78.07 79.00 79.00 C76.20 79.93 69.03 70.00 66.00 70.00 C62.97 70.00 56.03 79.00 53.00 79.00 C49.97 79.00 43.03 70.00 40.00 70.00 C36.97 70.00 30.03 79.00 27.00 79.00 C23.97 79.00 15.98 71.98 14.00 70.00 C12.02 68.02 10.23 66.20 10.00 62.00 C9.77 57.80 10.02 39.83 12.00 34.00 C13.98 28.17 22.57 15.38 27.00 12.00 C31.43 8.62 44.63 5.00 50.00 5.00 Z",
 };
 
 /* ── morphing between shapes ────────────────────────────────
@@ -124,7 +268,7 @@ function measure(shape: string): number[] {
   svg.setAttribute("viewBox", "0 0 100 100");
   svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
   const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", SHAPES[shape] ?? SHAPES.Ball);
+  path.setAttribute("d", SHAPES[shape] ?? SHAPES.Cube);
   svg.appendChild(path);
   document.body.appendChild(svg);
   const pt = svg.createSVGPoint();
@@ -150,8 +294,7 @@ function outline(r: number[]): string {
   r.forEach((v, i) => {
     const a = (i / r.length) * Math.PI * 2 - Math.PI / 2;
     d += `${i ? "L" : "M"}${(50 + Math.cos(a) * v).toFixed(2)} ${(50 + Math.sin(a) * v).toFixed(2)}`;
-  });
-  return d + "Z";
+  });  return d + "Z";
 }
 
 export function Watcher({
@@ -211,6 +354,7 @@ export function Watcher({
     w: base.w * eyeScale * eyeWidth,
     h: base.h * eyeScale * eyeHeight,
     r: base.r * eyeScale * eyeWidth * eyeRound,
+    glyph: base.glyph,
   };
   const eyeNow = useRef(eye);
 
@@ -273,20 +417,15 @@ export function Watcher({
         /* ── the size is written as a size, never as a scale ──
            A scale stretches the corner with the shape: an eye
            narrowed for depth or squashed by a blink had elliptical
-           corners, rounder on one side than the other. Writing the
-           width and height directly keeps every corner the same
-           radius, clamped so it never exceeds half a side. */
+           corners, rounder on one side than the other. The glyph is
+           handed the width and the height and draws the outline it
+           wants, so every corner is still the corner the style
+           asked for, clamped inside its own box. */
         const e0 = eyeNow.current;
         const w = e0.w * sx;
         const h = Math.max(0.6, e0.h * k * lid);
-        const rect = g.firstElementChild as SVGRectElement | null;
-        if (rect) {
-          rect.setAttribute("x", (-w / 2).toFixed(2));
-          rect.setAttribute("y", (-h / 2).toFixed(2));
-          rect.setAttribute("width", w.toFixed(2));
-          rect.setAttribute("height", h.toFixed(2));
-          rect.setAttribute("rx", Math.min(e0.r, w / 2, h / 2).toFixed(2));
-        }
+        const path = g.firstElementChild as SVGPathElement | null;
+        path?.setAttribute("d", e0.glyph(w, h, e0.r));
         g.setAttribute(
           "transform",
           `translate(${(50 + x1 * R).toFixed(2)} ${(50 + y2 * R).toFixed(2)}) rotate(${tilt.toFixed(2)})`,
@@ -381,7 +520,7 @@ export function Watcher({
   }, [still, idle, within]);
 
   const s = clamp(size, 16, 180);
-  const body = SHAPES[shape] ?? SHAPES.Ball;
+  const body = SHAPES[shape] ?? SHAPES.Cube;
   const clip = `eyt-clip-${useId().replace(/:/g, "")}`;
 
   /* ── a change of shape is a morph, not a swap ─────────────
@@ -429,7 +568,7 @@ export function Watcher({
       ref={box}
       style={{ "--eyt-size": `${s}px` } as React.CSSProperties}
       role="img"
-      aria-label="A ball with two eyes that follows the cursor"
+      aria-label="A shape with two eyes that follows the cursor"
     >
       <svg className="eyt-ball" viewBox="0 0 100 100">
         <defs>
@@ -449,19 +588,55 @@ export function Watcher({
         <path ref={bodyEl} className="eyt-body" d={body} />
         <g clipPath={`url(#${clip})`}>
         {[0, 1].map((i) => (
-          <g key={i} ref={(n) => { eyes.current[i] = n; }}>
-            <rect
+          <g key={i} ref={(el) => { eyes.current[i] = el; }}>
+            <path
               className="eyt-eye"
-              x={-eye.w / 2}
-              y={-eye.h / 2}
-              width={eye.w}
-              height={eye.h}
-              rx={eye.r}
+              fillRule={base.rule}
+              d={eye.glyph(eye.w, eye.h, eye.r)}
             />
           </g>
         ))}
         </g>
       </svg>
     </div>
+  );
+}
+
+/* ── the marks themselves, still ───────────────────────────
+   The settings panel is a grid of these. A shape you can see is
+   a shape you can pick, and a dozen names in a dozen buttons
+   is not a choice, it is a list — so each button carries the
+   outline it turns the watcher into, at the size it is written
+   at, in the colour the button is already in.
+
+   Both are drawn once and never touched again: no spring, no
+   pointer, no clip. Just the geometry, so that the geometry
+   only ever has one home. */
+export function ShapeMark({ shape, className }: { shape: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={className}>
+      <path d={SHAPES[shape] ?? SHAPES.Cube} fill="currentColor" />
+    </svg>
+  );
+}
+
+export function EyeMark({ look, className }: { look: string; className?: string }) {
+  const s = STYLES[look] ?? STYLES.Slant;
+  const d = s.glyph(s.w, s.h, s.r);
+  const off = GAP * R;
+  /* the square the pair fills, so the panel does not have to know
+     either the gap or how wide the style is drawn */
+  const box = off + s.w / 2;
+
+  return (
+    <svg
+      viewBox={`${-box} ${-box} ${box * 2} ${box * 2}`}
+      aria-hidden="true"
+      className={className}
+    >
+      {[-off, off].map((x) => (
+        <path key={x} d={d} fill="currentColor" fillRule={s.rule} transform={`translate(${x} 0)`} />
+      ))}
+    </svg>
   );
 }
