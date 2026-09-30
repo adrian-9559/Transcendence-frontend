@@ -215,16 +215,21 @@ const SHAPES: Record<string, string> = {
   Hexagon: "M59.53 8.50 L81.18 21.00 Q90.70 26.50 90.70 37.50 L90.70 62.50 Q90.70 73.50 81.18 79.00 L59.53 91.50 Q50.00 97.00 40.47 91.50 L18.82 79.00 Q9.30 73.50 9.30 62.50 L9.30 37.50 Q9.30 26.50 18.82 21.00 L40.47 8.50 Q50.00 3.00 59.53 8.50 Z",
   "Hex flat": "M91.50 59.53 L79.00 81.18 Q73.50 90.70 62.50 90.70 L37.50 90.70 Q26.50 90.70 21.00 81.18 L8.50 59.53 Q3.00 50.00 8.50 40.47 L21.00 18.82 Q26.50 9.30 37.50 9.30 L62.50 9.30 Q73.50 9.30 79.00 18.82 L91.50 40.47 Q97.00 50.00 91.50 59.53 Z",
   /* five points, rounded off at the tips: drawn sharp it reads as
-     a sticker, and the inner radius is the smallest that still
-     leaves the eyes a body to sit in */
-  Star: "M50.00 1.00 C52.55 1.00 57.53 29.51 62.34 33.01 C67.16 36.51 95.81 32.43 96.60 34.86 C97.39 37.28 71.81 50.83 69.97 56.49 C68.13 62.15 80.87 88.14 78.80 89.64 C76.74 91.14 55.95 71.00 50.00 71.00 C44.05 71.00 23.26 91.14 21.20 89.64 C19.13 88.14 31.87 62.15 30.03 56.49 C28.19 50.83 2.61 37.28 3.40 34.86 C4.19 32.43 32.84 36.51 37.66 33.01 C42.47 29.51 47.45 1.00 50.00 1.00 Z",
+     a sticker. The valleys between them sit at 27 rather than the
+     21 a pointy star wants, because the eyes travel out to the
+     ball's rim and a valley that deep is narrower than an eye —
+     the pair would be clipped out of the shape entirely. Fatter
+     points, and there is a face left to look out of. */
+  Star: "M50.00 1.00 C55.29 1.00 58.10 22.51 65.87 28.16 C73.64 33.80 94.97 29.83 96.60 34.86 C98.24 39.89 78.65 49.21 75.68 58.34 C72.71 67.47 83.08 86.53 78.80 89.64 C74.52 92.75 59.60 77.00 50.00 77.00 C40.40 77.00 25.48 92.75 21.20 89.64 C16.92 86.53 27.29 67.47 24.32 58.34 C21.35 49.21 1.76 39.89 3.40 34.86 C5.03 29.83 26.36 33.80 34.13 28.16 C41.90 22.51 44.71 1.00 50.00 1.00 Z",
   /* a heart, and the only shape here with a corner sharp enough to
      need a word for it */
   Heart: "M50.00 92.00 C32.00 77.00 8.00 60.00 8.00 38.00 C8.00 16.00 29.00 6.00 40.00 18.00 C45.00 23.00 48.00 28.00 50.00 33.00 C52.00 28.00 55.00 23.00 60.00 18.00 C71.00 6.00 92.00 16.00 92.00 38.00 C92.00 60.00 68.00 77.00 50.00 92.00 Z",
-  /* six petals. The valleys between them are shallow enough to be
-     a flower rather than a gear, and deep enough that the spline
-     does not fill them in */
-  Flower: "M50.00 5.00 C53.68 5.00 57.48 24.30 63.00 27.48 C68.52 30.67 87.13 24.31 88.97 27.50 C90.81 30.69 76.00 43.63 76.00 50.00 C76.00 56.38 90.81 69.31 88.97 72.50 C87.13 75.69 68.52 69.33 63.00 72.52 C57.48 75.70 53.68 95.00 50.00 95.00 C46.32 95.00 42.52 75.70 37.00 72.52 C31.48 69.33 12.87 75.69 11.03 72.50 C9.19 69.31 24.00 56.38 24.00 50.00 C24.00 43.63 9.19 30.69 11.03 27.50 C12.87 24.31 31.48 30.67 37.00 27.48 C42.52 24.30 46.32 5.00 50.00 5.00 Z",
+  /* six petals. The valleys between them sit at 30: shallow enough
+     to be a flower rather than a gear, and deep enough for the
+     spline not to fill them in, and — the same reason as the star's
+     — wide enough to still hold an eye when the pair turns that
+     way. */
+  Flower: "M50.00 5.00 C55.00 5.00 58.50 20.27 65.00 24.02 C71.50 27.77 86.47 23.17 88.97 27.50 C91.47 31.83 80.00 42.50 80.00 50.00 C80.00 57.50 91.47 68.17 88.97 72.50 C86.47 76.83 71.50 72.23 65.00 75.98 C58.50 79.73 55.00 95.00 50.00 95.00 C45.00 95.00 41.50 79.73 35.00 75.98 C28.50 72.23 13.53 76.83 11.03 72.50 C8.53 68.17 20.00 57.50 20.00 50.00 C20.00 42.50 8.53 31.83 11.03 27.50 C13.53 23.17 28.50 27.77 35.00 24.02 C41.50 20.27 45.00 5.00 50.00 5.00 Z",
   /* twelve shallow rays: a sun, and as round as anything here */
   Sun: "M62.68 2.67 C65.24 3.36 67.75 12.91 70.50 14.49 C73.25 16.08 82.77 13.48 84.65 15.35 C86.52 17.23 83.92 26.75 85.51 29.50 C87.09 32.25 96.64 34.76 97.33 37.32 C98.02 39.88 91.00 46.83 91.00 50.00 C91.00 53.17 98.02 60.12 97.33 62.68 C96.64 65.24 87.09 67.75 85.51 70.50 C83.92 73.25 86.52 82.77 84.65 84.65 C82.77 86.52 73.25 83.92 70.50 85.51 C67.75 87.09 65.24 96.64 62.68 97.33 C60.12 98.02 53.17 91.00 50.00 91.00 C46.83 91.00 39.88 98.02 37.32 97.33 C34.76 96.64 32.25 87.09 29.50 85.51 C26.75 83.92 17.23 86.52 15.35 84.65 C13.48 82.77 16.08 73.25 14.49 70.50 C12.91 67.75 3.36 65.24 2.67 62.68 C1.98 60.12 9.00 53.17 9.00 50.00 C9.00 46.83 1.98 39.88 2.67 37.32 C3.36 34.76 12.91 32.25 14.49 29.50 C16.08 26.75 13.48 17.23 15.35 15.35 C17.23 13.48 26.75 16.08 29.50 14.49 C32.25 12.91 34.76 3.36 37.32 2.67 C39.88 1.98 46.83 9.00 50.00 9.00 C53.17 9.00 60.12 1.98 62.68 2.67 Z",
   /* a diamond, soft at the points: the cube turned on its corner,
@@ -291,6 +296,22 @@ function outline(r: number[]): string {
   });  return d + "Z";
 }
 
+/* the shape's own radius in the direction of an angle. The rays are
+   the same ones measured() casts and outline() draws back, spaced
+   evenly from straight up, so the angle is a straight index into
+   them — and it is read between two of them, not snapped to one,
+   or an eye travelling round would step in 3-degree jumps. */
+function radiusAt(r: number[], a: number): number {
+  const n = r.length;
+  const f = ((a + Math.PI / 2) / (Math.PI * 2)) * n;
+  const i = Math.floor(f);
+  /* wrapped both ways: an angle of -PI gives a negative index, and
+     JS leaves the sign on a remainder */
+  const at = (k: number) => r[((k % n) + n) % n];
+  const lo = at(i);
+  return lo + (at(i + 1) - lo) * (f - i);
+}
+
 export function Watcher({
   /* how far the ball turns toward the pointer, 0..100 */
   follow = 60,
@@ -351,6 +372,13 @@ export function Watcher({
     glyph: base.glyph,
   };
   const eyeNow = useRef(eye);
+  /* the outline as it stands: the morph below eases it between two
+     shapes, and the eyes stop against it so that neither one is
+     ever clipped out of the shape it is drawn on */
+  const bodyEl = useRef<SVGPathElement>(null);
+  const clipEl = useRef<SVGPathElement>(null);
+  const shown = useRef<number[] | null>(null);
+  const from = useRef(shape);
 
   useLayoutEffect(() => {
     knobs.current = { follow, bounce, eyeScale };
@@ -393,9 +421,23 @@ export function Watcher({
       /* bigger eyes stand a little further apart */
       const g0 = GAP * Math.max(1, knobs.current.eyeScale * 0.8);
 
-      [-g0, g0].forEach((x0, i) => {
-        const g = eyes.current[i];
-        if (!g) return;
+      /* ── the eyes stop at the shape, not at the ball ─────────
+         A full turn carries an eye out to radius 47, but the
+         outline it is clipped to is not a circle — a star's valley
+         is at 27, a heart's notch at 17 — and an eye that far out
+         is sliced off by the clip and gone. The outline already
+         carries one radius per ray, measured above for the morph,
+         so the pair is drawn in until the outer eye's own edge
+         reaches the edge that is really there: it runs out of face
+         at the valley and waits there, which is what an eye does.
+
+         ONE factor for both, and the gap between them survives it.
+         Each on its own limit would slide them together as the pull
+         grew, and at a hard look right they would land on the same
+         spot and read as one eye. */
+      const e0 = eyeNow.current;
+      const skin = shown.current;
+      const p = [-g0, g0].map((x0) => {
         /* the eye as a point on the unit sphere, either side of
            the front, turned with the ball */
         const z0 = Math.sqrt(1 - x0 * x0);
@@ -408,23 +450,48 @@ export function Watcher({
         const near = clamp(z2, 0, 1);
         const k = 0.45 + 0.55 * near;
         const sx = k * (0.7 + 0.3 * near);
-        /* ── the size is written as a size, never as a scale ──
-           A scale stretches the corner with the shape: an eye
-           narrowed for depth or squashed by a blink had elliptical
-           corners, rounder on one side than the other. The glyph is
-           handed the width and the height and draws the outline it
-           wants, so every corner is still the corner the style
-           asked for, clamped inside its own box. */
-        const e0 = eyeNow.current;
-        const w = e0.w * sx;
-        const h = Math.max(0.6, e0.h * k * lid);
+        return {
+          x: x1 * R,
+          y: y2 * R,
+          z: z2,
+          /* ── the size is written as a size, never as a scale ──
+             A scale stretches the corner with the shape: an eye
+             narrowed for depth or squashed by a blink had elliptical
+             corners, rounder on one side than the other. The glyph is
+             handed the width and the height and draws the outline it
+             wants, so every corner is still the corner the style
+             asked for, clamped inside its own box. */
+          w: e0.w * sx,
+          h: Math.max(0.6, e0.h * k * lid),
+        };
+      });
+
+      let pull = 1;
+      if (skin) {
+        for (const e of p) {
+          const d = Math.hypot(e.x, e.y);
+          if (d < 0.01) continue;
+          const a = Math.atan2(e.y, e.x);
+          /* this eye's own corner, in the direction it is looking —
+             its far corners swing much wider than its near ones, and
+             it is the wide one that would cross the outline */
+          const corner = (e.w * Math.abs(Math.cos(a)) + e.h * Math.abs(Math.sin(a))) / 2;
+          /* the last unit is left as a hair of daylight, so a
+             foreshortened eye is not shaved by the clip */
+          pull = Math.min(pull, Math.max(0, radiusAt(skin, a) - corner - 1) / d);
+        }
+      }
+
+      p.forEach((e, i) => {
+        const g = eyes.current[i];
+        if (!g) return;
         const path = g.firstElementChild as SVGPathElement | null;
-        path?.setAttribute("d", e0.glyph(w, h, e0.r));
+        path?.setAttribute("d", e0.glyph(e.w, e.h, e0.r));
         g.setAttribute(
           "transform",
-          `translate(${(50 + x1 * R).toFixed(2)} ${(50 + y2 * R).toFixed(2)}) rotate(${tilt.toFixed(2)})`,
+          `translate(${(50 + e.x * pull).toFixed(2)} ${(50 + e.y * pull).toFixed(2)}) rotate(${tilt.toFixed(2)})`,
         );
-        g.style.opacity = z2 < 0.05 ? "0" : "1";
+        g.style.opacity = e.z < 0.05 ? "0" : "1";
       });
     };
 
@@ -522,14 +589,15 @@ export function Watcher({
      after that eases the outline across in about half a second,
      with a little overshoot so it lands. Both the body and the
      clip the eyes sit in are written each frame. */
-  const bodyEl = useRef<SVGPathElement>(null);
-  const clipEl = useRef<SVGPathElement>(null);
-  const shown = useRef<number[] | null>(null);
-  const from = useRef(shape);
   useLayoutEffect(() => {
-    if (from.current === shape) return;
-    const start = shown.current ?? measure(from.current);
     const end = measure(shape);
+    if (from.current === shape) {
+      /* the first shape never morphs from anything, but the eyes
+         still need its outline to stop against */
+      if (!shown.current) shown.current = end;
+      return;
+    }
+    const start = shown.current ?? measure(from.current);
     from.current = shape;
     if (still) {
       shown.current = end;
