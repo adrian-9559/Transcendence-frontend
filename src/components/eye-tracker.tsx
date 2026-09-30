@@ -338,6 +338,16 @@ export function Watcher({
      is the card it sits in; here that is the header bar, or the
      watcher itself if it is not in one. */
   within,
+  /* how far off its own centre the pointer may be and still count
+     as near, in pixels. The look BUILDS across this distance: at
+     a tenth of it the face has barely turned, at its far end it is
+     looking straight at you. Left out, it is measured off the
+     frame — but off its SHORT side, which is right for a square
+     and wrong for a bar: a header is five hundred wide and eighty
+     tall, so the short side hands back sixty pixels and the eyes
+     are at full deflection a thumb away, which is no range at all.
+     A wide frame wants the number written down. */
+  reach,
 }: {
   follow?: number;
   bounce?: number;
@@ -350,6 +360,7 @@ export function Watcher({
   eyeHeight?: number;
   idle?: boolean;
   within?: string;
+  reach?: number;
 } = {}) {
   const { reduceMotion } = useSettings();
   /* the system's own preference, or this project's switch in
@@ -542,8 +553,11 @@ export function Watcher({
       const dx = e.clientX - (r.left + r.width / 2);
       const dy = e.clientY - (r.top + r.height / 2);
       const d = Math.hypot(dx, dy) || 1;
-      const reach = Math.max(60, Math.min(f.width, f.height) * 0.28);
-      const far = Math.min(0.85, Math.tanh(d / reach) * (clamp(knobs.current.follow, 0, 100) / 100) * 1.5);
+      /* the distance the look is spread over, written out when
+         there is a number for it and taken from the frame's short
+         side otherwise — see `reach` above */
+      const span = reach ?? Math.max(60, Math.min(f.width, f.height) * 0.28);
+      const far = Math.min(0.85, Math.tanh(d / span) * (clamp(knobs.current.follow, 0, 100) / 100) * 1.5);
       t.tx = (dx / d) * far;
       t.ty = (dy / d) * far;
     };
@@ -578,7 +592,7 @@ export function Watcher({
       window.removeEventListener("pointermove", aim);
       document.documentElement.removeEventListener("pointerleave", rest);
     };
-  }, [still, idle, within]);
+  }, [still, idle, within, reach]);
 
   const s = clamp(size, 16, 180);
   const body = SHAPES[shape] ?? SHAPES.Cube;

@@ -35,9 +35,20 @@ function useDockItems(): Item[] {
          `within` names the region the tracker reacts to — the
          header — because the default would be its own 34px frame,
          where the eyes would only move when the cursor was already
-         touching it. */
+         touching it.
+
+         `reach` is that mark's own, for the same reason and then
+         some. Measured off the header it comes out at sixty pixels
+         — the header is tall enough to be a bar and not a box —
+         and sixty pixels is a hard snap: the eyes are at full
+         deflection before the cursor has cleared the next item
+         along, so a sweep across the dock reads as the face
+         flicking to each side rather than following you. Five
+         hundred and twenty spreads the whole turn across the bar's
+         width, so the gaze arrives gradually and is aimed at you
+         by the time you reach either end. */
       icon: pilot ? (
-        <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" />
+        <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
       ) : (
         <User size={20} strokeWidth={2} />
       ),
