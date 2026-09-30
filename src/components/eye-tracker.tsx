@@ -104,16 +104,6 @@ const rrect: Glyph = (w, h, r) => {
   );
 };
 
-/* a lens, pointed at both ends: the sleepy one */
-const almond: Glyph = (w, h) => {
-  const x = w / 2;
-  const y = h / 2;
-  return (
-    `M${n(-x)} 0C${n(-x)} ${n(-y)} ${n(x)} ${n(-y)} ${n(x)} 0` +
-    `C${n(x)} ${n(y)} ${n(-x)} ${n(y)} ${n(-x)} 0Z`
-  );
-};
-
 /* a ring: two circles, the inner one punched back out of the outer
    one. The only style that needs a fill rule of its own. */
 const ring: Glyph = (w, h) => {
@@ -177,7 +167,11 @@ const STYLES: Record<string, Style> = {
   Slant: { w: 9, h: 15, r: 4.5, glyph: rrect },
   Dots: { w: 11, h: 11, r: 5.5, glyph: rrect },
   Squares: { w: 12, h: 12, r: 3.5, glyph: rrect },
-  Almonds: { w: 14, h: 16, r: 0, glyph: almond },
+  /* Slant on its side: the same three numbers the other way round, so the
+     pair reads as a sleepy gaze rather than a lens stood on end — and
+     neither of the two is mistakable for the dots or the squares, which
+     is the whole job of having two rounded rectangles in a list */
+  Almonds: { w: 15, h: 9, r: 4.5, glyph: rrect },
   Rings: { w: 14, h: 14, r: 0, glyph: ring, rule: "evenodd" },
   Hearts: { w: 15, h: 16, r: 0, glyph: heart },
   Sparkles: { w: 15, h: 15, r: 0, glyph: sparkle },
