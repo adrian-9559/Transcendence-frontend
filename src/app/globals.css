@@ -166,6 +166,72 @@ body {
   filter: drop-shadow(0 0 7px var(--glow-mid));
 }
 
+/* ── las tarjetas que se eligen ───────────────────────────────
+   Dos usos con la misma cara: los siete acentos de COLOR DE TEMA y
+   cada opción de FORMA y OJOS.
+
+   Cada tarjeta se ilumina con `--sw`, que por defecto es el acento
+   activo y que las de tema sobrescriben con el suyo: con CIAN
+   aplicado, pasar por encima de LIMA tiene que encender la tarjeta en
+   lima, que es lo que estás mirando. Por eso el color va en una
+   variable y no en una clase condicional: el botón que dibuja la
+   tarjeta pone su tono, y estas reglas no saben nada de paletas.
+
+   Y la elegida no se rellena de su color sino de un velo de él: al
+   revés, el círculo de muestra y la marca — que son ese mismo color —
+   se perdían sobre el fondo opaco. */
+.pick-card {
+  --sw: var(--color-neon);
+  --sw-wash: color-mix(in oklab, var(--sw) 12%, transparent);
+  --sw-edge: color-mix(in oklab, var(--sw) 55%, transparent);
+  --sw-edge-on: color-mix(in oklab, var(--sw) 85%, transparent);
+  --sw-halo: color-mix(in oklab, var(--sw) 65%, transparent);
+  border-color: var(--color-vector-line);
+  background-color: transparent;
+  color: var(--color-vector-dim);
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.pick-card:hover,
+.pick-card:focus-visible {
+  border-color: var(--sw-edge);
+  outline-color: var(--sw);
+  background-color: var(--sw-wash);
+  color: var(--sw);
+}
+
+.pick-card[data-state="selected"] {
+  border-color: var(--sw-edge-on);
+  background-color: color-mix(in oklab, var(--sw) 22%, transparent);
+  color: var(--sw);
+  box-shadow: 0 0 22px -10px var(--sw-halo);
+}
+
+/* la muestra que lleva la tarjeta encima — el círculo de un acento, la
+   marca de una forma — se enciende con ella, en halo y no en relleno */
+.pick-card .swatch-dot,
+.pick-card > svg {
+  transition:
+    box-shadow 0.25s ease,
+    filter 0.25s ease;
+}
+
+.pick-card:hover .swatch-dot,
+.pick-card:focus-visible .swatch-dot,
+.pick-card[data-state="selected"] .swatch-dot {
+  box-shadow: 0 0 12px -3px var(--sw-halo);
+}
+
+.pick-card:hover > svg,
+.pick-card:focus-visible > svg,
+.pick-card[data-state="selected"] > svg {
+  filter: drop-shadow(0 0 7px var(--sw-halo));
+}
+
 .mode-card {
   flex: 1 1 0%;
   min-width: 0;
