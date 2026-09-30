@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { signIn } from "@/lib/session";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -28,6 +29,10 @@ export default function SignInPage() {
           className="mt-6"
           onSubmit={(event) => {
             event.preventDefault();
+            /* El nombre de llamada solo se pide al registrarse, así
+               que al entrar con una cuenta ya creada la sesión se
+               abre con el correo. */
+            signIn(callsign || email);
             router.push("/profile");
           }}
         >

@@ -5,6 +5,11 @@
   --color-vector: #f2feff;
   --color-vector-dim: #6e8f97;
   --color-vector-mid: #3a5a62;
+  /* Un gris sin tinte, para lo que está apagado de verdad. Los dos de
+     arriba son cianes desaturados: a este tamaño y con esta fuente se leen
+     como un azul sucio, que es justo lo que un rótulo en reposo no
+     debería parecer. */
+  --color-vector-off: #4a4f52;
   --color-vector-line: #0e333c;
   --color-neon: #22e5ff;
   --color-neon-soft: #8df4ff;
@@ -348,6 +353,7 @@ html[data-motion="reduced"] .mode-play {
      hold "ACHIEVEMENTS`, and the glyph does not care how wide the
      box is as long as the centre stays put, which is the point
      the nearest-centre hit test in the component relies on. */
+  gap:6;
   width: auto;
   min-width: 44px;
   padding: 0 4px 12px;
@@ -367,6 +373,11 @@ html[data-motion="reduced"] .mode-play {
    their own size and their own distance from the bar */
 .gdock-glyph {
   display: grid; place-items: center;
+  /* as tall as the tallest mark, so the bar does not jump when the
+     account item switches between the tracker and the person icon —
+     the box is the same either way, only the drawing inside it
+     changes */
+  min-height: 34px;
   transform-origin: center bottom;
   transition: transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);}
 
@@ -399,15 +410,20 @@ html[data-motion="reduced"] .mode-play {
    can lift and scale without dragging its own label with it — the
    reason that split exists at all. It arrives as a hover tooltip
    above the bar; here it is always there, because an arcade
-   panel labels its gauges rather than making you find out. */
+   panel labels its gauges rather than making you find out.
+
+   It magnifies with the glyph, about its own middle: the word
+   swells and rises with the mark, so the pair comes forward as
+   one thing rather than the icon leaving its name behind. */
 .gdock-label {
   font-size: 8px;
   line-height: 1;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-vector-mid);
+  color: var(--color-vector-off);
   white-space: nowrap;
-  transition: color 220ms ease;
+  transform-origin: center;
+  transition: color 220ms ease, transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);
 }
 
 .gdock-item[data-near="1"] .gdock-label { color: var(--color-vector-dim); }
