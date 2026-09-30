@@ -142,7 +142,7 @@ function Avatar() {
         {/* bigger than the dock's mark because this one is being
             judged rather than used */}
         <div className="eyt-preview shrink-0 self-center">
-          <Watcher size={120} shape={eyeShape} eyes={eyeLook} />
+          <Watcher size={120} shape={eyeShape} eyes={eyeLook} within="body" />
         </div>
 
         <div className="min-w-0 flex-1 space-y-4">
