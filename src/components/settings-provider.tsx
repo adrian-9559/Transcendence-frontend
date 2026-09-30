@@ -50,7 +50,7 @@ const motionQuery = "(prefers-reduced-motion: reduce)";
 const defaults: Settings = {
   theme: defaultTheme,
   reduceMotion: false,
-  eyeShape: "Ball",
+  eyeShape: "Cube",
   eyeLook: "Slant",
 };
 

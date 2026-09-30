@@ -2,7 +2,7 @@
 
 import { themes } from "@/data/themes";
 import { EYE_LOOKS, EYE_SHAPES, type EyeLook, type EyeShape } from "@/data/eye";
-import { Watcher } from "@/components/eye-tracker";
+import { Watcher, EyeMark, ShapeMark } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
 
 function Section({
@@ -90,11 +90,15 @@ function Choice<T extends string>({
   value,
   onChange,
   columns,
+  mark,
 }: {
   options: readonly T[];
   value: T;
   onChange: (value: T) => void;
   columns: string;
+  /* what the button shows above its name: the mark the option turns
+     the watcher into, so the choice is a picture and not a word */
+  mark?: (option: T) => React.ReactNode;
 }) {
   return (
     <div
@@ -111,12 +115,13 @@ function Choice<T extends string>({
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(option)}
-            className={`hud cursor-pointer border px-3 py-2 transition-colors ${
+            className={`hud-chip flex cursor-pointer flex-col items-center gap-1.5 border px-1 py-2 transition-colors ${
               selected
                 ? "border-neon bg-neon text-void"
                 : "border-vector-line text-vector-dim hover:border-neon/60 hover:text-neon"
             }`}
           >
+            {mark?.(option)}
             {option}
           </button>
         );
@@ -147,7 +152,8 @@ function AccountMark() {
               options={EYE_SHAPES}
               value={eyeShape}
               onChange={(next) => setEyeShape(next as EyeShape)}
-              columns="grid-cols-2 sm:grid-cols-3"
+              columns="grid-cols-3 sm:grid-cols-4 lg:grid-cols-5"
+              mark={(option) => <ShapeMark shape={option} className="h-7 w-7" />}
             />
           </div>
 
@@ -157,7 +163,8 @@ function AccountMark() {
               options={EYE_LOOKS}
               value={eyeLook}
               onChange={(next) => setEyeLook(next as EyeLook)}
-              columns="grid-cols-3"
+              columns="grid-cols-3 sm:grid-cols-4 lg:grid-cols-5"
+              mark={(option) => <EyeMark look={option} className="h-7 w-11" />}
             />
           </div>
         </div>
