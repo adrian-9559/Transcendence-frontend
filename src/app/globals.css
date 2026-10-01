@@ -988,6 +988,12 @@ html[data-motion="reduced"] .gdock-label {
    the hairline slides with the cut instead of jumping to the new
    position a frame late, which is what a re-rendered SVG would do.
 
+   It stops at 86% of the height, short of the bottom edge, so it ends
+   in open space above the scroll cue instead of running into it. The
+   SPLIT still reaches the bottom — that is the halves' clip-path and
+   it is untouched — so this only means the drawn hairline is a line
+   that stops, rather than a rule that happens to end at the viewport.
+
    The half-percent of width is the hairline. It is a percentage of
    the hero's width, so on a very wide screen it thickens slightly
    and on a phone it thins; at this size that is not worth a
@@ -1001,8 +1007,8 @@ html[data-motion="reduced"] .gdock-label {
   clip-path: polygon(
     calc(var(--seam-top) - 0.09%) 0,
     calc(var(--seam-top) + 0.09%) 0,
-    calc(var(--seam-bottom) + 0.09%) 100%,
-    calc(var(--seam-bottom) - 0.09%) 100%
+    calc(var(--seam-bottom) + 0.09%) 86%,
+    calc(var(--seam-bottom) - 0.09%) 86%
   );
 }
 
@@ -1056,37 +1062,64 @@ html[data-motion="reduced"] .gdock-label {
 .split-chevrons-run span:nth-child(3) { opacity: 0.4; }
 
 /* ── SCROLL DOWN ────────────────────────────────────────────── */
+/* ── SCROLL DOWN ──────────────────────────────────────────────
+   Parked at the foot of the cut rather than at the centre of the
+   page, and with the cut stopping short of it (see `.split-seam`).
+   The two together are why nothing collides: the line ends in open
+   space and the cue sits below that end, following it as the
+   magnifier moves it. Centred on the page instead, the cue would sit
+   exactly where the line lands — which is what it did, and the line
+   went straight through the middle of it.
+
+   No ring. A circle was a badge laid over a page made of hairlines,
+   and it had to be big enough to read as a target, which is exactly
+   why the line found it. What is left is a chevron and a word in the
+   same tracked caps as every other label here. */
 .split-cue {
   position: absolute;
   z-index: 25;
-  left: 50%;
-  bottom: clamp(1rem, 3vw, 2rem);
+  left: var(--seam-bottom);
+  bottom: clamp(1.25rem, 2.5vw, 2rem);
   transform: translateX(-50%);
-  text-decoration: none;
-}
-
-.split-cue-ring {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: clamp(4.5rem, 9vw, 6rem);
-  height: clamp(4.5rem, 9vw, 6rem);
-  border: 1px solid var(--color-vector-line);
-  border-radius: 9999px;
-  color: var(--color-vector-dim);
-  line-height: 1.3;
-  transition:
-    color 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+  gap: 0.4rem;
+  text-decoration: none;
 }
 
-.split-cue:hover .split-cue-ring,
-.split-cue:focus-visible .split-cue-ring {
+.split-cue-mark {
   color: var(--color-neon);
-  border-color: var(--color-neon);
-  box-shadow: 0 0 24px -6px var(--glow-mid);
+  font-size: 0.875rem;
+  line-height: 1;
+  text-shadow: 0 0 12px var(--glow-mid);
+  /* a slow nudge rather than a bouncing ring: the direction is the
+     message, and a loop that draws the eye is louder than the page */
+  animation: cue-nudge 2.6s ease-in-out infinite;
+}
+
+.split-cue-label {
+  color: var(--color-vector-off);
+  font-size: 0.625rem;
+  letter-spacing: 0.3em;
+  transition: color 0.3s ease;
+}
+
+.split-cue:hover .split-cue-label,
+.split-cue:focus-visible .split-cue-label {
+  color: var(--color-neon);
+}
+
+@keyframes cue-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(5px);
+    opacity: 1;
+  }
 }
 
 /* ── corner marks ──────────────────────────────────────────── */
@@ -1190,7 +1223,7 @@ html[data-motion="reduced"] .gdock-label {
   .split-scene,
   .split-play,
   .split-play-btn,
-  .split-cue-ring,
+  .split-cue-label,
   .split-chevrons-run {
     transition: none;
   }
@@ -1202,7 +1235,20 @@ html[data-motion="reduced"] .split-face,
 html[data-motion="reduced"] .split-scene,
 html[data-motion="reduced"] .split-play,
 html[data-motion="reduced"] .split-play-btn,
-html[data-motion="reduced"] .split-cue-ring,
+html[data-motion="reduced"] .split-cue-label,
 html[data-motion="reduced"] .split-chevrons-run {
   transition: none;
+}
+
+/* the nudge is the one looping movement in the hero, so it is the one
+   thing here that has to stop dead */
+html[data-motion="reduced"] .split-cue-mark,
+html[data-motion="reduced"] .blink {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-cue-mark {
+    animation: none;
+  }
 }

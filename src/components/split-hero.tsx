@@ -306,11 +306,14 @@ export function SplitHero({
         </span>
       </div>
 
+      {/* The cue sits at the foot of the cut and the hairline stops
+          above it, so the two never meet — see the note on
+          `.split-cue`. */}
       <a className="split-cue" href="#game">
-        <span className="split-cue-ring">
-          <span className="hud">SCROLL</span>
-          <span className="hud">DOWN</span>
+        <span className="split-cue-mark" aria-hidden="true">
+          &#9662;
         </span>
+        <span className="hud split-cue-label">SCROLL</span>
       </a>
 
       {/* the four corner marks. Purely a frame: they say "this is a
