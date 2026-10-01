@@ -1109,24 +1109,33 @@ html[data-motion="reduced"] .gdock-label {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
+  /* The mark paints outside its own box once rotated, so this is the
+     clear space between what you see, not between the boxes. It also
+     has to clear the glow, which reaches a few pixels past the paint
+     — at a measured minimum of 4px the two were touching even with
+     the shapes technically apart. */
+  gap: 1.05rem;
   text-decoration: none;
 }
 
 /* Drawn, not typed. A `▾` in Rajdhani falls outside the subset and
    arrives as a four-pixel dot with a glow round it, which reads as
    dirt rather than as an arrow. Two borders and a rotation give a
-   chevron that is the same shape as the ones on the cut, is the same
-   at any size, and is not at the mercy of whatever font resolves.
+   chevron that is the same shape as the ones on the cut and is not
+   at the mercy of whatever font resolves.
 
-   Sized off the page's own scale: 18px against the 0.625rem label
-   below it, and a 2px stroke to match the frames and the seam. */
+   12px, not the 18 this was first given. The rotation is the reason:
+   turning a square 45° makes it paint across about 1.41 times its
+   box, so the shape overflows by nearly four pixels on every side —
+   at 18 that ate the gap and the point sat on the word below. The
+   box has to leave room for what the rotation does to it, which is
+   also why the gap below is not a token 0.4rem. */
 .split-cue-mark {
-  width: 18px;
-  height: 18px;
-  border-right: 2px solid var(--color-neon);
-  border-bottom: 2px solid var(--color-neon);
-  filter: drop-shadow(0 0 6px var(--glow-mid));
+  width: 12px;
+  height: 12px;
+  border-right: 1.5px solid var(--color-neon);
+  border-bottom: 1.5px solid var(--color-neon);
+  filter: drop-shadow(0 0 5px var(--glow-mid));
   /* Translate BEFORE rotating: the nudge then runs down the screen
      instead of down the arrow's own axis, which would slide it
      sideways. */
@@ -1145,9 +1154,10 @@ html[data-motion="reduced"] .gdock-label {
   color: var(--color-neon);
 }
 
-/* Eight pixels and under two seconds. It was five and two and a half,
+/* Seven pixels and under two seconds. It was five and two and a half,
    which is a drift you notice only if you are already looking — and
-   the whole job of this thing is to be looked at. */
+   the whole job of this thing is to be looked at. It was eight at the
+   size this arrow had before, which was too far for a 12px mark. */
 @keyframes cue-nudge {
   0%,
   100% {
@@ -1155,7 +1165,7 @@ html[data-motion="reduced"] .gdock-label {
     opacity: 0.6;
   }
   50% {
-    transform: translateY(8px) rotate(45deg);
+    transform: translateY(7px) rotate(45deg);
     opacity: 1;
   }
 }
