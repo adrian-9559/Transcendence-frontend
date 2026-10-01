@@ -997,15 +997,19 @@ html[data-motion="reduced"] .gdock-label {
 /* ── chevrons on the seam ─────────────────────────────────────
    Parked on the seam's midpoint, which is the mean of the two
    percentages — so they travel with the cut instead of sitting at
-   the centre of the page while it slides out from under them. */
+   the centre of the page while it slides out from under them.
+
+   They point into the half you are on, so `data-dir` mirrors the run.
+   The mirror is on the INNER element on purpose: the outer one is
+   already carrying the translate that parks them on the seam, and a
+   second transform there would overwrite it and throw them to the
+   corner. */
 .split-chevrons {
   position: absolute;
   z-index: 25;
   left: calc((var(--seam-top) + var(--seam-bottom)) / 2);
   top: 50%;
   transform: translate(-50%, -50%);
-  display: flex;
-  gap: 2px;
   color: var(--color-neon);
   text-shadow: 0 0 14px var(--glow-mid);
   pointer-events: none;
@@ -1013,8 +1017,31 @@ html[data-motion="reduced"] .gdock-label {
   line-height: 1;
 }
 
-.split-chevrons span:nth-child(2) { opacity: 0.7; }
-.split-chevrons span:nth-child(3) { opacity: 0.4; }
+.split-chevrons-run {
+  display: flex;
+  gap: 2px;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.split-chevrons[data-dir="left"] .split-chevrons-run {
+  transform: scaleX(-1);
+}
+
+/* Nothing hovered and nothing locked: there is no side to point at, so
+   they step back rather than committing to one. Pointing right there
+   would be a guess the moment the pointer crosses to the left. */
+.split-chevrons {
+  transition: opacity 300ms ease;
+}
+
+.split-chevrons[data-dir="none"] {
+  opacity: 0.22;
+}
+
+/* the run fades along its length, so the three read as a trail
+   pointing somewhere rather than as one glyph repeated */
+.split-chevrons-run span:nth-child(2) { opacity: 0.7; }
+.split-chevrons-run span:nth-child(3) { opacity: 0.4; }
 
 /* ── SCROLL DOWN ────────────────────────────────────────────── */
 .split-cue {
@@ -1151,7 +1178,8 @@ html[data-motion="reduced"] .gdock-label {
   .split-scene,
   .split-play,
   .split-play-btn,
-  .split-cue-ring {
+  .split-cue-ring,
+  .split-chevrons-run {
     transition: none;
   }
 }
@@ -1162,6 +1190,7 @@ html[data-motion="reduced"] .split-face,
 html[data-motion="reduced"] .split-scene,
 html[data-motion="reduced"] .split-play,
 html[data-motion="reduced"] .split-play-btn,
-html[data-motion="reduced"] .split-cue-ring {
+html[data-motion="reduced"] .split-cue-ring,
+html[data-motion="reduced"] .split-chevrons-run {
   transition: none;
 }

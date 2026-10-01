@@ -25,6 +25,13 @@ type SplitHeroProps = {
 const SEAM_TOP = 43;
 const SEAM_BOTTOM = 57;
 
+/* How far from the cut the pointer has to be, as a fraction of the
+   hero's width, before either half claims it. Big enough that the
+   middle reads as unclaimed rather than as whichever side the pointer
+   happened to be a pixel further on, and small enough that the halves
+   still feel like they answer to the cursor. */
+const DEAD_BAND = 0.07;
+
 /* ══ the split ═══════════════════════════════════════════════
    Two halves of one screen, cut on a diagonal, each one a mode.
    The cut is a `clip-path` rather than two columns so the edge can
@@ -107,6 +114,26 @@ export function SplitHero({
     const t = frame.height ? (clientY - frame.top) / frame.height : 0;
     const seamX = frame.left + frame.width * (from + (to - from) * t);
 
+    /* ── the dead band ──────────────────────────────────────
+       Either side of the cut there is a strip where NEITHER half is
+       under the pointer, and the magnifier stands down: the cut
+       returns to rest, both halves go back to their own size, and
+       nothing lights up. It is what makes the effect legible — a
+       cut that answered to every pixel either side of itself would
+       flicker the whole way across, and the one gesture the dead
+       band exists to make room for is the pointer travelling between
+       the two halves.
+
+       Measured from the cut, not from the middle of the screen, so
+       the band travels with it: it is always the width of the cut
+       that is unclaimed, never a fixed stripe down the centre.
+
+       It cannot oscillate. Whichever half is being widened, its cut
+       moves AWAY from the pointer — the left half's cut moves right
+       and the right half's moves left — so the distance that got
+       the pointer into a half only grows once it is in one. */
+    if (Math.abs(clientX - seamX) < DEAD_BAND * frame.width) return null;
+
     return clientX < seamX ? 0 : 1;
   };
 
@@ -139,6 +166,14 @@ export function SplitHero({
     const f = d > 1 ? 0 : (1 + Math.cos((Math.PI * d) / 2)) / 2;
     return 1 + (i === hover ? zoom : -zoom) * f;
   };
+
+  /* Which way the chevrons point: at the half under the pointer, or —
+     once the pointer is in the dead band or has left — at the one that
+     is locked. Hover first because it is the live gesture; the lock is
+     what they fall back to, so they never point at nothing while a mode
+     is chosen. */
+  const locked = selected ? modes.findIndex((m) => m.id === selected) : -1;
+  const pointing = hover ?? (locked === -1 ? null : locked);
 
   return (
     <section
@@ -241,10 +276,25 @@ export function SplitHero({
       <div className="split-seam" aria-hidden="true" />
 
       {/* chevrons on the seam, and the cue that says there is more */}
-      <div className="split-chevrons" aria-hidden="true">
-        <span>&gt;</span>
-        <span>&gt;</span>
-        <span>&gt;</span>
+      {/* They point into the half you are on, so they are a label for
+          the cut rather than decoration: `>>> `towards TIME ATTACK reads
+          as "this way", and the same three glyphs reversed read the
+          other way. Flipped with a transform on the run rather than by
+          swapping the characters, because the outer element is already
+          carrying the translate that parks them on the seam and a
+          second transform there would overwrite it. */}
+      <div
+        className="split-chevrons"
+        data-dir={
+          pointing === null ? "none" : pointing === 0 ? "left" : "right"
+        }
+        aria-hidden="true"
+      >
+        <span className="split-chevrons-run">
+          <span>&gt;</span>
+          <span>&gt;</span>
+          <span>&gt;</span>
+        </span>
       </div>
 
       <a className="split-cue" href="#game">
