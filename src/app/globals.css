@@ -924,7 +924,19 @@ html[data-motion="reduced"] .gdock-label {
 .split-half[data-side="left"] .split-play { right: calc(100% - var(--seam-top)); }
 .split-half[data-side="right"] .split-play { left: var(--seam-top); }
 
-.split-half:hover .split-play,
+/* PLAY appears on the half the pointer has actually CLAIMED — which is
+   `data-near="0"`, set by the magnifier, and not `:hover`.
+
+   The two disagreed inside the dead band. The magnifier stands down
+   there on purpose, so nothing is claimed and nothing should light
+   up; but a CSS `:hover` is pure geometry, and the pointer in that
+   strip still sits inside one of the half's boxes. So PLAY kept
+   surfacing in the one place the whole point of which is that nothing
+   happens. One rule, written where the decision is made.
+
+   `:focus-within` stays: it is the keyboard's way in, and it has no
+   pointer to be measured against. */
+.split-half[data-near="0"] .split-play,
 .split-half:focus-within .split-play,
 .split-half[data-state="selected"] .split-play {
   opacity: 1;
