@@ -602,11 +602,19 @@ html[data-motion="reduced"] .gdock-label {
 /* ══ split hero ══════════════════════════════════════════════
    The home screen cut in two on a diagonal, each half a mode.
 
-   The seam is drawn twice and the two have to agree: the halves clip
-   themselves to `polygon()`s that meet at 43% across the top and 57%
-   across the bottom, and `.split-seam` draws the line between those
-   same two points. Change one and not the other and the hairline
-   drifts off the edge it is supposed to be standing on.
+   THE SEAM MOVES. Hovering a half slides the cut towards the other
+   one, so the half under the pointer widens and its neighbour gives
+   up the ground. That is the whole magnifier: nothing scales, the
+   two `clip-path`s simply re-cut themselves a few percent over.
+
+   Which means the cut is the one thing that must never be written
+   down twice. The halves clip to it, the padding that keeps each
+   half's text clear of it is derived from it, the seam band is
+   drawn from it and the chevrons are parked on its midpoint — so it
+   lives in two custom properties and everything reads those. They are
+   registered with `@property` because a custom property only
+   interpolates if the browser knows its type; unregistered it would
+   snap from one cut to the other instead of sliding.
 
    What is deliberately NOT here: two background photographs. The
    reference gets its split from a picture on each side, and this page
@@ -615,6 +623,18 @@ html[data-motion="reduced"] .gdock-label {
    each half here. A half that reads as *that* mode from the terrain
    under it is worth more than a texture that reads as nothing. */
 
+@property --seam-top {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 43%;
+}
+
+@property --seam-bottom {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 57%;
+}
+
 .split-hero {
   position: relative;
   /* the header is sticky and in flow, so it already took its height
@@ -622,13 +642,16 @@ html[data-motion="reduced"] .gdock-label {
   min-height: calc(100svh - 7.5rem);
   isolation: isolate;
 
-  /* Where the seam crosses the hero, top and bottom. Declared once
-     because three things need them and they must agree: the two
-     clip-paths, the padding that keeps each half's text off the cut,
-     and the JS that decides which half the pointer is over. A copy
-     pasted into the component would be a fourth. */
+  /* rest position. The magnifier writes over these while the pointer
+     is on one of the halves, and the transition is what turns that
+     into a slide — without a registered type the browser would treat
+     a changed custom property as a new value, not the far end of an
+     animation. */
   --seam-top: 43%;
   --seam-bottom: 57%;
+  transition:
+    --seam-top 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    --seam-bottom 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .split-half {
@@ -647,25 +670,27 @@ html[data-motion="reduced"] .gdock-label {
     filter 0.4s ease;
 }
 
-/* the cut. Both halves quote the same 43/57 pair, which is what makes
-   them meet instead of overlap.
+/* the cut. Both halves read the same two custom properties, which is
+   what makes them meet instead of overlap — and what lets the cut
+   slide as one piece.
 
-   The padding is the other half of this. Each half is a full-width
-   box that the clip-path then cuts, so its content box is the whole
-   hero — which put the left half's status label at the far right of
-   the page, clipped away and invisible, and left one lone "AVAILABLE"
-   stranded on the far side. Reserving 57% on the inner edge pulls the
-   content back into the part of the box that survives the cut: the
-   left polygon only ever widens going down, so the strip from 0 to 43%
-   is inside it at every height, and the right one holds 57% to 100%. */
+   The padding is derived rather than written down. Each half is a
+   full-width box that the clip-path then cuts, so its content box is
+   the whole hero — which put the left half's status label at the far
+   right of the page, clipped away and invisible, and left one lone
+   "AVAILABLE" stranded on the far side. Holding the inner edge at
+   the seam's TOP pulls the content back into the part of the box that
+   survives the cut, because that is the narrowest point of either
+   polygon: the cut only ever widens going down. Derived, so it keeps
+   up when the magnifier moves the cut. */
 .split-half[data-side="left"] {
   clip-path: polygon(0 0, var(--seam-top) 0, var(--seam-bottom) 100%, 0 100%);
-  padding-right: 57%;
+  padding-right: calc(100% - var(--seam-top));
 }
 
 .split-half[data-side="right"] {
   clip-path: polygon(var(--seam-top) 0, 100% 0, 100% 100%, var(--seam-bottom) 100%);
-  padding-left: 57%;
+  padding-left: var(--seam-top);
 }
 
 /* the whole half is the target for choosing, and PLAY sits above it */
@@ -687,14 +712,26 @@ html[data-motion="reduced"] .gdock-label {
   pointer-events: none;
 }
 
+/* Both labels together at the OUTER edge, not one at each end.
+
+   `space-between` put the mode's index hard against one side of the
+   hero and its status hard against the other, which for the two inner
+   edges means both statuses sat exactly on the seam — side by side,
+   with the hairline and the chevrons drawn across them, and clipped
+   by the cut the moment it moved. Grouping them outward leaves the
+   middle of the screen to the cut itself. */
 .split-meta {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 1.25rem;
+  justify-content: flex-start;
 }
 
 /* the right half mirrors the left's block so the two headlines face
    each other across the seam */
+.split-half[data-side="right"] .split-meta {
+  justify-content: flex-end;
+}
+
 .split-half[data-side="right"] .split-meta,
 .split-half[data-side="right"] .split-title {
   text-align: right;
@@ -747,39 +784,34 @@ html[data-motion="reduced"] .gdock-label {
 }
 
 /* ── the magnifier ────────────────────────────────────────────
-   The magnifier scales what is INSIDE each half, never the half
-   itself. Scaling the half would drag its clip-path edge with it and
-   tear the seam open — the left half would pull away from the right
-   and the page would show through the gap. The clip stays put; what
-   moves is the face, the scene and PLAY, all on the same factor, so
-   the half reads as swelling rather than as a picture being resized.
+   Two effects on one state. The CUT slides — the clip-paths above
+   re-cut a few percent over, so the half under the pointer widens
+   into the room its neighbour gives up. And the CONTENTS scale, the
+   dock's trick, with the same raised cosine so the scale falls off
+   with distance instead of snapping on.
 
-   Scaled about the centre rather than about the outer edge: the
-   headline is a block of text, and growing it from its own middle
-   keeps the words where the eye already found them instead of
-   sliding them out from under the pointer. */
+   Both scale the layers inside a half, never the half: the clip-path
+   IS the seam, so a scaled half would take its edge with it and tear
+   the two apart. The cut moves by re-cutting, not by moving, which
+   is why the two effects can share a half without fighting.
+
+   Scaled about the centre rather than the outer edge: the headline
+   is a block of text, and growing it from its own middle keeps the
+   words where the eye already found them. */
 .split-face,
 .split-scene,
 .split-play {
-  transform: scale(var(--z));
+  transform: scale(var(--z, 1));
   transform-origin: center;
-  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* the half under the pointer also comes up in brightness, which is
-   what makes a 4% scale legible as a change at all.
-
-   `filter` cannot live on both this and the dimmed rule below — same
-   specificity, so whichever came second would win and hovering a
-   dimmed half would either out-brighten the locked one or lose the
-   grey. So the magnifier owns `filter` on the half and the dimming
-   owns it on the layers inside. */
 .split-half[data-near="0"] {
-  filter: brightness(1.14);
+  filter: brightness(1.12);
 }
 
 .split-half[data-near="1"] {
-  filter: brightness(0.82);
+  filter: brightness(0.84);
 }
 
 .split-half[data-state="dimmed"] .split-face,
@@ -889,8 +921,8 @@ html[data-motion="reduced"] .gdock-label {
 
 /* centred on the half's own surviving strip, not on the box — the
    middle of the box is the seam, and PLAY sat on the seam */
-.split-half[data-side="left"] .split-play { right: 57%; }
-.split-half[data-side="right"] .split-play { left: 57%; }
+.split-half[data-side="left"] .split-play { right: calc(100% - var(--seam-top)); }
+.split-half[data-side="right"] .split-play { left: var(--seam-top); }
 
 .split-half:hover .split-play,
 .split-half:focus-within .split-play,
@@ -936,29 +968,40 @@ html[data-motion="reduced"] .gdock-label {
   backdrop-filter: blur(4px);
 }
 
-/* ── the seam ───────────────────────────────────────────────── */
+/* ── the seam ─────────────────────────────────────────────────
+   A thin band clipped to the same diagonal as the halves, rather
+   than an SVG line drawn between two hardcoded points. The band is
+   built out of the same two custom properties, so it cannot fall off
+   the edge it is standing on — and because those properties animate,
+   the hairline slides with the cut instead of jumping to the new
+   position a frame late, which is what a re-rendered SVG would do.
+
+   The half-percent of width is the hairline. It is a percentage of
+   the hero's width, so on a very wide screen it thickens slightly
+   and on a phone it thins; at this size that is not worth a
+   measurement in JS. */
 .split-seam {
   position: absolute;
   inset: 0;
   z-index: 15;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
-}
-
-.split-seam line {
-  stroke: var(--color-vector-line);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  background: var(--color-vector-line);
+  clip-path: polygon(
+    calc(var(--seam-top) - 0.09%) 0,
+    calc(var(--seam-top) + 0.09%) 0,
+    calc(var(--seam-bottom) + 0.09%) 100%,
+    calc(var(--seam-bottom) - 0.09%) 100%
+  );
 }
 
 /* ── chevrons on the seam ─────────────────────────────────────
-   Parked on the middle of the line, which is also the middle of the
-   hero, so no positioning maths is needed to keep them on it. */
+   Parked on the seam's midpoint, which is the mean of the two
+   percentages — so they travel with the cut instead of sitting at
+   the centre of the page while it slides out from under them. */
 .split-chevrons {
   position: absolute;
   z-index: 25;
-  left: 50%;
+  left: calc((var(--seam-top) + var(--seam-bottom)) / 2);
   top: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -1097,8 +1140,15 @@ html[data-motion="reduced"] .gdock-label {
   }
 }
 
+/* The cut sliding is the movement here, so it is the first thing to
+   stop. The magnifier also stops writing the offset at all when the
+   setting is on — see split-hero.tsx — so this only has to kill the
+   easing on the properties it would otherwise animate. */
 @media (prefers-reduced-motion: reduce) {
+  .split-hero,
   .split-half,
+  .split-face,
+  .split-scene,
   .split-play,
   .split-play-btn,
   .split-cue-ring {
@@ -1106,7 +1156,10 @@ html[data-motion="reduced"] .gdock-label {
   }
 }
 
+html[data-motion="reduced"] .split-hero,
 html[data-motion="reduced"] .split-half,
+html[data-motion="reduced"] .split-face,
+html[data-motion="reduced"] .split-scene,
 html[data-motion="reduced"] .split-play,
 html[data-motion="reduced"] .split-play-btn,
 html[data-motion="reduced"] .split-cue-ring {

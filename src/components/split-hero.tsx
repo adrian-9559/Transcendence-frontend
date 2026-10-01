@@ -18,6 +18,13 @@ type SplitHeroProps = {
   onPlay: (id: string) => void;
 };
 
+/* Where the cut sits at rest, as a percentage of the hero's width at
+   the top and at the bottom. globals.css holds the same pair as the
+   initial value of --seam-top / --seam-bottom, and reads it back for
+   the hit test; these two are only what the magnifier starts from. */
+const SEAM_TOP = 43;
+const SEAM_BOTTOM = 57;
+
 /* ══ the split ═══════════════════════════════════════════════
    Two halves of one screen, cut on a diagonal, each one a mode.
    The cut is a `clip-path` rather than two columns so the edge can
@@ -45,28 +52,34 @@ export function SplitHero({
   const { reduceMotion } = useSettings();
 
   /* ── the magnifier ─────────────────────────────────────────
-     The dock's trick, moved onto the halves: scale falls off with
-     distance from the pointer instead of applying only to what is
-     under it, which is what stops it reading as two pictures that
-     happen to resize. With only two halves "distance" is just
-     under-or-over, so it is the seam that decides — and the seam
-     leans, so which half you are in changes as you move down the
-     page, which is the point.
+     Not a scale: the CUT moves. Hovering a half slides the seam
+     towards the far side, and the half under the pointer widens into
+     the space the other one gives up. The two clip-paths, the seam
+     band, the padding that keeps the text clear of the edge and the
+     chevrons all read `--seam-top` / `--seam-bottom`, so writing
+     those two numbers moves the whole composition as one piece —
+     which is also why nothing can come apart here.
 
-     Magnified under the pointer and shrunk away from it, so the pair
-     always reads as one of them being nearer.
-
-     What is scaled is the CONTENT of each half, never the half:
-     the clip-path is the seam, and a scaled half would take its
-     edge with it and tear the two apart. */
+     Which half you are in is read off the seam itself rather than
+     off the middle of the screen: the seam leans, so at the top it
+     sits left of centre and near the floor right of it, and a fixed
+     midline would hand the pointer to the wrong half as you move
+     down. */
   const [hover, setHover] = useState<number | null>(null);
   const hero = useRef<HTMLElement | null>(null);
 
-  /* The magnification is an inline transform this component writes
-     from JS, so no stylesheet rule can switch it off — it has to
-     read the same setting the rest of the page does and flatten
-     itself instead. */
-  const amount = reduceMotion ? 0 : 0.045;
+  /* The cut is an inline custom property this component writes from
+     JS, so no stylesheet rule can switch it off — it has to read the
+     same setting the rest of the page does and stand still instead.
+
+     Two effects, one state. The cut slides and the contents scale,
+     and they are read off the same `hover`, so they cannot disagree
+     about which half you are on. The scale is the smaller of the two:
+     the cut is what says the half has been given room, and if the
+     contents jumped as hard the geometry would be the second thing
+     you noticed instead of the first. */
+  const slide = reduceMotion ? 0 : 7;
+  const zoom = reduceMotion ? 0 : 0.04;
 
   const near = (clientX: number, clientY: number) => {
     const el = hero.current;
@@ -75,16 +88,15 @@ export function SplitHero({
     const frame = el.getBoundingClientRect();
     const slack = 8;
 
-    /* off the hero vertically there is nothing to magnify */
+    /* off the hero vertically there is nothing to widen */
     if (clientY < frame.top - slack || clientY > frame.bottom + slack) {
       return null;
     }
 
-    /* where the seam is at this height, from the same two numbers
-       the clip-paths use. The division by 100 is the whole trick:
-       the custom properties are percentages, and parseFloat hands
-       back 43 for "43%" — used raw, the seam lands four screens to
-       the right and every position reports as the left half. */
+    /* where the seam is at this height. The division by 100 is the
+       whole trick: these are percentages, and parseFloat hands back
+       43 for "43%" — used raw the seam lands four screens to the
+       right and every position reports as the left half. */
     const read = (name: string) => {
       const raw = parseFloat(getComputedStyle(el).getPropertyValue(name));
       return Number.isFinite(raw) ? raw / 100 : 0.5;
@@ -98,20 +110,34 @@ export function SplitHero({
     return clientX < seamX ? 0 : 1;
   };
 
-  /* a mouse magnifies on hover; a finger has to be down, or the hero
-     would answer a scroll passing over it */
+  /* a mouse moves the cut; a finger has to be down, or the hero would
+     answer a scroll passing over it */
   const track = (e: ReactPointerEvent) => {
     if (e.pointerType !== "mouse") return;
     setHover(near(e.clientX, e.clientY));
   };
 
+  /* The left half runs from the left edge to the cut, so to give it
+     room the cut has to move RIGHT — away from it. The right half
+     runs from the cut outwards, so its half of the trade is the
+     mirror. Getting this backwards is invisible in code and obvious
+     on screen: the half under the pointer shrinks. */
+  const shift = hover === 0 ? slide : hover === 1 ? -slide : 0;
+
+  const cut = {
+    "--seam-top": `${SEAM_TOP + shift}%`,
+    "--seam-bottom": `${SEAM_BOTTOM + shift}%`,
+  } as CSSProperties;
+
+  /* the dock's raised cosine over the reach, so the scale falls off
+     with distance rather than snapping on the hovered half only —
+     with two halves that is just the near one up and the far one
+     down, eased rather than stepped */
   const zoomOf = (i: number) => {
     if (hover === null) return 1;
     const d = Math.abs(i - hover);
-    /* the dock's raised cosine over the reach: 1 under the pointer,
-       easing to nothing past it */
     const f = d > 1 ? 0 : (1 + Math.cos((Math.PI * d) / 2)) / 2;
-    return 1 + (i === hover ? amount : -amount) * f;
+    return 1 + (i === hover ? zoom : -zoom) * f;
   };
 
   return (
@@ -119,6 +145,7 @@ export function SplitHero({
       className="split-hero"
       aria-label="Game modes"
       ref={hero}
+      style={cut}
       onPointerMove={track}
       onPointerLeave={() => setHover(null)}
     >
@@ -207,26 +234,11 @@ export function SplitHero({
         );
       })}
 
-      {/* The seam itself. An SVG line rather than a rotated div: the
-          cut leans by a different number of degrees at every width,
-          and a line drawn between the same two percentages as the
-          clip-paths stays welded to them for free. `none` keeps the
-          slope from flattening the stroke; without it the hairline
-          would come out thick on one axis and thin on the other. */}
-      <svg
-        className="split-seam"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <line
-          x1="43"
-          y1="0"
-          x2="57"
-          y2="100"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
+      {/* The seam itself. A band clipped to the same diagonal as the
+          halves rather than an SVG line between two fixed points, so
+          it is made of the same numbers the halves are and slides with
+          them instead of being redrawn a frame behind. */}
+      <div className="split-seam" aria-hidden="true" />
 
       {/* chevrons on the seam, and the cue that says there is more */}
       <div className="split-chevrons" aria-hidden="true">
