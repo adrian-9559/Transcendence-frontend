@@ -1300,3 +1300,497 @@ html[data-motion="reduced"] .blink {
     animation: none;
   }
 }
+
+
+/* ══ lab ══════════════════════════════════════════════════════
+   Styles for the /lab layout proposals. Throwaway: these exist so
+   three structures can be looked at side by side, and they are not
+   the home. Nothing here is a pattern to keep — when one of them
+   wins, its rules move to wherever that layout really lives and this
+   section goes with the rest of the lab.
+
+   They all draw from the same tokens as the real pages on purpose.
+   If the proposals were styled differently from the app the
+   comparison would be about the styling. */
+
+.lab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 7.5rem);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  gap: clamp(1rem, 2vw, 1.5rem);
+}
+
+.lab-tag {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.lab-card {
+  display: block;
+  border: 1px solid var(--color-vector-line);
+  padding: 1.25rem 1.5rem;
+  text-decoration: none;
+  color: inherit;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.lab-card:hover,
+.lab-card:focus-visible {
+  border-color: var(--color-neon);
+  box-shadow: 0 0 24px -10px var(--glow-mid);
+}
+
+/* ── A · hangar ────────────────────────────────────────────────
+   A stage with the ship on it, a rail of missions along the bottom
+   that scrolls sideways when the modes grow, and a narrow column of
+   periphery on the right. */
+/* stage and periphery side by side, rail across the foot. Written as
+   a grid rather than a column of children because "periphery on the
+   right" is the whole claim this layout makes — in a flex column the
+   rail and the side panel stack and it stops being a hangar. */
+.hangar {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.hangar-stage {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-vector-line);
+  background: radial-gradient(
+    80% 70% at 50% 40%,
+    color-mix(in oklab, var(--color-neon) 8%, transparent),
+    transparent 70%
+  );
+  overflow: hidden;
+}
+
+.hangar-ship {
+  width: min(30rem, 58%);
+  color: var(--color-neon-soft);
+  filter: drop-shadow(0 0 22px var(--glow-faint));
+}
+
+.hangar-hud {
+  position: absolute;
+  top: 1rem;
+  left: 1.25rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.1rem 0.75rem;
+}
+
+.hangar-name {
+  position: absolute;
+  left: 1.25rem;
+  bottom: 1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+/* the rail scrolls rather than wraps: the ship keeps the stage */
+.hangar-rail {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.hangar-mission {
+  flex: 1 0 15rem;
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  border: 1px solid var(--color-vector-line);
+  padding: 0.9rem 1rem;
+  transition: border-color 0.25s ease;
+}
+
+.hangar-mission[data-on="true"] {
+  border-color: color-mix(in oklab, var(--color-neon) 60%, transparent);
+}
+
+.hangar-mission-title {
+  margin: 0.35rem 0 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.hangar-mission[data-on="true"] .hangar-mission-title {
+  color: var(--color-neon);
+}
+
+.hangar-mission-stats {
+  margin: 0.5rem 0 0;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.hangar-mission-stats dt {
+  color: var(--color-vector-off);
+}
+
+.hangar-mission-stats dd {
+  margin: 0;
+}
+
+.hangar-play {
+  margin-top: 0.75rem;
+  justify-self: start;
+  cursor: pointer;
+  border: 1px solid var(--color-vector-line);
+  background: transparent;
+  color: var(--color-vector-dim);
+  padding: 0.5rem 1.4rem;
+  transition:
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.hangar-play[data-on="true"] {
+  border-color: var(--color-neon);
+  background: var(--color-neon);
+  color: var(--color-void);
+}
+
+.hangar-rail-side {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-height: 0;
+}
+
+.hangar-panel {
+  border: 1px solid var(--color-vector-line);
+  padding: 0.85rem 1rem;
+}
+
+.hangar-runs {
+  margin: 0.6rem 0 0;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.hangar-runs li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.hangar-runs li[data-you="true"] {
+  color: var(--color-neon);
+}
+
+.hangar-note {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--color-vector-off);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+}
+
+/* ── B · cockpit ───────────────────────────────────────────────
+   Three columns, equal weight. This is the one that has to stack on
+   a phone, and the grid is written so the stacking is a width change
+   rather than a second set of rules. */
+.cockpit {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.cockpit-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  border: 1px solid var(--color-vector-line);
+  padding: 1rem 1.1rem;
+}
+
+.cockpit-head {
+  margin: 0;
+  color: var(--color-vector-dim);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.cockpit-centre {
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+.cockpit-ship {
+  width: min(20rem, 80%);
+  aspect-ratio: 120 / 92;
+  color: var(--color-neon-soft);
+  filter: drop-shadow(0 0 22px var(--glow-faint));
+}
+
+.cockpit-readout {
+  display: grid;
+  gap: 0.3rem;
+  text-align: center;
+}
+
+.cockpit-modes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.cockpit-modes li {
+  border: 1px solid var(--color-vector-line);
+  padding: 0.75rem 0.85rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.cockpit-modes li[data-on="true"] {
+  border-color: color-mix(in oklab, var(--color-neon) 60%, transparent);
+  background: color-mix(in oklab, var(--color-neon) 6%, transparent);
+}
+
+.cockpit-mode-title {
+  margin: 0.2rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.cockpit-modes li[data-on="true"] .cockpit-mode-title {
+  color: var(--color-neon);
+}
+
+.cockpit-mode-foot {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.cockpit-launch {
+  margin-top: auto;
+  cursor: pointer;
+  border: 1px solid var(--color-neon);
+  background: var(--color-neon);
+  color: var(--color-void);
+  padding: 0.7rem 1rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.cockpit-runs {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.cockpit-runs li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--color-vector-line);
+}
+
+.cockpit-runs li[data-you="true"] {
+  color: var(--color-neon);
+}
+
+.cockpit-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border-top: 1px solid var(--color-vector-line);
+  padding-top: 0.75rem;
+}
+
+.cockpit-chat-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.cockpit-chat-log li {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.cockpit-chat-log li[data-you="true"] {
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--color-neon);
+}
+
+.cockpit-chat-input {
+  margin-top: auto;
+  border: 1px solid var(--color-vector-line);
+  padding: 0.55rem 0.75rem;
+}
+
+/* ── C · shelf ─────────────────────────────────────────────────
+   One panel per mode, full height, click to play. The plainest of
+   the three and the only one with nothing to add. */
+.shelf {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+}
+
+.shelf-slot {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  border: 1px solid var(--color-vector-line);
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+  transition: border-color 0.25s ease;
+}
+
+.shelf-slot:hover {
+  border-color: color-mix(in oklab, var(--color-neon) 60%, transparent);
+}
+
+.shelf-slot-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.shelf-ship {
+  align-self: center;
+  justify-self: center;
+  width: min(22rem, 78%);
+  color: var(--color-neon-soft);
+  filter: drop-shadow(0 0 22px var(--glow-faint));
+}
+
+.shelf-slot-foot {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.shelf-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.shelf-stats {
+  margin: 0.6rem 0 0;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.shelf-stats dt {
+  color: var(--color-vector-off);
+}
+
+.shelf-stats dd {
+  margin: 0;
+}
+
+.shelf-play {
+  margin-top: 0.85rem;
+  cursor: pointer;
+  border: 1px solid var(--color-neon);
+  background: var(--color-neon);
+  color: var(--color-void);
+  padding: 0.6rem 1.6rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+
+.shelf-note {
+  margin: 0;
+  color: var(--color-vector-off);
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+}
+
+/* ── the two that need to stack ────────────────────────────────
+   C is two panels and simply cannot stack — a phone gets them one
+   under the other, which is the honest cost of it being a two-mode
+   screen. A's rail already scrolls. Only B has real work here. */
+@media (max-width: 1023px) {
+  .hangar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(14rem, 1fr) auto auto;
+  }
+
+  .hangar-stage { grid-column: 1; grid-row: 1; }
+  .hangar-rail-side { grid-column: 1; grid-row: 2; }
+  .hangar-rail { grid-column: 1; grid-row: 3; }
+
+  .cockpit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cockpit-centre {
+    order: -1;
+  }
+
+  .cockpit-chat-log {
+    max-height: 11rem;
+  }
+
+  .lab {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .shelf {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+  }
+
+  .shelf-slot {
+    min-height: 22rem;
+  }
+}
