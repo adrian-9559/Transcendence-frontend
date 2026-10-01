@@ -649,6 +649,11 @@ html[data-motion="reduced"] .gdock-label {
      animation. */
   --seam-top: 43%;
   --seam-bottom: 57%;
+  /* Where the DRAWN line stops, as a fraction of the hero's height.
+     It does not reach the bottom so that the scroll cue below has
+     clear air under it. The split itself is unaffected — that is the
+     halves' clip-path, which still runs to the bottom edge. */
+  --seam-stop: 86%;
   transition:
     --seam-top 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
     --seam-bottom 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -988,7 +993,7 @@ html[data-motion="reduced"] .gdock-label {
    the hairline slides with the cut instead of jumping to the new
    position a frame late, which is what a re-rendered SVG would do.
 
-   It stops at 86% of the height, short of the bottom edge, so it ends
+   It stops at `--seam-stop` (86%), short of the bottom edge, so it ends
    in open space above the scroll cue instead of running into it. The
    SPLIT still reaches the bottom — that is the halves' clip-path and
    it is untouched — so this only means the drawn hairline is a line
@@ -1007,27 +1012,44 @@ html[data-motion="reduced"] .gdock-label {
   clip-path: polygon(
     calc(var(--seam-top) - 0.09%) 0,
     calc(var(--seam-top) + 0.09%) 0,
-    calc(var(--seam-bottom) + 0.09%) 86%,
-    calc(var(--seam-bottom) - 0.09%) 86%
+    calc(var(--seam-bottom) + 0.09%) var(--seam-stop),
+    calc(var(--seam-bottom) - 0.09%) var(--seam-stop)
   );
 }
 
 /* ── chevrons on the seam ─────────────────────────────────────
-   Parked on the seam's midpoint, which is the mean of the two
-   percentages — so they travel with the cut instead of sitting at
-   the centre of the page while it slides out from under them.
+   ON the line, at the line's own middle — and the two stopped being
+   the same place when the line was shortened.
 
-   They point into the half you are on, so `data-dir` mirrors the run.
-   The mirror is on the INNER element on purpose: the outer one is
-   already carrying the translate that parks them on the seam, and a
-   second transform there would overwrite it and throw them to the
-   corner. */
+   The line runs from `--seam-top` at the top to `--seam-bottom` at
+   `--seam-stop`, so its middle is at HALF of `--seam-stop`, not at
+   the page's half. Left on `top: 50%` they sat below the line's real
+   centre, which is what read as "a bit aligned to the left". Both
+   numbers are taken off the line rather than typed: the height is
+   half of `--seam-stop`, and the x is the line's own interpolation
+   at that height — the `0.43` is `--seam-stop` halved as a
+   fraction, and the two have to stay in step.
+
+   `left` puts the run's FIRST edge on the line, with no horizontal
+   centring, so the line crosses that first arrow and the trail
+   streams away from it. Centring the run instead would put the line
+   through the middle one. Only the vertical centring is kept.
+
+   They are above the line in stacking order already, so the hairline
+   shows at either side of the glyphs rather than over them.
+
+   `data-dir` mirrors the run so the arrows point into the half you
+   are on; the mirror is on the INNER element because the outer one
+   carries the vertical translate and a second transform there would
+   overwrite it. */
 .split-chevrons {
   position: absolute;
   z-index: 25;
-  left: calc((var(--seam-top) + var(--seam-bottom)) / 2);
-  top: 50%;
-  transform: translate(-50%, -50%);
+  top: calc(var(--seam-stop) / 2);
+  left: calc(
+    var(--seam-top) + (var(--seam-bottom) - var(--seam-top)) * 0.43
+  );
+  transform: translateY(-50%);
   color: var(--color-neon);
   text-shadow: 0 0 14px var(--glow-mid);
   pointer-events: none;
@@ -1063,13 +1085,16 @@ html[data-motion="reduced"] .gdock-label {
 
 /* ── SCROLL DOWN ────────────────────────────────────────────── */
 /* ── SCROLL DOWN ──────────────────────────────────────────────
-   Parked at the foot of the cut rather than at the centre of the
-   page, and with the cut stopping short of it (see `.split-seam`).
-   The two together are why nothing collides: the line ends in open
-   space and the cue sits below that end, following it as the
-   magnifier moves it. Centred on the page instead, the cue would sit
-   exactly where the line lands — which is what it did, and the line
-   went straight through the middle of it.
+   Centred on the PAGE, not on the cut. Parking it at the foot of
+   the diagonal was the wrong fix for the right problem: it stopped
+   the collision but left the indicator hanging under a slanted line
+   at whatever x that line happened to be at, which is not the middle
+   of anything the reader can see.
+
+   What actually keeps them apart is `--seam-stop`: the drawn line
+   ends well above the cue, so the two never meet however the cut
+   moves and wherever the cue sits. The cue can therefore be centred
+   like any other page furniture.
 
    No ring. A circle was a badge laid over a page made of hairlines,
    and it had to be big enough to read as a target, which is exactly
@@ -1078,7 +1103,7 @@ html[data-motion="reduced"] .gdock-label {
 .split-cue {
   position: absolute;
   z-index: 25;
-  left: var(--seam-bottom);
+  left: 50%;
   bottom: clamp(1.25rem, 2.5vw, 2rem);
   transform: translateX(-50%);
   display: flex;
