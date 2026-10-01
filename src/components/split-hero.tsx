@@ -115,8 +115,8 @@ export function SplitHero({
     const seamX = frame.left + frame.width * (from + (to - from) * t);
 
     /* ── the dead band ──────────────────────────────────────
-       Either side of the cut there is a strip where NEITHER half is
-       under the pointer, and the magnifier stands down: the cut
+       Either side of the middle there is a strip where NEITHER half
+       is under the pointer, and the magnifier stands down: the cut
        returns to rest, both halves go back to their own size, and
        nothing lights up. It is what makes the effect legible — a
        cut that answered to every pixel either side of itself would
@@ -124,15 +124,24 @@ export function SplitHero({
        band exists to make room for is the pointer travelling between
        the two halves.
 
-       Measured from the cut, not from the middle of the screen, so
-       the band travels with it: it is always the width of the cut
-       that is unclaimed, never a fixed stripe down the centre.
+       Measured against the cut's RESTING position, not its current
+       one. That was the first version and it was wrong in a way
+       only the pointer could show: the cut moves to whichever side
+       you claimed, so a band measured from it drifted with it, and
+       the same spot on the screen came out claimed or neutral
+       depending on which side you had come from. Anchored to the
+       middle, the strip is where it looks like it is and stays
+       there.
 
        It cannot oscillate. Whichever half is being widened, its cut
        moves AWAY from the pointer — the left half's cut moves right
        and the right half's moves left — so the distance that got
        the pointer into a half only grows once it is in one. */
-    if (Math.abs(clientX - seamX) < DEAD_BAND * frame.width) return null;
+    const restSeamX =
+      frame.left +
+      frame.width * ((SEAM_TOP + (SEAM_BOTTOM - SEAM_TOP) * t) / 100);
+
+    if (Math.abs(clientX - restSeamX) < DEAD_BAND * frame.width) return null;
 
     return clientX < seamX ? 0 : 1;
   };
