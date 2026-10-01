@@ -306,13 +306,15 @@ export function SplitHero({
         </span>
       </div>
 
-      {/* The cue sits at the foot of the cut and the hairline stops
-          above it, so the two never meet — see the note on
-          `.split-cue`. */}
+      {/* The cue sits below the cut, and the hairline stops above it,
+          so the two never meet — see the note on `.split-cue`.
+
+          The mark is an EMPTY span drawn as a chevron in CSS. It was
+          a `▾` glyph, and Rajdhani has no U+25BE in its subset, so
+          what arrived was a dot about four pixels across with a glow
+          around it — not an arrow, and with nothing to watch move. */}
       <a className="split-cue" href="#game">
-        <span className="split-cue-mark" aria-hidden="true">
-          &#9662;
-        </span>
+        <span className="split-cue-mark" aria-hidden="true" />
         <span className="hud split-cue-label">SCROLL</span>
       </a>
 

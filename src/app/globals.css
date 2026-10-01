@@ -1113,18 +1113,28 @@ html[data-motion="reduced"] .gdock-label {
   text-decoration: none;
 }
 
+/* Drawn, not typed. A `▾` in Rajdhani falls outside the subset and
+   arrives as a four-pixel dot with a glow round it, which reads as
+   dirt rather than as an arrow. Two borders and a rotation give a
+   chevron that is the same shape as the ones on the cut, is the same
+   at any size, and is not at the mercy of whatever font resolves.
+
+   Sized off the page's own scale: 18px against the 0.625rem label
+   below it, and a 2px stroke to match the frames and the seam. */
 .split-cue-mark {
-  color: var(--color-neon);
-  font-size: 0.875rem;
-  line-height: 1;
-  text-shadow: 0 0 12px var(--glow-mid);
-  /* a slow nudge rather than a bouncing ring: the direction is the
-     message, and a loop that draws the eye is louder than the page */
-  animation: cue-nudge 2.6s ease-in-out infinite;
+  width: 18px;
+  height: 18px;
+  border-right: 2px solid var(--color-neon);
+  border-bottom: 2px solid var(--color-neon);
+  filter: drop-shadow(0 0 6px var(--glow-mid));
+  /* Translate BEFORE rotating: the nudge then runs down the screen
+     instead of down the arrow's own axis, which would slide it
+     sideways. */
+  animation: cue-nudge 1.9s ease-in-out infinite;
 }
 
 .split-cue-label {
-  color: var(--color-vector-off);
+  color: var(--color-vector-dim);
   font-size: 0.625rem;
   letter-spacing: 0.3em;
   transition: color 0.3s ease;
@@ -1135,14 +1145,17 @@ html[data-motion="reduced"] .gdock-label {
   color: var(--color-neon);
 }
 
+/* Eight pixels and under two seconds. It was five and two and a half,
+   which is a drift you notice only if you are already looking — and
+   the whole job of this thing is to be looked at. */
 @keyframes cue-nudge {
   0%,
   100% {
-    transform: translateY(0);
-    opacity: 0.7;
+    transform: translateY(0) rotate(45deg);
+    opacity: 0.6;
   }
   50% {
-    transform: translateY(5px);
+    transform: translateY(8px) rotate(45deg);
     opacity: 1;
   }
 }
