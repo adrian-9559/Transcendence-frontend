@@ -406,7 +406,10 @@ export function Watcher({
     let raf = 0;
     let prev = 0;
     let blink = 0;
-    let nextBlink = performance.now() + 2200;
+    /* desincronizado a propósito: varias instancias montan en el
+       mismo frame, y con un primer parpadeo fijo parpadearían al
+       unísono como un coro en vez de como una fila de individuos */
+    let nextBlink = performance.now() + 800 + Math.random() * 2600;
 
     const draw = (now: number) => {
       /* a blink is 160ms down and up, as a squash on each eye */
@@ -564,8 +567,10 @@ export function Watcher({
     const rest = () => { t.tx = 0; t.ty = 0; };
 
     /* ── idle: straight ahead, and now and then a glance ──────
-       Every 5 seconds it looks off in a random direction,
-       holds it for a moment, and comes back to centre. */
+       Cada instancia vive en sus propios tiempos: el instante del
+       primer vistazo, cuánto lo aguanta y cada cuánto repite son
+       aleatorios, así que una fila de watchers no mira a la vez ni
+       al mismo sitio — cada muñequito va a lo suyo. */
     if (idle) {
       let glance = 0;
       const look = () => {
@@ -573,12 +578,13 @@ export function Watcher({
         const far = 0.45 + Math.random() * 0.25;
         t.tx = Math.cos(a) * far;
         t.ty = Math.sin(a) * far;
+        const hold = 600 + Math.random() * 900;
         glance = window.setTimeout(() => {
           rest();
-          glance = window.setTimeout(look, 5000 - 900);
-        }, 900);
+          glance = window.setTimeout(look, 2800 + Math.random() * 4200);
+        }, hold);
       };
-      glance = window.setTimeout(look, 5000);
+      glance = window.setTimeout(look, 1200 + Math.random() * 5200);
       return () => {
         cancelAnimationFrame(raf);
         window.clearTimeout(glance);

@@ -1,12 +1,12 @@
-import { GameBoard } from "@/components/game-board";
+import { HomeScreen } from "@/components/home-screen";
 
 export default function Home() {
   return (
-    <main
-      id="top"
-      className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 sm:px-8 sm:py-12"
-    >
-      <GameBoard />
+    /* The hero is edge to edge — it is the viewport, not a panel in
+       one — so the container that used to wrap everything now wraps
+       only the board underneath it. */
+    <main id="top" className="flex-1">
+      <HomeScreen />
     </main>
   );
 }
