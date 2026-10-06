@@ -1,10 +1,11 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
-import { Medal, Rocket, Trophy, Wrench } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Medal, Rocket, Trophy, User, Wrench } from "lucide-react";
 import { Watcher } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
+import { useSession } from "@/lib/session";
 
 type Item = { key: string; label: string; href: string; icon: ReactNode };
 
@@ -15,6 +16,7 @@ type Item = { key: string; label: string; href: string; icon: ReactNode };
    module level. */
 function useDockItems(): Item[] {
   const { eyeShape, eyeLook } = useSettings();
+  const pilot = useSession();
 
   return [
     { key: "game", label: "Game", href: "/#game", icon: <Rocket size={20} strokeWidth={2} /> },
@@ -22,13 +24,34 @@ function useDockItems(): Item[] {
     {
       key: "you",
       label: "You",
-      href: "/signin",
-      /* the account mark: it watches the pointer across the bar.
-         `within` names the region it reacts to — the header —
-         because the default would be its own 34px frame, where
-         the eyes would only move when the cursor was already
-         touching it. */
-      icon: <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" />,
+      href: pilot ? "/profile" : "/signin",
+      /* Two marks for one item, and the split is the session. With
+         one open the account is the eye tracker; with none, it is
+         the plain person every other app uses — a face that
+         follows the cursor is a reward for having signed in, and
+         having nothing to sign in with should not look like a
+         reward.
+
+         `within` names the region the tracker reacts to — the
+         header — because the default would be its own 34px frame,
+         where the eyes would only move when the cursor was already
+         touching it.
+
+         `reach` is that mark's own, for the same reason and then
+         some. Measured off the header it comes out at sixty pixels
+         — the header is tall enough to be a bar and not a box —
+         and sixty pixels is a hard snap: the eyes are at full
+         deflection before the cursor has cleared the next item
+         along, so a sweep across the dock reads as the face
+         flicking to each side rather than following you. Five
+         hundred and twenty spreads the whole turn across the bar's
+         width, so the gaze arrives gradually and is aimed at you
+         by the time you reach either end. */
+      icon: pilot ? (
+        <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
+      ) : (
+        <User size={20} strokeWidth={2} />
+      ),
     },
     { key: "achievements", label: "Achievements", href: "/achievements", icon: <Trophy size={20} strokeWidth={2} /> },
     { key: "settings", label: "Settings", href: "/settings", icon: <Wrench size={20} strokeWidth={2} /> },
@@ -47,8 +70,10 @@ export function MagnifyingDock({
      that decides whether the dock reads as a row of buttons
      that happen to grow or as a sheet being pushed up from
      underneath — at 0 it is the former, and no amount of
-     magnification rescues it. */
-  spread = 2,
+     magnification rescues it. One is where the swell stops
+     reading as a crowd: the item under the cursor does the
+     work and the one either side only leans in. */
+  spread = 1,
   /* how far the nearest glyph rises out of the bar */
   lift = 8,
   /* the name that appears over whatever is under the cursor */
@@ -108,13 +133,48 @@ export function MagnifyingDock({
      not undo the choice. A mouse never sets it. */
   const chose = useRef(false);
 
-  const at = (clientX: number) => {
-    const items = bar.current?.querySelectorAll(".gdock-item");
-    if (!items?.length) return null;
+  /* ── a pinch is not a pointer ─────────────────────────────
+     Chrome and Firefox report a trackpad pinch as wheel events
+     with ctrlKey set, precisely so a page can tell it from a
+     scroll. Safari does not: it sends its own non-standard
+     gesture events and moves the pointer while the gesture runs.
+     Either way the magnification has to stand down, because
+     during a pinch the pointer's reported position is not where
+     the cursor is — and `at` takes the nearest item, so bad
+     coordinates do not produce no hover, they produce a confident
+     hover on whichever edge item they happen to be closest to.
+     That is the fan popping out on the wrong cell, and it is why
+     it only ever showed up in Safari. */
+  const zooming = useRef(false);
+
+  const at = (clientX: number, clientY: number) => {
+    const el = bar.current;
+    const items = el?.querySelectorAll(".gdock-item");
+    if (!el || !items?.length) return null;
+
+    const frame = el.getBoundingClientRect();
+    const slack = 8;
+
+    /* off the bar vertically, there is nothing to magnify */
+    if (clientY < frame.top - slack || clientY > frame.bottom + slack) {
+      return null;
+    }
+
+    /* and off either end of the row. Without this the loop below
+       always returns an answer: the nearest centre to a point
+       beyond the last item is the last item, so a pointer that is
+       not over the dock at all still lights it up — confidently,
+       and on the wrong cell. */
+    const first = items[0].getBoundingClientRect();
+    const last = items[items.length - 1].getBoundingClientRect();
+    if (clientX < first.left - slack || clientX > last.right + slack) {
+      return null;
+    }
+
     let best = 0;
     let gap = Infinity;
-    items.forEach((el, i) => {
-      const b = el.getBoundingClientRect();
+    items.forEach((node, i) => {
+      const b = node.getBoundingClientRect();
       const d = Math.abs(clientX - (b.left + b.width / 2));
       if (d < gap) { gap = d; best = i; }
     });
@@ -135,12 +195,57 @@ export function MagnifyingDock({
   };
 
   const track = (e: React.PointerEvent) => {
+    if (zooming.current) return;
     /* a mouse magnifies on hover, the way it always did; a
        finger has to be down, or the bar would answer a scroll
        passing over it */
     if (e.pointerType !== "mouse" && !down.current) return;
-    to(at(e.clientX));
+    to(at(e.clientX, e.clientY));
   };
+
+  /* ── stand down while a pinch is running ───────────────────
+     Two signals for one gesture, because no single one covers
+     both engines. `wheel` with ctrlKey is the documented way
+     Chrome and Firefox mark a trackpad pinch. Safari does not
+     use it: it sends its own `gesturestart`/`gestureend`, which
+     are in no standard, hence the augmentation at the foot of
+     this file. A gesture that never reports its end — the hand
+     coming off the trackpad mid-pinch — is released by the quiet
+     timer instead, so the dock cannot get stuck disarmed. */
+  useEffect(() => {
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+
+    const suspend = () => {
+      zooming.current = true;
+      setHover(null);
+    };
+
+    const pinch = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      suspend();
+      clearTimeout(quiet);
+      quiet = setTimeout(() => {
+        zooming.current = false;
+      }, 160);
+    };
+
+    const begin = () => suspend();
+    const finish = () => {
+      clearTimeout(quiet);
+      zooming.current = false;
+    };
+
+    window.addEventListener("wheel", pinch, { passive: true });
+    window.addEventListener("gesturestart", begin);
+    window.addEventListener("gestureend", finish);
+
+    return () => {
+      clearTimeout(quiet);
+      window.removeEventListener("wheel", pinch);
+      window.removeEventListener("gesturestart", begin);
+      window.removeEventListener("gestureend", finish);
+    };
+  }, []);
 
   return (
     <nav
@@ -178,7 +283,7 @@ export function MagnifyingDock({
            gesture instead, which is true whatever the browser
            decided to do with the last one. */
         chose.current = false;
-        to(at(e.clientX));
+        if (!zooming.current) to(at(e.clientX, e.clientY));
       }}
       onPointerMoveCapture={track}
       /* ── and the touch has to CHOOSE something ────────────
@@ -188,7 +293,7 @@ export function MagnifyingDock({
          untouched by this — it still clicks the button. */
       onPointerUpCapture={(e) => {
         if (down.current && e.pointerType !== "mouse") {
-          const i = at(e.clientX);
+          const i = zooming.current ? null : at(e.clientX, e.clientY);
           if (i !== null) {
             chose.current = true;
             choose(i);
@@ -235,7 +340,21 @@ export function MagnifyingDock({
             {/* the glyph magnifies, not the button. Scaling the
                 whole item dragged the dot and the label along
                 with it — the label ended up 15px further from
-                the bar purely as a side effect of the zoom. */}
+                the bar purely as a side effect of the zoom.
+
+                The label carries the same transform, so the word
+                rises with the mark instead of being left behind
+                under it. Measured, that costs nothing: the glyph
+                box is 34px around a 26px ball, which leaves the
+                label 13px of daylight under the mark, and the
+                glyph's own lift gives it more rather than less.
+
+                What it must NOT do is scale about its bottom edge,
+                which is the origin the glyph uses — that would
+                push the word down into the row the dots sit in. It
+                grows about its own middle instead, so the two
+                come forward together without either dragging the
+                bar. */}
             <span
               className="gdock-glyph"
               style={{ transform: `translateY(${-rise * f}px) scale(${scale})` }}
@@ -244,11 +363,28 @@ export function MagnifyingDock({
             </span>
             <span className="gdock-dot" data-on={active === key} />
             {labels && (
-              <span className="gdock-label" data-on={hover === i}>{label}</span>
+              <span
+                className="gdock-label"
+                data-on={hover === i}
+                style={{ transform: `translateY(${-rise * f}px) scale(${scale})` }}
+              >
+                {label}
+              </span>
             )}
           </button>
         );
       })}
     </nav>
   );
+}
+
+/* WebKit's pinch gestures. Not in any standard and not in
+   lib.dom, so the three names the dock listens for are declared
+   here rather than cast at each call site. */
+declare global {
+  interface WindowEventMap {
+    gesturestart: Event;
+    gesturechange: Event;
+    gestureend: Event;
+  }
 }

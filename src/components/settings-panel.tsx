@@ -43,16 +43,19 @@ function ThemeSwatches() {
             type="button"
             role="radio"
             aria-checked={selected}
+            data-state={selected ? "selected" : undefined}
             onClick={() => setTheme(item.id)}
-            className={`hud flex cursor-pointer flex-col items-center gap-2 border px-3 py-3 transition-colors ${
-              selected
-                ? "border-neon bg-neon text-void"
-                : "border-vector-line text-vector-dim hover:border-neon/60 hover:text-neon"
-            }`}
+            /* el color de la tarjeta, para que el hover y la selección
+               se pinten con el suyo y no con el del tema que esté
+               puesto. Y como ese tono es también el del círculo de
+               muestra, el relleno de la elegida tiene que ser un velo
+               y no el color entero, o el círculo se pierde dentro. */
+            style={{ "--sw": item.neon } as React.CSSProperties}
+            className="pick-card hud flex cursor-pointer flex-col items-center gap-2 border px-3 py-3"
           >
             <span
               aria-hidden
-              className="h-6 w-6 rounded-full border border-white/15"
+              className="swatch-dot h-6 w-6 rounded-full border border-white/15"
               style={{ background: item.neon }}
             />
             {item.label}
@@ -114,12 +117,9 @@ function Choice<T extends string>({
             type="button"
             role="radio"
             aria-checked={selected}
+            data-state={selected ? "selected" : undefined}
             onClick={() => onChange(option)}
-            className={`hud-chip flex cursor-pointer flex-col items-center gap-1.5 border px-1 py-2 transition-colors ${
-              selected
-                ? "border-neon bg-neon text-void"
-                : "border-vector-line text-vector-dim hover:border-neon/60 hover:text-neon"
-            }`}
+            className="pick-card hud-chip flex cursor-pointer flex-col items-center gap-1.5 border px-1 py-2"
           >
             {mark?.(option)}
             {option}
@@ -130,19 +130,19 @@ function Choice<T extends string>({
   );
 }
 
-function AccountMark() {
+function Avatar() {
   const { eyeShape, eyeLook, setEyeShape, setEyeLook } = useSettings();
 
   return (
     <Section
-      title="MARCA DE CUENTA"
+      title="AVATAR"
       hint="OJO QUE SIGUE EL CURSOR"
     >
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         {/* bigger than the dock's mark because this one is being
             judged rather than used */}
         <div className="eyt-preview shrink-0 self-center">
-          <Watcher size={120} shape={eyeShape} eyes={eyeLook} />
+          <Watcher size={120} shape={eyeShape} eyes={eyeLook} within="body" />
         </div>
 
         <div className="min-w-0 flex-1 space-y-4">
@@ -187,7 +187,7 @@ export function SettingsPanel() {
         <MotionToggle />
       </Section>
 
-      <AccountMark />
+      <Avatar />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
