@@ -28,9 +28,23 @@ export interface SessionUser {
   email: string;
 }
 
-/** El duplicado lleva el correo, que la página del perfil ya muestra. */
+/**
+ * El valor que se escribe en el duplicado: el correo, recortado y tal
+ * cual.
+ *
+ * Sin `encodeURIComponent` a propósito. Quien escribe la cookie ya se
+ * encarga de codificarla al serializar el `Set-Cookie`, así que
+ * codificar aquí además produce `ada%2540example.com`: el navegador
+ * devuelve esa cadena tal cual, un solo `decodeURIComponent` deja
+ * `ada%40example.com`, que no parece un correo, `decodeHint` lo
+ * descarta y la pista no vale para nada. El efecto era invisible
+ * porque `AuthProvider` la CONFIRMA con el servidor —el dock acaba
+ * mostrando el icono bueno igual, un instante después—, pero el
+ * primer fotograma, que es justo lo que la pista existe para arreglar,
+ * salía con el icono de invitado.
+ */
 export function encodeHint(email: string): string {
-  return encodeURIComponent(email.trim());
+  return email.trim();
 }
 
 /**
@@ -45,6 +59,10 @@ export function decodeHint(value: string | null | undefined): string | null {
 
   let email: string;
   try {
+    /* Un solo `decodeURIComponent`, y no más: quien escribió la cookie
+       ya la dejó codificada, y esto es el desemparejamiento, no una
+       segunda vuelta. Con dos, un correo escrito dos veces se
+       convertiría en otro distinto sin que nada lo pidiera. */
     email = decodeURIComponent(value).trim();
   } catch {
     // Un `%` suelto hace throwing a `decodeURIComponent`.
