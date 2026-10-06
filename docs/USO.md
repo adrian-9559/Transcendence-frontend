@@ -6,7 +6,36 @@ juego, perfiles y estilos. Stack aún sin definir.
 Este repo es un **submódulo** del padre `Transcendence`: GitHub lo versiona
 por separado y el padre solo guarda un puntero a su commit.
 
-## 1. Alcance: qué va aquí y qué no
+## 1. Arrancar en local
+
+Son **dos procesos en dos puertos distintos**, y que no se pisen es
+condición para que la autenticación funcione:
+
+| Proceso | Puerto | De dónde sale                         |
+| ------- | ------ | ------------------------------------- |
+| Backend | `3000` | `PORT` en el `.env` de `Transcendence-backend` |
+| Frontend| `3001` | `next dev -p 3001`, en el script `dev` de aquí |
+
+```bash
+# 1. backend (en Transcendence-backend)
+npm run start:dev
+
+# 2. frontend (aquí)
+cp .env.example .env.local   # y rellena SESSION_SECRET
+npm run dev                  # http://localhost:3001
+```
+
+En `.env.local`, `API_URL` apunta al **backend** (`http://localhost:3000`),
+nunca al frontend. Si los dos comparten puerto, cada login se llama a sí
+mismo, se recibe el propio 404 HTML del frontend en lugar del sobre JSON
+del backend y la respuesta es "The authentication service returned an
+unreadable response" — un fallo que no parece de autenticación.
+
+`SESSION_SECRET` es obligatoria: sin ella la app arranca, pero cualquier
+login falla con "SESSION_SECRET is not set". Se genera con
+`openssl rand -base64 32`.
+
+## 2. Alcance: qué va aquí y qué no
 
 **Sí:** código frontend, estilos, assets, tests del frontend, su
 `package.json`/`Dockerfile`, docs propias del frontend.
@@ -14,7 +43,7 @@ por separado y el padre solo guarda un puntero a su commit.
 **No:** código de backend (va en `Transcendence-backend`), SQL suelto
 (va en `database/` del padre), secretos (`.env` nunca se commitea).
 
-## 2. Flujo de trabajo
+## 3. Flujo de trabajo
 
 Se trabaja siempre desde la copia integrada en el padre
 (`Transcendence/frontend`), nunca clonando este repo por separado,
@@ -45,12 +74,12 @@ cd .. && git add frontend && git commit -m "chore: update frontend pointer" && g
 > Sin ese último paso el equipo sigue viendo el frontend antiguo aunque tu
 > código ya esté en `main`.
 
-## 3. Convención de commits
+## 4. Convención de commits
 
 `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` en minúsculas
 e imperativo ("add", no "added").
 
-## 4. Ramas
+## 5. Ramas
 
 `main` protegida (solo vía PR). Ramas de trabajo: `feat/*`, `fix/*`.
 Borra la rama tras el merge para mantener el repo limpio.
