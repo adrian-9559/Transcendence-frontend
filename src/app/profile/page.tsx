@@ -60,43 +60,74 @@ export default async function ProfilePage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
-      <section className="wire glow-ring flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
-        <div className="flex items-center gap-6">
-          <div className="relative h-20 w-20 shrink-0">
-            <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
-              <circle
-                cx="40"
-                cy="40"
-                r="38"
-                fill="none"
-                stroke="var(--color-neon)"
-                strokeWidth="2"
-                className="glow-drop"
-              />
-              <path
-                d="M28 52 L40 26 L52 52 M33 44 H47"
-                fill="none"
-                stroke="var(--color-neon)"
-                strokeWidth="2"
-                strokeLinecap="square"
-              />
-            </svg>
+      {/* La cabecera es un panel de lecturas, no un héroe: tres zonas
+          separadas por filetes —quién eres, dónde estás, y con qué
+          sesión has entrado—. Cerrar sesión vive en la tercera porque
+          es lo que esa lectura dice: al final de la ficha, suelta
+          después de la tabla, un botón que deshace tu sesión no
+          parecía de esta pantalla. */}
+      <section className="wire glow-ring p-6 sm:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row">
+          <div className="flex items-center gap-6 lg:min-w-0 lg:flex-1">
+            <div className="relative h-20 w-20 shrink-0">
+              <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
+                <circle
+                  cx="40"
+                  cy="40"
+                  r="38"
+                  fill="none"
+                  stroke="var(--color-neon)"
+                  strokeWidth="2"
+                  className="glow-drop"
+                />
+                <path
+                  d="M28 52 L40 26 L52 52 M33 44 H47"
+                  fill="none"
+                  stroke="var(--color-neon)"
+                  strokeWidth="2"
+                  strokeLinecap="square"
+                />
+              </svg>
+            </div>
+            <div className="min-w-0 space-y-2">
+              <h1 className="tracking-title truncate text-2xl leading-none text-neon">
+                {user.email || "PILOT"}
+              </h1>
+              <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
+            </div>
           </div>
-          <div className="space-y-2">
-            <h1 className="tracking-title text-2xl leading-none text-neon">
-              {user.email || "PILOT"}
-            </h1>
-            <p className="hud text-vector-dim">SIGNED IN</p>
-            <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
-          </div>
-        </div>
 
-        <div className="text-right">
-          <p className="hud text-vector-dim">RANK</p>
-          <p className="glow-text tracking-title mt-1 text-3xl leading-none">
-            0142
-          </p>
-          <p className="hud mt-3 text-vector-mid">TOP 12%</p>
+          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+            <p className="hud text-vector-dim">RANK</p>
+            <p className="glow-text tracking-title mt-1 text-3xl leading-none">
+              0142
+            </p>
+            <p className="hud mt-3 text-vector-mid">TOP 12%</p>
+          </div>
+
+          {/* Cerrar sesión es un `action`, no un manejador de clic: la
+              cookie es `httpOnly`, así que no hay nada que borrar desde
+              el navegador. El token también muere aquí, en el servidor,
+              que es el único sitio donde se puede tocar.
+
+              Contorno flojo y acento solo al pasar por encima, como el
+              resto de controles secundarios —RESET DEFAULTS en
+              /settings—: salir es una acción de la cuenta, no un
+              botón de juego, y no tiene por qué gritar más que los
+              datos de alrededor. */}
+          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+            <p className="hud text-vector-dim">SESSION</p>
+            <p className="hud text-vector-mid mt-1">SIGNED IN</p>
+
+            <form action={signOutAction} className="mt-4">
+              <button
+                type="submit"
+                className="hud w-full cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon lg:w-auto"
+              >
+                SIGN OUT
+              </button>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -148,19 +179,6 @@ export default async function ProfilePage() {
           ))}
         </ul>
       </section>
-
-      {/* Cerrar sesión es un `action`, no un manejador de clic: la cookie
-          es `httpOnly`, así que no hay nada que borrar desde el
-          navegador. El token también muere aquí, en el servidor, que es
-          el único sitio donde se puede tocar. */}
-      <form action={signOutAction} className="mt-10 flex justify-end">
-        <button
-          type="submit"
-          className="hud cursor-pointer border-2 border-neon px-6 py-3 font-semibold text-neon transition-colors duration-300 hover:bg-neon hover:text-void"
-        >
-          SIGN OUT
-        </button>
-      </form>
 
       <p className="hud mt-10 text-vector-mid">
         PLACEHOLDER DATA — REPLACED BY PLAYER DATA ONCE THE MODULE LANDS
