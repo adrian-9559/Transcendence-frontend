@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { apiLogin, ApiError } from "@/lib/api";
+import { apiLogin, apiRegister, ApiError } from "@/lib/api";
+import { unmetPasswordRule } from "@/lib/password";
 import { createSession, destroySession } from "@/lib/session";
 
 /**
@@ -21,8 +22,32 @@ import { createSession, destroySession } from "@/lib/session";
 
 /** Lo que el formulario pinta tras un intento. */
 export interface SignInState {
+  /**
+   * Qué pestaña produjo este estado.
+   *
+   * El formulario tiene una para entrar y otra para registrarse, y el
+   * estado que devuelve `useActionState` sobrevive al cambio de
+   * pestaña: no hay forma de resetearlo desde el cliente. Sin esto,
+   * fallar el login y pulsar REGISTER dejaría el "Invalid credentials"
+   * sobre el formulario de alta, un mensaje que no viene de ahí y que
+   * además apunta al campo equivocado. Solo la Action sabe qué pestaña
+   * se envió, así que lo dice ella.
+   */
+  intent: AuthIntent;
   error: string | null;
+  /**
+   * Aviso de que el intento salió bien pero no se puede iniciar sesión
+   * todavía —la cuenta está creada y falta confirmar el correo—. Es un
+   * estado de primera clase y no un éxito vacío: sin él, registrar en
+   * un proyecto de Supabase con confirmación de email terminaría en un
+   * `redirect` a un perfil al que el acceso real rebotará en un 403 en
+   * cuanto se mire.
+   */
+  notice: string | null;
 }
+
+/** Las dos pestañas del formulario de acceso. */
+export type AuthIntent = "signin" | "register";
 
 /**
  * Un campo del formulario como string.
@@ -69,11 +94,17 @@ function safeNext(value: FormDataEntryValue | null): string {
  * le sirve de nada a quien está escribiendo su correo y sí le serviría a
  * quien audiara la red.
  */
-function messageFor(error: unknown): string {
+function messageFor(error: unknown, mode: "signin" | "register"): string {
   if (error instanceof ApiError) {
-    if (error.status === 400) {
-      // El backend responde 400 con el detalle de campo en `details`.
-      // El formulario solo necesita el mensaje.
+    /* Un 400 del backend trae el detalle por campo en `details` —"Email
+       is not a valid email address"— que sí se entiende. En el login se
+       genérica porque el único 400 posible ahí es "el correo o la
+       contraseña no valen" y la versión larga no añade nada. En el
+       registro no: el mismo status llega con el mensaje del proveedor
+       para una contraseña débil ("Password should be at least 6
+       characters"), y tragárselo dejaría a alguien que acaba de elegir
+       su contraseña sin saber cuál es el mínimo. */
+    if (error.status === 400 && mode === "signin") {
       return "Check the email and password and try again";
     }
 
@@ -98,11 +129,11 @@ export async function signInAction(
   const trimmed = email.trim();
 
   if (!trimmed) {
-    return { error: "Email is required" };
+    return { intent: "signin", error: "Email is required", notice: null };
   }
 
   if (!password) {
-    return { error: "Password is required" };
+    return { intent: "signin", error: "Password is required", notice: null };
   }
 
   try {
@@ -113,12 +144,127 @@ export async function signInAction(
 
     await createSession({ user, accessToken, refreshToken, expiresAt });
   } catch (error) {
-    return { error: messageFor(error) };
+    return { intent: "signin", error: messageFor(error, "signin"), notice: null };
   }
 
   /* Solo se llega aquí con sesión abierta. `redirect` lanza por dentro,
      así que no hace falta —ni se debe— devolver nada después: el
      `throw` es lo que corta el flujo y entrega la navegación. */
+  redirect(next);
+}
+
+/**
+ * Crea la cuenta: `POST /api/auth/register`.
+ *
+ * La misma forma que el login y por el mismo motivo —la contraseña
+ * nace aquí, se queda en un `Set-Cookie`— con una diferencia de
+ * destino: cuando el backend devuelve sesión se entra directamente, y
+ * cuando devuelve `emailConfirmationRequired` no hay nada que abrir
+ * todavía y la respuesta correcta es un aviso, no una redirección.
+ *
+ * Las reglas de contraseña se comprueban antes de llamar al backend
+ * porque son las que el propio formulario muestra —el `pattern` y la
+ * lista de requisitos, las dos desde `lib/password`—: una contraseña
+ * débil no cuesta una ida y vuelta ni un rate limit del proveedor, y el
+ * aviso sale en la misma pantalla. El backend las vuelve a validar igual
+ * —esto es por respuesta rápida, no en lugar de su comprobación—.
+ */
+export async function registerAction(
+  _previous: SignInState,
+  formData: FormData,
+): Promise<SignInState> {
+  const name = field(formData, "name").trim();
+  const email = field(formData, "email").trim();
+  const password = field(formData, "password");
+  const confirm = field(formData, "confirmPassword");
+  const next = safeNext(formData.get("next"));
+
+  if (!name) {
+    return { intent: "register", error: "Username is required", notice: null };
+  }
+
+  if (name.length > 50) {
+    return {
+      intent: "register",
+      error: "Username must be 50 characters or fewer",
+      notice: null,
+    };
+  }
+
+  if (!email) {
+    return { intent: "register", error: "Email is required", notice: null };
+  }
+
+  if (!password) {
+    return { intent: "register", error: "Password is required", notice: null };
+  }
+
+  /* La política entera —longitud, mayúscula, minúscula y número— sale de
+     `lib/password`, el mismo módulo del que salen el `pattern` que el
+     navegador evalúa y la lista que se enseña bajo el campo. Se comprueba
+     aquí para no gastar una ida y vuelta ni un rate limit del proveedor con
+     una contraseña que el formulario ya sabía que no servía, y para que el
+     aviso diga *qué* falta: "Password must have one number" es accionable,
+     un "contraseña débil" obliga a adivinar. El backend vuelve a validar
+     lo suyo —esto es por respuesta rápida, no en lugar de su comprobación—,
+     y solo aplica el mínimo de 6 de Supabase, no las tres clases. */
+  const unmet = unmetPasswordRule(password);
+
+  if (unmet) {
+    return {
+      intent: "register",
+      error: `Password must have ${unmet.requirement}`,
+      notice: null,
+    };
+  }
+
+  if (password.length > 200) {
+    return {
+      intent: "register",
+      error: "Password must be 200 characters or fewer",
+      notice: null,
+    };
+  }
+
+  /* Confirmar la contraseña no lo hace el backend —no sabe nada de
+     formularios—, así que es toda responsabilidad de aquí. Sin esta
+     comparación, un doble clic o un autocompletado que se equivoca de
+     campo deja una cuenta que nadie puede entrar, y descubrirlo exige
+     un intento de login y un 401 que no dice nada del registro. */
+  if (password !== confirm) {
+    return { intent: "register", error: "Passwords do not match", notice: null };
+  }
+
+  try {
+    const result = await apiRegister({ email, password, name });
+
+    /* Cuenta creada, sesión pendiente de confirmar el correo. Se
+       devuelve el aviso y no se abre cookie: una cookie sin token
+       dejaría al usuario dentro de un perfil que luego no es suyo. */
+    if (result.pending) {
+      return {
+        intent: "register",
+        error: null,
+        notice:
+          "ACCOUNT CREATED — CHECK YOUR INBOX TO CONFIRM THE EMAIL, THEN SIGN IN",
+      };
+    }
+
+    const { user, accessToken, refreshToken, expiresAt } = result.result;
+
+    await createSession({ user, accessToken, refreshToken, expiresAt });
+  } catch (error) {
+    /* El 409 —el correo ya existe— se muestra tal cual porque es la
+       única forma de que quien intenta registrarse con un correo que ya
+       tiene cuenta sepa que lo que le falta es entrar, no volver a
+       registrarse. El backend lo garantiza a propósito. */
+    return {
+      intent: "register",
+      error: messageFor(error, "register"),
+      notice: null,
+    };
+  }
+
   redirect(next);
 }
 
