@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -24,6 +25,14 @@ type SplitHeroProps = {
    the hit test; these two are only what the magnifier starts from. */
 const SEAM_TOP = 43;
 const SEAM_BOTTOM = 57;
+
+/* Matches the stacking breakpoint in globals.css (`@media
+   (max-width: 900px)`): below it the halves are full-width rows, so
+   "which half" is a vertical question answered by the pointer's row,
+   not a horizontal one answered by the seam. Kept as a string next
+   to the seam constants so the two breakpoints cannot drift apart
+   unnoticed. */
+const STACK_QUERY = "(max-width: 900px)";
 
 /* How far from the cut the pointer has to be, as a fraction of the
    hero's width, before either half claims it. Big enough that the
@@ -75,6 +84,18 @@ export function SplitHero({
   const [hover, setHover] = useState<number | null>(null);
   const hero = useRef<HTMLElement | null>(null);
 
+  /* Whether the halves are stacked rows (narrow) rather than the
+     diagonal split (wide) — read off the same breakpoint the CSS
+     stacks at, so the hit test and the layout cannot disagree. */
+  const [stacked, setStacked] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(STACK_QUERY);
+    const sync = () => setStacked(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
   /* The cut is an inline custom property this component writes from
      JS, so no stylesheet rule can switch it off — it has to read the
      same setting the rest of the page does and stand still instead.
@@ -98,6 +119,20 @@ export function SplitHero({
     /* off the hero vertically there is nothing to widen */
     if (clientY < frame.top - slack || clientY > frame.bottom + slack) {
       return null;
+    }
+
+    /* ── stacked: the pointer's ROW is the answer ─────────────
+       The halves are full-width rows with no seam between them, so
+       the diagonal maths below would hand the pointer to whichever
+       half the seam's ghost happens to put it in — sweeping right
+       across the top row would light up the bottom one. The border
+       between the rows is unambiguous, so there is no dead band
+       here: above it is the first mode, below it the second. */
+    if (stacked) {
+      const halves = el.querySelectorAll(".split-half");
+      if (halves.length !== 2) return null;
+      const split = halves[1].getBoundingClientRect().top;
+      return clientY < split ? 0 : 1;
     }
 
     /* where the seam is at this height. The division by 100 is the

@@ -2,18 +2,15 @@
 
 import { useState } from "react";
 import { modes } from "@/data/modes";
-import { GameBoard } from "./game-board";
+import { GameHero } from "./game-hero";
 import { SplitHero } from "./split-hero";
 
 /* ══ home ═════════════════════════════════════════════════════
-   The selection lives here rather than in either half of the page,
-   because the split hero and the board below it are two views of the
-   same two modes: choosing ENDLESS in the hero has to light the
-   ENDLESS card under it, and the HUD strip reads whichever is
-   locked. Held in the hero it would be invisible to the board, and
-   held in the board the hero would need to be its child.
+   Hero de identidad arriba, selector de modos debajo.
+   La selección vive aquí y no dentro del hero: el CTA "PLAY NOW"
+   es un ancla a `#game`, no un segundo selector.
 
-   `launched` is deliberately separate from `selected`: the cards
+   `launched` is deliberately separate from `selected`: the halves
    treat them differently — selecting a mode lights it, launching one
    swaps PLAY for MODULE PENDING — so collapsing them into a single
    flag would lose the distinction the copy depends on. */
@@ -37,17 +34,13 @@ export function HomeScreen() {
 
   return (
     <>
-      <SplitHero
-        modes={modes}
-        selected={selected}
-        launched={launched}
-        onSelect={select}
-        onPlay={play}
-      />
-      {/* the board keeps the page's reading measure; the hero above it
-          does not, because it is meant to fill the window */}
-      <div className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-        <GameBoard
+      <GameHero />
+      {/* el `id` vive en el wrapper y no en el SplitHero: su archivo
+          no se toca, y el ancla `/#game` del dock y del CTA sigue
+          funcionando igual que antes */}
+      <div id="game" className="scroll-mt-24">
+        <SplitHero
+          modes={modes}
           selected={selected}
           launched={launched}
           onSelect={select}
