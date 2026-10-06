@@ -376,7 +376,6 @@ html[data-motion="reduced"] .mode-play {
   transition: none;
 }
 
-
 /* ══ magnifying dock ══════════════════════════════════════
    The magnification is Bencho's MagnifyingDock (MIT —
    bencho.dev/licence). What survives is the whole of what made
@@ -419,7 +418,7 @@ html[data-motion="reduced"] .mode-play {
      hold "ACHIEVEMENTS`, and the glyph does not care how wide the
      box is as long as the centre stays put, which is the point
      the nearest-centre hit test in the component relies on. */
-  gap:6;
+  gap: 6;
   width: auto;
   min-width: 44px;
   padding: 0 4px 12px;
@@ -431,28 +430,42 @@ html[data-motion="reduced"] .mode-play {
      broken, and the icons all but vanish. Lifted to 0.55 for the
      same "not hovered" reading on a dark ground. */
   opacity: 0.55;
-  display: grid; place-items: center;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  transition: opacity 220ms ease, color 220ms ease;}
+  transition:
+    opacity 220ms ease,
+    color 220ms ease;
+}
 
 /* the magnification lives here, so the dot and the label keep
    their own size and their own distance from the bar */
 .gdock-glyph {
-  display: grid; place-items: center;
+  display: grid;
+  place-items: center;
   /* as tall as the tallest mark, so the bar does not jump when the
      account item switches between the tracker and the person icon —
      the box is the same either way, only the drawing inside it
      changes */
   min-height: 34px;
   transform-origin: center bottom;
-  transition: transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);}
+  transition: transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);
+}
 
-.gdock-item[data-near="1"] { opacity: 0.78; }
+.gdock-item[data-near="1"] {
+  opacity: 0.78;
+}
 
 .gdock-item[data-near="0"],
-.gdock-item[data-active="true"] { opacity: 1; color: var(--color-neon); }
+.gdock-item[data-active="true"] {
+  opacity: 1;
+  color: var(--color-neon);
+}
 
-.gdock-item:focus-visible { outline: 1px solid var(--color-neon); outline-offset: 3px; }
+.gdock-item:focus-visible {
+  outline: 1px solid var(--color-neon);
+  outline-offset: 3px;
+}
 
 /* the running dot, the only persistent mark in the dock */
 .gdock-dot {
@@ -460,16 +473,24 @@ html[data-motion="reduced"] .mode-play {
   /* inside the item, not slung underneath it. The glyph is
      20px in a 44px box, so anything hung off the bottom edge
      lands 17px from the mark it belongs to. */
-  left: 50%; bottom: 2px;
-  width: 3px; height: 3px;
+  left: 50%;
+  bottom: 2px;
+  width: 3px;
+  height: 3px;
   margin-left: -1.5px;
   border-radius: 50%;
   background: var(--color-neon);
   opacity: 0;
   transform: scale(0.4);
-  transition: opacity 240ms ease, transform 360ms cubic-bezier(0.28, 1.4, 0.36, 1);}
+  transition:
+    opacity 240ms ease,
+    transform 360ms cubic-bezier(0.28, 1.4, 0.36, 1);
+}
 
-.gdock-dot[data-on="true"] { opacity: 0.9; transform: scale(1); }
+.gdock-dot[data-on="true"] {
+  opacity: 0.9;
+  transform: scale(1);
+}
 
 /* The name sits under the glyph and stays put. It is a sibling of
    .gdock-glyph, not a child, which is the whole reason the glyph
@@ -489,13 +510,19 @@ html[data-motion="reduced"] .mode-play {
   color: var(--color-vector-off);
   white-space: nowrap;
   transform-origin: center;
-  transition: color 220ms ease, transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);
+  transition:
+    color 220ms ease,
+    transform 320ms cubic-bezier(0.24, 1.2, 0.32, 1);
 }
 
-.gdock-item[data-near="1"] .gdock-label { color: var(--color-vector-dim); }
+.gdock-item[data-near="1"] .gdock-label {
+  color: var(--color-vector-dim);
+}
 
 .gdock-item[data-near="0"] .gdock-label,
-.gdock-item[data-active="true"] .gdock-label { color: var(--color-neon); }
+.gdock-item[data-active="true"] .gdock-label {
+  color: var(--color-neon);
+}
 
 /* ── the dock in this project's reduced-motion mode ──────────
    The magnification itself is an inline transform the component
@@ -566,9 +593,13 @@ html[data-motion="reduced"] .gdock-label {
 /* the ball is the Fill's own slab and the eyes its ink: white
    with dark eyes on a light fill, near-black with light eyes on
    a dark one */
-.eyt-body { fill: var(--fill-slab); }
+.eyt-body {
+  fill: var(--fill-slab);
+}
 
-.eyt-eye { fill: var(--fill-on); }
+.eyt-eye {
+  fill: var(--fill-on);
+}
 
 /* ── as the dock's account mark ─────────────────────────────
    The frame above is sized for the largest ball the knob
@@ -596,4 +627,781 @@ html[data-motion="reduced"] .gdock-label {
 .eyt-preview .eyt {
   width: 132px;
   height: 132px;
+}
+
+/* ══ split hero ══════════════════════════════════════════════
+   The home screen cut in two on a diagonal, each half a mode.
+
+   THE SEAM MOVES. Hovering a half slides the cut towards the other
+   one, so the half under the pointer widens and its neighbour gives
+   up the ground. That is the whole magnifier: nothing scales, the
+   two `clip-path`s simply re-cut themselves a few percent over.
+
+   Which means the cut is the one thing that must never be written
+   down twice. The halves clip to it, the padding that keeps each
+   half's text clear of it is derived from it, the seam band is
+   drawn from it and the chevrons are parked on its midpoint — so it
+   lives in two custom properties and everything reads those. They are
+   registered with `@property` because a custom property only
+   interpolates if the browser knows its type; unregistered it would
+   snap from one cut to the other instead of sliding.
+
+   What is deliberately NOT here: two background photographs. The
+   reference gets its split from a picture on each side, and this page
+   has no pictures — it has a vector scene per mode, which the cards
+   were already drawing, and the same Ridge/Lander/Stars sit behind
+   each half here. A half that reads as *that* mode from the terrain
+   under it is worth more than a texture that reads as nothing. */
+
+@property --seam-top {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 43%;
+}
+
+@property --seam-bottom {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 57%;
+}
+
+.split-hero {
+  position: relative;
+  /* the header is sticky and in flow, so it already took its height
+     out of the first screen; what is left is the hero's to fill */
+  min-height: calc(100svh - 7.5rem);
+  isolation: isolate;
+
+  /* rest position. The magnifier writes over these while the pointer
+     is on one of the halves, and the transition is what turns that
+     into a slide — without a registered type the browser would treat
+     a changed custom property as a new value, not the far end of an
+     animation. */
+  --seam-top: 43%;
+  --seam-bottom: 57%;
+  /* Where the DRAWN line stops, as a fraction of the hero's height.
+     It does not reach the bottom so that the scroll cue below has
+     clear air under it. The split itself is unaffected — that is the
+     halves' clip-path, which still runs to the bottom edge. */
+  --seam-stop: 86%;
+  transition:
+    --seam-top 420ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    --seam-bottom 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.split-half {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  overflow: hidden;
+  /* written by the magnifier, which is why the transform on the
+     layers below reads a variable rather than a class */
+  --z: 1;
+  transition:
+    opacity 0.4s ease,
+    filter 0.4s ease;
+}
+
+/* the cut. Both halves read the same two custom properties, which is
+   what makes them meet instead of overlap — and what lets the cut
+   slide as one piece.
+
+   The padding is derived rather than written down. Each half is a
+   full-width box that the clip-path then cuts, so its content box is
+   the whole hero — which put the left half's status label at the far
+   right of the page, clipped away and invisible, and left one lone
+   "AVAILABLE" stranded on the far side. Holding the inner edge at
+   the seam's TOP pulls the content back into the part of the box that
+   survives the cut, because that is the narrowest point of either
+   polygon: the cut only ever widens going down. Derived, so it keeps
+   up when the magnifier moves the cut. */
+.split-half[data-side="left"] {
+  clip-path: polygon(0 0, var(--seam-top) 0, var(--seam-bottom) 100%, 0 100%);
+  padding-right: calc(100% - var(--seam-top));
+}
+
+.split-half[data-side="right"] {
+  clip-path: polygon(
+    var(--seam-top) 0,
+    100% 0,
+    100% 100%,
+    var(--seam-bottom) 100%
+  );
+  padding-left: var(--seam-top);
+}
+
+/* the whole half is the target for choosing, and PLAY sits above it */
+.split-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: pointer;
+}
+
+.split-face {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Both labels together at the OUTER edge, not one at each end.
+
+   `space-between` put the mode's index hard against one side of the
+   hero and its status hard against the other, which for the two inner
+   edges means both statuses sat exactly on the seam — side by side,
+   with the hairline and the chevrons drawn across them, and clipped
+   by the cut the moment it moved. Grouping them outward leaves the
+   middle of the screen to the cut itself. */
+.split-meta {
+  display: flex;
+  gap: 1.25rem;
+  justify-content: flex-start;
+}
+
+/* the right half mirrors the left's block so the two headlines face
+   each other across the seam */
+.split-half[data-side="right"] .split-meta {
+  justify-content: flex-end;
+}
+
+.split-half[data-side="right"] .split-meta,
+.split-half[data-side="right"] .split-title {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.split-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* each line is its own block, so the headline breaks where the data
+   says to and not wherever the measure runs out */
+.split-headline span {
+  white-space: nowrap;
+}
+
+/* the mode's own name, in the accent. It is the loudest thing on the
+   half because it is what you are choosing. */
+.split-kicker {
+  margin: 0;
+  font-size: clamp(1.1rem, 2.4vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* two lines of white under it — same weight as the name, so the name
+   reads as the accent on a headline rather than as a heading above
+   some other text */
+.split-headline {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(1.5rem, 4.4vw, 3.1rem);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--color-vector);
+  text-shadow: 0 2px 24px rgb(0 0 0 / 0.7);
+}
+
+/* the blurb is not set in the hero — see split-hero.tsx — but the
+   cards below still carry it, and this is the measure it reads at */
+.mode-card .hud {
+  letter-spacing: 0.14em;
+}
+
+/* ── the magnifier ────────────────────────────────────────────
+   Two effects on one state. The CUT slides — the clip-paths above
+   re-cut a few percent over, so the half under the pointer widens
+   into the room its neighbour gives up. And the CONTENTS scale, the
+   dock's trick, with the same raised cosine so the scale falls off
+   with distance instead of snapping on.
+
+   Both scale the layers inside a half, never the half: the clip-path
+   IS the seam, so a scaled half would take its edge with it and tear
+   the two apart. The cut moves by re-cutting, not by moving, which
+   is why the two effects can share a half without fighting.
+
+   Scaled about the centre rather than the outer edge: the headline
+   is a block of text, and growing it from its own middle keeps the
+   words where the eye already found them. */
+.split-face,
+.split-scene,
+.split-play {
+  transform: scale(var(--z, 1));
+  transform-origin: center;
+  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.split-half[data-near="0"] {
+  filter: brightness(1.12);
+}
+
+.split-half[data-near="1"] {
+  filter: brightness(0.84);
+}
+
+.split-half[data-state="dimmed"] .split-face,
+.split-half[data-state="dimmed"] .split-scene,
+.split-half[data-state="dimmed"] .split-play {
+  filter: grayscale(0.4);
+}
+
+/* ── the scene behind each half ───────────────────────────────
+   Same three pieces the cards use, at hero scale. The ridge is
+   pinned to the bottom and the lander hangs off the inner edge so it
+   never sits under the seam. */
+.split-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  color: var(--color-neon-soft);
+  opacity: 0.5;
+}
+
+.split-scene-lander {
+  position: absolute;
+  width: clamp(2.5rem, 7vw, 4.5rem);
+  height: clamp(3rem, 8vw, 5rem);
+}
+
+.split-half[data-side="left"] .split-scene-lander {
+  left: 12%;
+  top: 30%;
+}
+
+.split-half[data-side="right"] .split-scene-lander {
+  right: 12%;
+  top: 26%;
+}
+
+.split-scene-ridge {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 45%;
+}
+
+/* the accent glow each half sits in. Same hue for both — the palette
+   is the theme's, and inventing a second one per half would put two
+   accent colours on a page that has exactly one. */
+.split-half::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* …and a scrim under the headline. The ridge runs 45% up from the
+   bottom and the headline sits inside that band, so without this the
+   terrain draws straight through the words. It fades from the page's
+   own ground, so it reads as the scene losing light rather than as a
+   panel laid over it. */
+.split-half::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 58%;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--color-void) 6%, transparent);
+}
+
+.split-half[data-side="left"]::before {
+  background: radial-gradient(
+    75% 60% at 22% 40%,
+    color-mix(in oklab, var(--color-neon) 14%, transparent),
+    transparent 70%
+  );
+}
+
+.split-half[data-side="right"]::before {
+  background: radial-gradient(
+    75% 60% at 78% 45%,
+    color-mix(in oklab, var(--color-neon) 14%, transparent),
+    transparent 70%
+  );
+}
+
+/* with one mode locked the other steps back, the way the cards dim
+   each other — chosen here means chosen everywhere on the page. The
+   grey lives on the layers inside (see the magnifier) because the
+   magnifier needs `filter` on the half itself. */
+.split-half[data-state="dimmed"] {
+  opacity: 0.3;
+}
+
+/* ── PLAY, same treatment as the cards' ─────────────────────── */
+.split-play {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+/* centred on the half's own surviving strip, not on the box — the
+   middle of the box is the seam, and PLAY sat on the seam */
+.split-half[data-side="left"] .split-play {
+  right: calc(100% - var(--seam-top));
+}
+.split-half[data-side="right"] .split-play {
+  left: var(--seam-top);
+}
+
+/* PLAY appears on the half the pointer has actually CLAIMED — which is
+   `data-near="0"`, set by the magnifier, and not `:hover`.
+
+   The two disagreed inside the dead band. The magnifier stands down
+   there on purpose, so nothing is claimed and nothing should light
+   up; but a CSS `:hover` is pure geometry, and the pointer in that
+   strip still sits inside one of the half's boxes. So PLAY kept
+   surfacing in the one place the whole point of which is that nothing
+   happens. One rule, written where the decision is made.
+
+   `:focus-within` stays: it is the keyboard's way in, and it has no
+   pointer to be measured against. */
+.split-half[data-near="0"] .split-play,
+.split-half:focus-within .split-play,
+.split-half[data-state="selected"] .split-play {
+  opacity: 1;
+}
+
+/* The overlay spans the whole half, so giving IT pointer events on
+   hover swallows the press before it reaches the select button
+   underneath — clicking a half did nothing at all. Only PLAY is a
+   target; the sheet it sits on stays transparent to the pointer. */
+.split-play-btn {
+  pointer-events: auto;
+}
+
+.split-play-btn {
+  cursor: pointer;
+  border: 2px solid var(--color-neon);
+  background: var(--color-neon);
+  color: var(--color-void);
+  padding: 0.9rem 2.2rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  box-shadow: 0 0 26px var(--glow-mid);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.split-play-btn:hover {
+  background: var(--color-void);
+  color: var(--color-neon);
+  box-shadow: 0 0 34px var(--glow-strong);
+}
+
+.split-play-chip {
+  border: 1px solid var(--color-vector-line);
+  background: rgb(0 0 0 / 0.8);
+  color: var(--color-vector-mid);
+  padding: 0.8rem 1.4rem;
+  backdrop-filter: blur(4px);
+}
+
+/* ── the seam ─────────────────────────────────────────────────
+   A thin band clipped to the same diagonal as the halves, rather
+   than an SVG line drawn between two hardcoded points. The band is
+   built out of the same two custom properties, so it cannot fall off
+   the edge it is standing on — and because those properties animate,
+   the hairline slides with the cut instead of jumping to the new
+   position a frame late, which is what a re-rendered SVG would do.
+
+   It stops at `--seam-stop` (86%), short of the bottom edge, so it ends
+   in open space above the scroll cue instead of running into it. The
+   SPLIT still reaches the bottom — that is the halves' clip-path and
+   it is untouched — so this only means the drawn hairline is a line
+   that stops, rather than a rule that happens to end at the viewport.
+
+   The half-percent of width is the hairline. It is a percentage of
+   the hero's width, so on a very wide screen it thickens slightly
+   and on a phone it thins; at this size that is not worth a
+   measurement in JS. */
+.split-seam {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  background: var(--color-vector-line);
+  clip-path: polygon(
+    calc(var(--seam-top) - 0.09%) 0,
+    calc(var(--seam-top) + 0.09%) 0,
+    calc(var(--seam-bottom) + 0.09%) var(--seam-stop),
+    calc(var(--seam-bottom) - 0.09%) var(--seam-stop)
+  );
+}
+
+/* ── chevrons on the seam ─────────────────────────────────────
+   ON the line, at the line's own middle — and the two stopped being
+   the same place when the line was shortened.
+
+   The line runs from `--seam-top` at the top to `--seam-bottom` at
+   `--seam-stop`, so its middle is at HALF of `--seam-stop`, not at
+   the page's half. Left on `top: 50%` they sat below the line's real
+   centre, which is what read as "a bit aligned to the left". Both
+   numbers are taken off the line rather than typed: the height is
+   half of `--seam-stop`, and the x is the line's own interpolation
+   at that height — the `0.43` is `--seam-stop` halved as a
+   fraction, and the two have to stay in step.
+
+   `left` puts the run's FIRST edge on the line, with no horizontal
+   centring, so the line crosses that first arrow and the trail
+   streams away from it. Centring the run instead would put the line
+   through the middle one. Only the vertical centring is kept.
+
+   They are above the line in stacking order already, so the hairline
+   shows at either side of the glyphs rather than over them.
+
+   `data-dir` mirrors the run so the arrows point into the half you
+   are on; the mirror is on the INNER element because the outer one
+   carries the vertical translate and a second transform there would
+   overwrite it. */
+.split-chevrons {
+  position: absolute;
+  z-index: 25;
+  top: calc(var(--seam-stop) / 2);
+  left: calc(var(--seam-top) + (var(--seam-bottom) - var(--seam-top)) * 0.43);
+  transform: translateY(-50%);
+  color: var(--color-neon);
+  text-shadow: 0 0 14px var(--glow-mid);
+  pointer-events: none;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.split-chevrons-run {
+  display: flex;
+  gap: 2px;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.split-chevrons[data-dir="left"] .split-chevrons-run {
+  transform: scaleX(-1);
+}
+
+/* Nothing hovered and nothing locked: there is no side to point at, so
+   they step back rather than committing to one. Pointing right there
+   would be a guess the moment the pointer crosses to the left. */
+.split-chevrons {
+  transition: opacity 300ms ease;
+}
+
+.split-chevrons[data-dir="none"] {
+  opacity: 0.22;
+}
+
+/* the run fades along its length, so the three read as a trail
+   pointing somewhere rather than as one glyph repeated */
+.split-chevrons-run span:nth-child(2) {
+  opacity: 0.7;
+}
+.split-chevrons-run span:nth-child(3) {
+  opacity: 0.4;
+}
+
+/* ── SCROLL DOWN ────────────────────────────────────────────── */
+/* ── SCROLL DOWN ──────────────────────────────────────────────
+   Centred on the PAGE, not on the cut. Parking it at the foot of
+   the diagonal was the wrong fix for the right problem: it stopped
+   the collision but left the indicator hanging under a slanted line
+   at whatever x that line happened to be at, which is not the middle
+   of anything the reader can see.
+
+   What actually keeps them apart is `--seam-stop`: the drawn line
+   ends well above the cue, so the two never meet however the cut
+   moves and wherever the cue sits. The cue can therefore be centred
+   like any other page furniture.
+
+   No ring. A circle was a badge laid over a page made of hairlines,
+   and it had to be big enough to read as a target, which is exactly
+   why the line found it. What is left is a chevron and a word in the
+   same tracked caps as every other label here. */
+.split-cue {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: clamp(1.25rem, 2.5vw, 2rem);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* The mark paints outside its own box once rotated, so this is the
+     clear space between what you see, not between the boxes. It also
+     has to clear the glow, which reaches a few pixels past the paint
+     — at a measured minimum of 4px the two were touching even with
+     the shapes technically apart. */
+  gap: 1.05rem;
+  text-decoration: none;
+}
+
+/* Drawn, not typed. A `▾` in Rajdhani falls outside the subset and
+   arrives as a four-pixel dot with a glow round it, which reads as
+   dirt rather than as an arrow. Two borders and a rotation give a
+   chevron that is the same shape as the ones on the cut and is not
+   at the mercy of whatever font resolves.
+
+   12px, not the 18 this was first given. The rotation is the reason:
+   turning a square 45° makes it paint across about 1.41 times its
+   box, so the shape overflows by nearly four pixels on every side —
+   at 18 that ate the gap and the point sat on the word below. The
+   box has to leave room for what the rotation does to it, which is
+   also why the gap below is not a token 0.4rem. */
+.split-cue-mark {
+  width: 12px;
+  height: 12px;
+  border-right: 1.5px solid var(--color-neon);
+  border-bottom: 1.5px solid var(--color-neon);
+  filter: drop-shadow(0 0 5px var(--glow-mid));
+  /* Translate BEFORE rotating: the nudge then runs down the screen
+     instead of down the arrow's own axis, which would slide it
+     sideways. */
+  animation: cue-nudge 1.9s ease-in-out infinite;
+}
+
+.split-cue-label {
+  color: var(--color-vector-dim);
+  font-size: 0.625rem;
+  letter-spacing: 0.3em;
+  transition: color 0.3s ease;
+}
+
+.split-cue:hover .split-cue-label,
+.split-cue:focus-visible .split-cue-label {
+  color: var(--color-neon);
+}
+
+/* Seven pixels and under two seconds. It was five and two and a half,
+   which is a drift you notice only if you are already looking — and
+   the whole job of this thing is to be looked at. It was eight at the
+   size this arrow had before, which was too far for a 12px mark. */
+@keyframes cue-nudge {
+  0%,
+  100% {
+    transform: translateY(0) rotate(45deg);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translateY(7px) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+/* ── corner marks ──────────────────────────────────────────── */
+.split-frame {
+  position: absolute;
+  inset: clamp(0.5rem, 1.5vw, 1rem);
+  z-index: 25;
+  pointer-events: none;
+}
+
+.split-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 0 solid var(--color-vector-line);
+}
+
+.split-corner--tl {
+  top: 0;
+  left: 0;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+.split-corner--tr {
+  top: 0;
+  right: 0;
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+.split-corner--bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+.split-corner--br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+}
+
+/* ── narrow: a diagonal needs width to read ────────────────────
+   Below the breakpoint the halves stop being clipped and stack, the
+   seam and its chevrons go away, and both headlines align left —
+   a mirrored right-aligned block reads as a mistake once the two
+   halves are the same width. At 900px: below it each strip is so
+   narrow the headlines run edge to edge against the seam, so the
+   stacked layout takes over while there is still air to breathe. */
+@media (max-width: 900px) {
+  .split-hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .split-half {
+    position: relative;
+    inset: auto;
+    min-height: 62svh;
+  }
+
+  /* The side selector, not the bare class: `.split-half[data-side]`
+     outranks a plain `.split-half`, so resetting the clip from a
+     lower-specificity rule here did nothing at all — the halves
+     stayed cut on a diagonal down a phone, throwing away half the
+     width and hiding the right-hand headline behind the seam. */
+  .split-half[data-side="left"],
+  .split-half[data-side="right"] {
+    clip-path: none;
+    /* with no diagonal there is no seam to reserve room for, and the
+       57% would leave each half a third of the phone's width */
+    padding-right: clamp(1rem, 3vw, 2.5rem);
+    padding-left: clamp(1rem, 3vw, 2.5rem);
+  }
+
+  .split-half[data-side="left"] .split-play,
+  .split-half[data-side="right"] .split-play {
+    right: 0;
+    left: 0;
+  }
+
+  .split-half[data-side="right"] {
+    border-top: 1px solid var(--color-vector-line);
+  }
+
+  .split-half[data-side="right"] .split-meta,
+  .split-half[data-side="right"] .split-title {
+    text-align: left;
+    align-items: flex-start;
+  }
+
+  .split-half[data-side="right"] .split-title {
+    margin-left: 0;
+  }
+
+  .split-seam,
+  .split-chevrons,
+  .split-cue {
+    display: none;
+  }
+
+  .split-half[data-state="dimmed"] {
+    opacity: 0.55;
+  }
+
+  /* apilado: cada fila muestra su PLAY siempre, sin esperar al
+     hover — en vertical no hay mitad rival que despejar, así que
+     ocultar el botón solo añade un paso para jugar. Misma regla
+     que ya se aplica en táctil, extendida a todo el modo vertical. */
+  .split-half .split-play {
+    opacity: 1;
+  }
+}
+
+/* the cards keep their PLAY visible on touch, so the halves do too */
+@media (hover: none) {
+  .split-play {
+    opacity: 1;
+  }
+}
+
+/* The cut sliding is the movement here, so it is the first thing to
+   stop. The magnifier also stops writing the offset at all when the
+   setting is on — see split-hero.tsx — so this only has to kill the
+   easing on the properties it would otherwise animate. */
+@media (prefers-reduced-motion: reduce) {
+  .split-hero,
+  .split-half,
+  .split-face,
+  .split-scene,
+  .split-play,
+  .split-play-btn,
+  .split-cue-label,
+  .split-chevrons-run {
+    transition: none;
+  }
+}
+
+html[data-motion="reduced"] .split-hero,
+html[data-motion="reduced"] .split-half,
+html[data-motion="reduced"] .split-face,
+html[data-motion="reduced"] .split-scene,
+html[data-motion="reduced"] .split-play,
+html[data-motion="reduced"] .split-play-btn,
+html[data-motion="reduced"] .split-cue-label,
+html[data-motion="reduced"] .split-chevrons-run {
+  transition: none;
+}
+
+/* the nudge is the one looping movement in the hero, so it is the one
+   thing here that has to stop dead */
+html[data-motion="reduced"] .split-cue-mark,
+html[data-motion="reduced"] .blink {
+  animation: none;
+}
+
+/* ══ game hero ═══════════════════════════════════════════════
+   El lander flota sobre la cresta: deriva suave de 8px en 5s.
+   Se detiene con la preferencia del sistema o con el ajuste de
+   la página, como el resto de movimientos del proyecto. */
+.hero-lander {
+  animation: hero-drift 5s ease-in-out infinite;
+}
+
+/* la fila de pilotos del hero: el marco del watcher está pensado
+   para 200px, aquí cada personajillo vive en su propio tamaño, que
+   le llega por `--pilot` desde el hero. La bola la dimensiona la
+   prop `size`, solo hay que encoger el marco a juego — y el cuerpo
+   toma el color propio (`--pilot-color`) en vez del acento del
+   tema, porque la multitud es multicolor por diseño. */
+.hero-pilots .eyt {
+  --fill-slab: var(--pilot-color, var(--color-neon));
+  width: var(--pilot, 38px);
+  height: var(--pilot, 38px);
+}
+
+@keyframes hero-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-lander {
+    animation: none;
+  }
+}
+
+html[data-motion="reduced"] .hero-lander {
+  animation: none;
 }

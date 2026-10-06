@@ -1,16 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import type { Mode } from "@/data/modes";
 import { modes } from "@/data/modes";
 import { flightHud, Hud } from "./hud";
 import { ModeCards } from "./mode-cards";
 
-export function GameBoard() {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [launched, setLaunched] = useState<string | null>(null);
+/* The board reads the same selection the split hero writes, so both
+   take it as props rather than each keeping a copy — see
+   home-screen.tsx for why it lives one level up. */
+type GameBoardProps = {
+  selected: string | null;
+  launched: string | null;
+  onSelect: (id: string) => void;
+  onPlay: (id: string) => void;
+};
 
-  const active = modes.find((mode) => mode.id === selected);
-  const activeLaunch = modes.find((mode) => mode.id === launched);
+export function GameBoard({
+  selected,
+  launched,
+  onSelect,
+  onPlay,
+}: GameBoardProps) {
+  const active = modes.find((mode: Mode) => mode.id === selected);
+  const activeLaunch = modes.find((mode: Mode) => mode.id === launched);
 
   return (
     <section id="game" className="space-y-4" aria-label="Game modes">
@@ -32,14 +44,8 @@ export function GameBoard() {
         modes={modes}
         selected={selected}
         launched={launched}
-        onSelect={(id) => {
-          setSelected(id === selected ? null : id);
-          if (id !== selected) setLaunched(null);
-        }}
-        onPlay={(id) => {
-          setSelected(id);
-          setLaunched(id);
-        }}
+        onSelect={onSelect}
+        onPlay={onPlay}
       />
 
       <div className="wire flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
