@@ -1255,8 +1255,10 @@ html[data-motion="reduced"] .gdock-label {
    Below the breakpoint the halves stop being clipped and stack, the
    seam and its chevrons go away, and both headlines align left —
    a mirrored right-aligned block reads as a mistake once the two
-   halves are the same width. */
-@media (max-width: 767px) {
+   halves are the same width. At 900px: below it each strip is so
+   narrow the headlines run edge to edge against the seam, so the
+   stacked layout takes over while there is still air to breathe. */
+@media (max-width: 900px) {
   .split-hero {
     display: flex;
     flex-direction: column;
@@ -1312,6 +1314,14 @@ html[data-motion="reduced"] .gdock-label {
   .split-half[data-state="dimmed"] {
     opacity: 0.55;
   }
+
+  /* apilado: cada fila muestra su PLAY siempre, sin esperar al
+     hover — en vertical no hay mitad rival que despejar, así que
+     ocultar el botón solo añade un paso para jugar. Misma regla
+     que ya se aplica en táctil, extendida a todo el modo vertical. */
+  .split-half .split-play {
+    opacity: 1;
+  }
 }
 
 /* the cards keep their PLAY visible on touch, so the halves do too */
@@ -1356,8 +1366,42 @@ html[data-motion="reduced"] .blink {
   animation: none;
 }
 
+/* ══ game hero ═══════════════════════════════════════════════
+   El lander flota sobre la cresta: deriva suave de 8px en 5s.
+   Se detiene con la preferencia del sistema o con el ajuste de
+   la página, como el resto de movimientos del proyecto. */
+.hero-lander {
+  animation: hero-drift 5s ease-in-out infinite;
+}
+
+/* la fila de pilotos del hero: el marco del watcher está pensado
+   para 200px, aquí cada personajillo vive en su propio tamaño, que
+   le llega por `--pilot` desde el hero. La bola la dimensiona la
+   prop `size`, solo hay que encoger el marco a juego — y el cuerpo
+   toma el color propio (`--pilot-color`) en vez del acento del
+   tema, porque la multitud es multicolor por diseño. */
+.hero-pilots .eyt {
+  --fill-slab: var(--pilot-color, var(--color-neon));
+  width: var(--pilot, 38px);
+  height: var(--pilot, 38px);
+}
+
+@keyframes hero-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .split-cue-mark {
+  .hero-lander {
     animation: none;
   }
+}
+
+html[data-motion="reduced"] .hero-lander {
+  animation: none;
 }
