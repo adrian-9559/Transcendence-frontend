@@ -1,3 +1,5 @@
+import { SignOutButton } from "@/components/sign-out-button";
+
 export const metadata = {
   title: "PROFILE — LUNAR LANDER",
 };
@@ -61,6 +63,11 @@ export default function ProfilePage() {
             </h1>
             <p className="hud text-vector-dim">GUEST SESSION</p>
             <p className="hud text-vector-mid">ID 000A-7F2C</p>
+            {/* El botón se queda en la columna de la identidad, que es
+                donde vive la sesión: cerrar sesión y el nombre del
+                piloto son la misma cosa, y separarlos por el ancho de
+                la ficha los convierte en dos cosas distintas. */}
+            <SignOutButton />
           </div>
         </div>
 
