@@ -15,6 +15,14 @@
   --color-neon-soft: #8df4ff;
   --color-neon-deep: #06414f;
 
+  /* El único color que no sigue al tema. Los siete acentos son legibles
+     como «esto se ha conectado» y ninguno de ellos puede querer decir
+     «tu contraseña no es correcta»: un error que cambia de color según
+     la paleta parece un elemento más de la interfaz, y tiene que leerse
+     como un error en los siete. */
+  --color-alert: #ff3b52;
+  --color-alert-soft: #ffb0ba;
+
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
 }
 

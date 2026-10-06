@@ -1,4 +1,22 @@
-import { SignOutButton } from "@/components/sign-out-button";
+import { signOutAction } from "@/app/actions/auth";
+import { requireUser } from "@/lib/dal";
+
+/**
+ * La pantalla del piloto.
+ *
+ * Ruta privada, y la protección va aquí, en la página, con `requireUser`.
+ * El proxy también la cierra, pero eso es una comprobación de
+ * navegación: obliga a que quien no tiene sesión se desvíe antes de
+ * pintarse, y nada más. La comprobación que de verdad manda sobre qué
+ * datos se leen es esta, contra el backend. Va en la página y no en un
+ * layout porque un layout no se vuelve a renderizar al navegar:
+ * protegida ahí, dejaría de aplicarse en el siguiente clic.
+ *
+ * Los datos de partida siguen siendo de mentira —vuelos, récords,
+ * aterrizajes— porque el módulo del juego todavía no existe. Lo que sí
+ * es real es la identidad: nombre, correo e identificador vienen de la
+ * sesión.
+ */
 
 export const metadata = {
   title: "PROFILE — LUNAR LANDER",
@@ -32,7 +50,14 @@ const runColumns = [
   { label: "RESULT", align: "right" },
 ] as const;
 
-export default function ProfilePage() {
+/** El identificador del backend es un UUID: se agrupa para que se lea. */
+function prettyId(id: string): string {
+  return id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id;
+}
+
+export default async function ProfilePage() {
+  const user = await requireUser();
+
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
       <section className="wire glow-ring flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
@@ -59,15 +84,10 @@ export default function ProfilePage() {
           </div>
           <div className="space-y-2">
             <h1 className="tracking-title text-2xl leading-none text-neon">
-              PILOT_001
+              {user.email || "PILOT"}
             </h1>
-            <p className="hud text-vector-dim">GUEST SESSION</p>
-            <p className="hud text-vector-mid">ID 000A-7F2C</p>
-            {/* El botón se queda en la columna de la identidad, que es
-                donde vive la sesión: cerrar sesión y el nombre del
-                piloto son la misma cosa, y separarlos por el ancho de
-                la ficha los convierte en dos cosas distintas. */}
-            <SignOutButton />
+            <p className="hud text-vector-dim">SIGNED IN</p>
+            <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
           </div>
         </div>
 
@@ -128,6 +148,19 @@ export default function ProfilePage() {
           ))}
         </ul>
       </section>
+
+      {/* Cerrar sesión es un `action`, no un manejador de clic: la cookie
+          es `httpOnly`, así que no hay nada que borrar desde el
+          navegador. El token también muere aquí, en el servidor, que es
+          el único sitio donde se puede tocar. */}
+      <form action={signOutAction} className="mt-10 flex justify-end">
+        <button
+          type="submit"
+          className="hud cursor-pointer border-2 border-neon px-6 py-3 font-semibold text-neon transition-colors duration-300 hover:bg-neon hover:text-void"
+        >
+          SIGN OUT
+        </button>
+      </form>
 
       <p className="hud mt-10 text-vector-mid">
         PLACEHOLDER DATA — REPLACED BY PLAYER DATA ONCE THE MODULE LANDS

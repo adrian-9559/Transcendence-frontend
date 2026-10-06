@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani } from "next/font/google";
 import Script from "next/script";
+import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -50,8 +51,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
         <SettingsProvider>
-          <SiteHeader />
-          {children}
+          <AuthProvider>
+            <SiteHeader />
+            {children}
+          </AuthProvider>
         </SettingsProvider>
         <SiteFooter />
       </body>
