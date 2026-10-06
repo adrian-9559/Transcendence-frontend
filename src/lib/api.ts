@@ -11,6 +11,11 @@
  * El backend responde siempre con el mismo sobre —`{ success, data,
  * error }`— así que este módulo es el único sitio donde hay que
  * desenvolverlo. Abajo del todo se deshace una vez y nunca más.
+ *
+ * Tres rutas: `login`, `register` y `me`. Las dos primeras comparten
+ * `toAuthResult` porque el backend devuelve la misma forma de sesión en
+ * ambas, y separarlas sería copiar la normalización de la caducidad —
+justo el detalle que, copiado dos veces, acaba divergiendo.
  */
 
 /** Un fallo de la API con su status y su código estable. */
@@ -130,7 +135,7 @@ function toUser(value: unknown): { id: string; email: string } {
   return { id, email: typeof user.email === "string" ? user.email : "" };
 }
 
-export interface LoginResult {
+export interface AuthResult {
   user: { id: string; email: string };
   accessToken: string;
   refreshToken: string;
@@ -139,27 +144,19 @@ export interface LoginResult {
 }
 
 /**
- * `POST /api/auth/login` — `{ email, password }` a cambio de `{ user, session }`.
+ * Desenvuelve `{ user, session }` a lo que la sesión necesita.
  *
- * El `email` se normaliza aquí y no en el formulario para que coincida
- * con lo que hace el backend antes de validar: escribir
- * "  Ada@Example.COM " tiene que funcionar igual, y si la diferencia
- * de mayúsculas llegara al servidor produciría un 401 puzzling en vez
- * de un error de formato que sí se entiende.
+ * Lo comparten el login y el registro porque el backend devuelve
+ * exactamente la misma forma de sesión en los dos, y decidir qué hacer
+ * con un token que no está o con una caducidad que el proveedor no
+ * informa tiene que hacerse igual en ambos: si se hiciera en un sitio
+ * sí y en el otro no, uno de los dos flujos dejaría de funcionar sin
+ * que nadie lo notase hasta que le tocara.
  */
-export async function apiLogin(credentials: {
-  email: string;
-  password: string;
-}): Promise<LoginResult> {
-  const data = await call<Record<string, unknown>>("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: credentials.email.trim().toLowerCase(),
-      password: credentials.password,
-    }),
-  });
-
+function toAuthResult(
+  data: Record<string, unknown>,
+  context: "login" | "register",
+): AuthResult {
   const session =
     typeof data.session === "object" && data.session !== null
       ? (data.session as Record<string, unknown>)
@@ -169,7 +166,11 @@ export async function apiLogin(credentials: {
   const refreshToken = str(session.refreshToken);
 
   if (!accessToken || !refreshToken) {
-    throw new ApiError(502, "API_BAD_SHAPE", "The API returned a login without tokens");
+    throw new ApiError(
+      502,
+      "API_BAD_SHAPE",
+      `The API returned a ${context} without tokens`,
+    );
   }
 
   return {
@@ -185,6 +186,76 @@ export async function apiLogin(credentials: {
         ? session.expiresAt * 1000
         : Date.now() + 60 * 60 * 1000,
   };
+}
+
+/**
+ * `POST /api/auth/login` — `{ email, password }` a cambio de `{ user, session }`.
+ *
+ * El `email` se normaliza aquí y no en el formulario para que coincida
+ * con lo que hace el backend antes de validar: escribir
+ * "  Ada@Example.COM " tiene que funcionar igual, y si la diferencia
+ * de mayúsculas llegara al servidor produciría un 401 puzzling en vez
+ * de un error de formato que sí se entiende.
+ */
+export async function apiLogin(credentials: {
+  email: string;
+  password: string;
+}): Promise<AuthResult> {
+  const data = await call<Record<string, unknown>>("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: credentials.email.trim().toLowerCase(),
+      password: credentials.password,
+    }),
+  });
+
+  return toAuthResult(data, "login");
+}
+
+/**
+ * `POST /api/auth/register` — `{ email, password, name }` a cambio de
+ * `{ user, session, emailConfirmationRequired }`.
+ *
+ * El resultado es o una sesión abierta o un aviso de que hay que
+ * confirmar el correo, y por eso devuelve un discriminante en vez de
+ * tokens a secas: si el proyecto de Supabase exige confirmar el email,
+ * el backend responde 201 con `session: null` y este endpoint
+ * `emailConfirmationRequired: true`. Dar por buena una cuenta sin
+ * sesión —escribiendo una cookie vacía o saltándose el paso— dejaría al
+ * usuario dentro de un perfil que a la primera comprobación le expulsa
+ * sin explicación, así que esa es una respuesta de primer nivel y no un
+ * error.
+ *
+ * El `name` va recortado porque el backend lo exige ya recortado (1 a 50
+ * caracteres) y un espacio al final solo puede producir un 400 que el
+ * usuario no sabría interpretar.
+ */
+export async function apiRegister(input: {
+  email: string;
+  password: string;
+  name: string;
+}): Promise<
+  | { pending: true; user: { id: string; email: string } }
+  | { pending: false; result: AuthResult }
+> {
+  const data = await call<Record<string, unknown>>("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+      name: input.name.trim(),
+    }),
+  });
+
+  const user = toUser(data.user);
+
+  if (data.session === null || data.session === undefined) {
+    return { pending: true, user };
+  }
+
+  return { pending: false, result: toAuthResult(data, "register") };
 }
 
 /**
