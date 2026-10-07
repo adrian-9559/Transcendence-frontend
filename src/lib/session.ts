@@ -5,7 +5,13 @@ import {
   randomBytes,
 } from "node:crypto";
 import { cookies } from "next/headers";
-import { encodeHint, HINT_COOKIE, SESSION_COOKIE, type SessionUser } from "@/lib/session-keys";
+import {
+  encodeHint,
+  HINT_COOKIE,
+  SESSION_COOKIE,
+  toSessionUser,
+  type SessionUser,
+} from "@/lib/session-keys";
 
 /**
  * La sesión abierta, en la cookie `ll.session`.
@@ -109,13 +115,23 @@ function open(sealed: string | undefined): SessionPayload | null {
       payload === null ||
       typeof (payload as SessionPayload).accessToken !== "string" ||
       typeof (payload as SessionPayload).refreshToken !== "string" ||
-      typeof (payload as SessionPayload).expiresAt !== "number" ||
-      typeof (payload as SessionPayload).user !== "object"
+      typeof (payload as SessionPayload).expiresAt !== "number"
     ) {
       return null;
     }
 
-    return payload as SessionPayload;
+    /* El usuario también se normaliza, y no se acepta como venga. Una
+       cookie sellada antes de que el nombre —o los ajustes— entraran en
+       el sobre los trae como `undefined`, y una escrita a mano puede
+       traer cualquier cosa. `toSessionUser` los pasa por las listas del
+       proyecto y decide qué es un usuario y qué no lo es, de modo que
+       el `null` que promete el tipo es el `null` que sale de aquí, con
+       cookies viejas y con cookies nuevas. */
+    const user = toSessionUser((payload as SessionPayload).user);
+
+    if (!user) return null;
+
+    return { ...(payload as SessionPayload), user };
   } catch {
     // `final()` es donde GCM comprueba el tag: sin él, una cookie
     // editada a mano pasa por buena. Cualquier fallo de descifrado es un
@@ -164,6 +180,37 @@ export async function createSession(input: {
       expires,
     });
   }
+}
+
+/**
+ * Vuelve a sellar la cookie con otra identidad y nada más.
+ *
+ * Existe para los ajustes: cuando se guardan, el backend responde con lo
+ * que ha quedado de verdad, y la cookie —que lleva su copia del usuario—
+ * se queda vieja si no se reescribe. Y una cookie vieja no falla de forma
+ * visible: solo se nota cuando el backend no responde y `verifySession`
+ * cae a su copia de reserva, que es justo cuando un dato desactualizado
+ * no se distingue de uno bueno.
+ *
+ * Los tokens y la caducidad no se tocan: no hay token nuevo —el refresh
+ * aún no existe en el backend— y alargar la vida de la cookie al guardar
+ * un ajuste sería dar más sesión de la que el token realmente sostiene.
+ */
+export async function updateSessionUser(user: SessionUser): Promise<void> {
+  const sealed = (await cookies()).get(SESSION_COOKIE)?.value;
+  const payload = sealed ? open(sealed) : null;
+
+  /* Sin cookie, o con una que ya no descifra, no hay nada que
+     actualizar. No es un error: quien llama ya comprobó que la había. */
+  if (!payload) return;
+
+  (await cookies()).set(SESSION_COOKIE, seal({ ...payload, user }), {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(payload.expiresAt),
+  });
 }
 
 /**

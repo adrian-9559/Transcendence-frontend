@@ -1,4 +1,5 @@
 import { signOutAction } from "@/app/actions/auth";
+import { PilotAvatar } from "@/components/pilot-avatar";
 import { requireUser } from "@/lib/dal";
 
 /**
@@ -57,6 +58,12 @@ function prettyId(id: string): string {
 
 export default async function ProfilePage() {
   const user = await requireUser();
+  /* El backend guarda el nombre en los metadatos de registro, así que
+     puede venir `null` —una cuenta dada de alta antes de que el campo
+     existiera— y no es un fallo de la API: es una identidad sin nombre.
+     En ese caso el titular cae al correo, que siempre está. `PILOT` es
+     el último recurso, para cuando tampoco hay correo. */
+  const title = user.name || user.email || "PILOT";
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
@@ -69,30 +76,25 @@ export default async function ProfilePage() {
       <section className="wire glow-ring p-6 sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row">
           <div className="flex items-center gap-6 lg:min-w-0 lg:flex-1">
-            <div className="relative h-20 w-20 shrink-0">
-              <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
-                <circle
-                  cx="40"
-                  cy="40"
-                  r="38"
-                  fill="none"
-                  stroke="var(--color-neon)"
-                  strokeWidth="2"
-                  className="glow-drop"
-                />
-                <path
-                  d="M28 52 L40 26 L52 52 M33 44 H47"
-                  fill="none"
-                  stroke="var(--color-neon)"
-                  strokeWidth="2"
-                  strokeLinecap="square"
-                />
-              </svg>
-            </div>
+            {/* El avatar es el ojo que ese piloto eligió en /settings, no
+                un emblema: el círculo con el logo era la misma marca para
+                todo el mundo y no identificaba a nadie. */}
+            <PilotAvatar size={80} />
+
+            {/* Quién eres se lee de arriba abajo: el nombre que elegiste
+                al darte de alta es el titular, el correo va debajo porque
+                es con lo que entras y no con lo que te llamas, y el ID es
+                el dato duro. */}
             <div className="min-w-0 space-y-2">
               <h1 className="tracking-title truncate text-2xl leading-none text-neon">
-                {user.email || "PILOT"}
+                {title}
               </h1>
+              {/* El correo solo se repite cuando el titular es otra cosa:
+                 si no hay nombre, el título ya es el correo y ponerlo
+                 debajo sería la misma línea dos veces. */}
+              {user.name && user.email && (
+                <p className="hud truncate text-vector">{user.email}</p>
+              )}
               <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
             </div>
           </div>

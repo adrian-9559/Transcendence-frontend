@@ -6,10 +6,17 @@
  * comparten nada más: el servidor (`session.ts`, que usa `node:crypto`),
  * el proxy (`proxy.ts`, que corre en su propio runtime y no puede
  * importar `next/headers`) y el navegador (`session-hint.ts`). Aquí solo
- * hay constantes y dos funciones puras, así que importarlo desde
- * cualquiera de los tres es seguro; si el formato de la cookie cambiara,
- * lo cambiaría un solo sitio.
+ * hay constantes y funciones puras, así que importarlo desde cualquiera
+ * de los tres es seguro; si el formato de la cookie cambiara, lo
+ * cambiaría un solo sitio.
  */
+
+import { readPilotAvatar, type PilotAvatar } from "@/data/eye";
+import { isThemeId, type ThemeId } from "@/data/themes";
+
+/* Los dos imports de arriba solo traen tipos y listas de constantes: ni
+   servidor, ni red, ni `node:crypto`. Por eso el proxy puede seguir
+   importando este módulo en su propio runtime. */
 
 /** La sesión de verdad: tokens cifrados, `httpOnly`, la única autorizada. */
 export const SESSION_COOKIE = "ll.session";
@@ -18,14 +25,63 @@ export const SESSION_COOKIE = "ll.session";
 export const HINT_COOKIE = "ll.session.hint";
 
 /**
- * El usuario tal y como lo expone el backend en su forma pública: un
- * identificador y un correo. Lo que la interfaz necesita pintar y nada
+ * El usuario tal y como lo expone el backend en su forma pública: su
+ * identidad y sus ajustes. Lo que la interfaz necesita pintar y nada
  * más — ni tokens, ni `raw_app_meta_data`, ni factores de MFA, que son
  * del proveedor y no salen del servidor.
+ *
+ * `name`, `theme` y `avatar` son `| null` y no strings porque así
+ * llegan: el nombre vive en los metadatos del registro y los ajustes en
+ * la fila `profiles`, y las cuentas anteriores a cada uno de esos
+ * campos no los tienen. La ausencia se dice en el tipo en vez de
+ * fingirse con una cadena vacía, porque un nombre en blanco y un nombre
+ * que no existe no se pueden pintar igual.
  */
 export interface SessionUser {
   id: string;
   email: string;
+  name: string | null;
+  /** Acento de color, o `null` si esta cuenta nunca eligió uno. */
+  theme: ThemeId | null;
+  /** Forma y ojos, o `null` si esta cuenta nunca eligió unos. */
+  avatar: PilotAvatar | null;
+}
+
+/** Un string no vacío, o `null`. */
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/**
+ * La identidad tal y como debe salir de cualquier sitio que la lea: una
+ * respuesta del backend, una cookie, el JSON de la ruta de sesión.
+ *
+ * Un solo normalizador para los tres, y no uno por consumidor, porque
+ * cada campo que se lee en un sitio y no en el otro acaba siendo un
+ * `undefined` silencioso por un camino y un `null` por el otro —y el
+ * `null` es el que el tipo promete. Aquí se decide una sola vez qué es
+ * un usuario y qué no lo es.
+ *
+ * `null` significa "esto no es un usuario": sin `id` no hay a quién
+ * preguntar. Los demás campos se rellenan con su valor vacío y se
+ * declaran, porque una cuenta sin correo —los usuarios de teléfono de
+ * Supabase— es una cuenta válida.
+ */
+export function toSessionUser(value: unknown): SessionUser | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const user = value as Record<string, unknown>;
+  const id = text(user.id);
+
+  if (!id) return null;
+
+  return {
+    id,
+    email: typeof user.email === "string" ? user.email : "",
+    name: text(user.name),
+    theme: isThemeId(user.theme) ? user.theme : null,
+    avatar: readPilotAvatar(user.avatar),
+  };
 }
 
 /**

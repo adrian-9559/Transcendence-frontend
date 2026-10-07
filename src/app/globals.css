@@ -27,8 +27,8 @@
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
-   `html`, que gana especificidad sobre el bloque `@theme` de arriba. Los
-   ajustes guardados en localStorage fijan `data-theme` antes del primer pintado. */
+   `html`, que gana especificidad sobre el bloque `@theme` de arriba. La
+   cookie de ajustes fija `data-theme` antes del primer pintado. */
 html[data-theme="cyan"] {
   --shadow-rgb: 34 229 255;
   --color-neon: #22e5ff;
@@ -635,6 +635,16 @@ html[data-motion="reduced"] .gdock-label {
 .eyt-preview .eyt {
   width: 132px;
   height: 132px;
+}
+
+/* ── the pilot's own avatar, on the profile card ─────────────
+   Same reason as the dock's mark: the 200px frame is for the knob's
+   largest ball, and only the ball is sized here. The frame keeps a
+   little daylight around it so the shape's own points —a star, a
+   heart— are not clipped against the text beside it. */
+.pilot-avatar .eyt {
+  width: 92px;
+  height: 92px;
 }
 
 /* ══ split hero ══════════════════════════════════════════════
