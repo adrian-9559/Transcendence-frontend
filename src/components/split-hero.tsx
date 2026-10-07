@@ -341,18 +341,6 @@ export function SplitHero({
         </span>
       </div>
 
-      {/* The cue sits below the cut, and the hairline stops above it,
-          so the two never meet — see the note on `.split-cue`.
-
-          The mark is an EMPTY span drawn as a chevron in CSS. It was
-          a `▾` glyph, and Rajdhani has no U+25BE in its subset, so
-          what arrived was a dot about four pixels across with a glow
-          around it — not an arrow, and with nothing to watch move. */}
-      <a className="split-cue" href="#game">
-        <span className="split-cue-mark" aria-hidden="true" />
-        <span className="hud split-cue-label">SCROLL</span>
-      </a>
-
       {/* the four corner marks. Purely a frame: they say "this is a
           viewport", which is what the reference is selling. */}
       <div className="split-frame" aria-hidden="true">
