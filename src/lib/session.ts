@@ -4,7 +4,8 @@ import { useEffect, useSyncExternalStore } from "react";
 
 /** El piloto de la sesión abierta, o null si no hay sesión.
 
-    No hay backend todavía: /signin solo empuja a /profile. Lo que hace
+    No hay backend todavía: /signin solo abre la bandera y lleva
+    a /game. Lo que hace
     falta para que la interfaz distinga "hay piloto" de "no hay piloto"
     es una bandera persistente, y para eso basta localStorage.
 

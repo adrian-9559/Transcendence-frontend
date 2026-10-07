@@ -1396,12 +1396,36 @@ html[data-motion="reduced"] .blink {
   }
 }
 
+/* La nave que cruza la pantalla: traslación lineal de lado a lado
+   en el envoltorio y balanceo en la nave interior (las dos
+   animaciones se anidan, no se pisan). Distinta de `hero-drift`
+   (8px solo vertical), que es para la multitud. */
+.hero-cross {
+  animation: ship-cross 22s linear infinite;
+}
+
+@keyframes ship-cross {
+  from {
+    transform: translateX(-12vw);
+  }
+  to {
+    transform: translateX(112vw);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-lander {
+    animation: none;
+  }
+  .hero-cross {
     animation: none;
   }
 }
 
 html[data-motion="reduced"] .hero-lander {
+  animation: none;
+}
+
+html[data-motion="reduced"] .hero-cross {
   animation: none;
 }

@@ -1,13 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { signIn } from "@/lib/session";
 
-export default function SignInPage() {
+function SignInForm() {
   const router = useRouter();
-  const [register, setRegister] = useState(false);
+  const searchParams = useSearchParams();
+  /* El hero enlaza aquí con `?mode=register` para abrir el
+     formulario de registro directamente. */
+  const [register, setRegister] = useState(
+    searchParams.get("mode") === "register",
+  );
   const [callsign, setCallsign] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +38,9 @@ export default function SignInPage() {
                que al entrar con una cuenta ya creada la sesión se
                abre con el correo. */
             signIn(callsign || email);
-            router.push("/profile");
+            /* Tras entrar se va al selector de modos, no al perfil:
+               el CTA que trajo aquí era jugar. */
+            router.push("/game");
           }}
         >
           <div
@@ -114,5 +121,14 @@ export default function SignInPage() {
         </Link>
       </div>
     </main>
+  );
+}
+
+/* `useSearchParams` exige un Suspense alrededor en el App Router. */
+export default function SignInPage() {
+  return (
+    <Suspense>
+      <SignInForm />
+    </Suspense>
   );
 }

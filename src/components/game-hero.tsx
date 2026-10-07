@@ -1,19 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
+import { modes } from "@/data/modes";
 import { themes } from "@/data/themes";
+import { useSession } from "@/lib/session";
 import { Watcher } from "./eye-tracker";
 import { Lander, Ridge, Stars } from "./vector-scene";
 
 /* ══ game hero ════════════════════════════════════════════════
-   La identidad del juego: nombre, tagline, comunidad y CTA.
-   El CTA es un ancla a `#game` (el selector de modos):
-   scroll suave vía `scroll-behavior: smooth` en globals.css.
+    Pantalla completa: el fondo es el espacio (estrellas, cresta y
+    naves flotando) y el contenido flota a la derecha SIN caja —
+    título, píldora de contador orbitada por la multitud, y CTAs.
+    Solo cambia la disposición — la estética (tokens neón, escena
+    vectorial, tipografía) es la misma de siempre.
 
-   Alineación: una sola columna flex con `items-center` y ritmo
-   vertical fijo. Nada absoluto cruza la zona de texto: el lander
-   va en flujo como emblema, y la escena (estrellas, cresta) solo
-   vive en el fondo. */
+    CTAs: PLAY lleva a `/game` (el selector de modos) si hay sesión
+    y a `/signin` si no — tras entrar, `/signin` devuelve a `/game`.
+    Debajo, un enlace para jugar como invitado sin cuenta. */
 
 /* SIMULADO hasta que haya backend: la única fuente real de la app
    es `leaderboard.ts` (10 pilotos). Cuando haya API, este es el
@@ -74,18 +78,13 @@ const EYE_LIST = [
    siendo el vacío, que lee sobre cualquier cuerpo claro. */
 const COLORS = themes.map((theme) => theme.neon);
 
-/* La multitud como óvalo con el número en el centro: anillos
-   elípticos a su alrededor (12 fuera, 8 dentro) con jitter fijo
-   por índice — determinista para no romper la hidratación.
-   NUMBER_RX/RY es la hitbox del número SOLO (la etiqueta vive
-   debajo, fuera del grupo): incluye margen para el cuerpo de los
-   avatares, no solo sus centros, así que ni la rozan. */
-const NUMBER_RX = 85;
-const NUMBER_RY = 56;
+/* La multitud orbita la píldora del contador: anillos elípticos a
+    su alrededor (12 fuera, 8 dentro) con jitter fijo por índice —
+    determinista para no romper la hidratación. */
 
 const RINGS = [
-  { count: 12, rx: 140, ry: 92, sMin: 27, sVar: 13, offset: 0.3 },
-  { count: 8, rx: 112, ry: 76, sMin: 32, sVar: 13, offset: 0.9 },
+  { count: 12, rx: 118, ry: 76, sMin: 24, sVar: 12, offset: 0.3 },
+  { count: 8, rx: 92, ry: 60, sMin: 28, sVar: 12, offset: 0.9 },
 ];
 
 function spotFor(i: number): { x: number; y: number; size: number; tilt: number } {
@@ -116,24 +115,22 @@ function spotFor(i: number): { x: number; y: number; size: number; tilt: number 
 }
 
 /* ── física de la multitud ────────────────────────────────────
-   Dos cuerpos: el ratón aparta a los personajillos al pasar entre
-   ellos, y la hitbox del número los mantiene fuera del centro —
-   aunque el ratón los empuje hacia ella, la rodean en vez de
-   pisarla. Solo el CUERPO se mueve — los ojos siguen a lo suyo en
-   `idle`, con sus vistazos asíncronos individuales. */
+    Un solo cuerpo: el ratón aparta a los personajillos al pasar
+    entre ellos. Solo el CUERPO se mueve — los ojos siguen a lo suyo
+    en `idle`, con sus vistazos asíncronos individuales. */
 
 const PUSH_RADIUS = 140;
 const PUSH_SHIFT = 16;
-/* fuerza con la que el número expulsa a quien entra en su elipse */
-const NUMBER_PUSH = 48;
 
 export function GameHero() {
+  /* Con sesión, PLAY va directo al selector; sin ella, primero por
+     /signin, que a la vuelta deja en /game. */
+  const pilot = useSession();
   /* medición en la capa estática, escritura en la capa física: si
      se midiera lo que se escribe, el desplazamiento entraría en
      su propio cálculo y el muelle oscilaría. */
   const measureRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const bodyRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const numberRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (
@@ -161,9 +158,6 @@ export function GameHero() {
     const step = () => {
       const measure = measureRefs.current;
       const bodies = bodyRefs.current;
-      const n = numberRef.current?.getBoundingClientRect();
-      const nx = n ? n.left + n.width / 2 : 0;
-      const ny = n ? n.top + n.height / 2 : 0;
       for (let i = 0; i < bodies.length; i++) {
         const anchor = measure[i];
         const body = bodies[i];
@@ -179,19 +173,6 @@ export function GameHero() {
           const push = f * f * PUSH_SHIFT;
           tx = (dx / d) * push;
           ty = (dy / d) * push;
-        }
-        /* la hitbox del número: distancia normalizada a su elipse;
-           dentro de ella, expulsión hacia fuera por el camino corto */
-        if (n) {
-          const ndx = r.left + r.width / 2 - nx;
-          const ndy = r.top + r.height / 2 - ny;
-          const nd = Math.hypot(ndx / NUMBER_RX, ndy / NUMBER_RY);
-          if (nd < 1 && nd > 0.001) {
-            const dd = Math.hypot(ndx, ndy) || 1;
-            const push = (1 - nd) * NUMBER_PUSH;
-            tx += (ndx / dd) * push;
-            ty += (ndy / dd) * push;
-          }
         }
         const cur = at.get(i) ?? { x: 0, y: 0 };
         cur.x += (tx - cur.x) * 0.18;
@@ -220,13 +201,19 @@ export function GameHero() {
       aria-label="Lunar Lander — Vector Edition"
       className="relative isolate overflow-hidden"
     >
-      {/* escena vectorial del juego, solo fondo */}
+      {/* escena vectorial del juego, solo fondo: estrellas, la nave
+          cruzando y la cresta abajo */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 text-neon-soft"
       >
         <Stars />
         <span className="absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_42%,var(--glow-soft),transparent_70%)]" />
+        <span className="hero-cross absolute left-0 top-[16%] block text-neon opacity-80">
+          <span className="hero-lander block">
+            <Lander className="h-10 w-9 sm:h-12 sm:w-11" />
+          </span>
+        </span>
         <Ridge
           variant="peak"
           className="absolute inset-x-0 bottom-0 h-[30%] w-full opacity-70"
@@ -234,40 +221,53 @@ export function GameHero() {
         <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-void via-void/60 to-transparent" />
       </div>
 
-      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-4xl flex-col items-center justify-center px-5 py-6 text-center sm:px-8">
-        {/* emblema en flujo: nunca se solapa con el texto */}
-        <div aria-hidden="true" className="hero-lander text-neon">
-          <Lander className="h-20 w-16 sm:h-24 sm:w-[4.5rem]" />
-        </div>
-
-        <h1 className="mt-8 text-[clamp(2.6rem,9vw,5.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
-          Lunar <span className="glow-text text-neon">Lander</span>
-        </h1>
-
-        {/* prueba de comunidad: la multitud rodea la cifra —
-            son los mismos watchers de la página, cada uno con su
-            forma, su mirada y su color. Solo el grupo es aria-hidden
-            (unlabeled para el lector); la cifra y su etiqueta van
-            fuera de él, y la etiqueta debajo del óvalo para que no
-            la tape nadie. */}
-        <div className="mt-6 flex flex-col items-center">
-          <div className="hero-pilots relative mx-auto h-[284px] w-full max-w-[370px]">
-            {/* la cifra, en el centro y por encima: su hitbox la
-                protege en la física de abajo. El velo detrás es la
-                misma caída a void de la escena: el terreno se
-                apaga bajo ella en vez de pasar por las cifras. */}
-            <div
-              ref={numberRef}
-              className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
+      {/* contenido flotando a la derecha, sin caja: el vacío de la
+          izquierda es el espacio */}
+      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col items-center justify-center gap-10 px-5 py-10 sm:px-8 lg:flex-row lg:justify-between">
+        {/* titular flotando a la izquierda, sin caja */}
+        <div className="w-full max-w-xl text-center lg:max-w-md lg:text-left">
+          <p className="hud text-vector-dim">LUNAR TRAILS · VECTOR ARCADE</p>
+          <p className="mt-4 text-[clamp(2.5rem,7vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
+            Throttle down,
+            <br />
+            <span className="glow-text text-neon">touch down.</span>
+          </p>
+          <p className="mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed tracking-[0.08em] text-vector-dim lg:mx-0">
+            A VECTOR-ARCADE LANDING SIMULATOR: ANGLE YOUR DESCENT AND SET
+            DOWN ON FLAT GROUND.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
+            <Link
+              href="/leaderboard"
+              className="hud text-neon underline-offset-4 transition-colors hover:underline"
             >
-              <span className="absolute inset-0 -z-10 bg-[radial-gradient(closest-side,var(--color-void),transparent)]" />
+              VIEW LEADERBOARD →
+            </Link>
+            <span className="hud text-vector-mid">
+              {String(modes.length).padStart(2, "0")} GAME MODES
+            </span>
+          </div>
+        </div>
+        <div className="flex w-full flex-col items-center text-center sm:max-w-md lg:w-[380px] lg:shrink-0">
+          <h1 className="text-[clamp(2rem,5vw,3.25rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
+            Lunar <span className="glow-text text-neon">Lander</span>
+          </h1>
+
+          {/* la multitud orbita la píldora: son los mismos watchers
+              de la página, cada uno con su forma, su mirada y su
+              color. Solo el grupo es aria-hidden; la cifra la anuncia
+              la píldora. */}
+          <div className="hero-pilots relative mt-8 h-[230px] w-full max-w-[320px]">
+            <p
+              aria-label={`${pilotCount} pilots have joined`}
+              className="hud absolute left-1/2 top-1/2 z-10 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 whitespace-nowrap border border-vector-line bg-void/70 px-5 py-2 text-vector"
+            >
               <span
-                aria-label={`${pilotCount} pilots have joined`}
-                className="glow-text block text-[clamp(2.6rem,7vw,4.25rem)] font-semibold leading-none tracking-[0.08em] text-neon tabular-nums"
-              >
-                {pilotCount}
-              </span>
-            </div>
+                aria-hidden="true"
+                className="inline-block h-2 w-2 rounded-full bg-neon shadow-[0_0_8px_var(--glow-strong)]"
+              />
+              {pilotCount} PILOTS
+            </p>
             <div aria-hidden="true">
               {Array.from({ length: shown }, (_, i) => {
                   const spot = spotFor(i);
@@ -315,14 +315,27 @@ export function GameHero() {
             </div>
           </div>
 
-          <p className="hud mt-5 text-vector">PILOTS HAVE JOINED</p>
-
-          <a
-            href="#game"
-            className="hud mt-7 shrink-0 border-2 border-neon bg-neon px-12 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-void shadow-[0_0_26px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon hover:shadow-[0_0_34px_var(--glow-strong)]"
+          <Link
+            href={pilot ? "/game" : "/signin"}
+            className="hud mt-8 w-full shrink-0 border-2 border-neon bg-neon px-12 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-void shadow-[0_0_26px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon hover:shadow-[0_0_34px_var(--glow-strong)]"
           >
-            PLAY NOW
-          </a>
+            PLAY
+          </Link>
+          <Link
+            href="/game"
+            className="hud mt-4 w-full shrink-0 border border-vector-line bg-transparent px-12 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-vector transition-colors duration-300 hover:border-neon/70 hover:text-neon"
+          >
+            PLAY AS GUEST
+          </Link>
+          <p className="hud mt-6 text-vector-dim">
+            NO ACCOUNT YET?{" "}
+            <Link
+              href="/signin?mode=register"
+              className="text-neon underline-offset-4 transition-colors hover:underline"
+            >
+              CREATE ONE
+            </Link>
+          </p>
         </div>
       </div>
     </section>
