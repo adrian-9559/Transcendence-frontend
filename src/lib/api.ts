@@ -12,11 +12,25 @@
  * error }`— así que este módulo es el único sitio donde hay que
  * desenvolverlo. Abajo del todo se deshace una vez y nunca más.
  *
- * Tres rutas: `login`, `register` y `me`. Las dos primeras comparten
- * `toAuthResult` porque el backend devuelve la misma forma de sesión en
- * ambas, y separarlas sería copiar la normalización de la caducidad —
-justo el detalle que, copiado dos veces, acaba divergiendo.
- */
+ * Cuatro rutas: `login`, `register`, `me` y `settings`. Las dos
+ * primeras comparten `toAuthResult` porque el backend devuelve la
+ * misma forma de sesión en ambas, y separarlas sería copiar la
+ * normalización de la caducidad —
+ * justo el detalle que, copiado dos veces, acaba divergiendo.
+
+/* El tipo del usuario y su normalizador viven en `session-keys` y no
+   aquí: los comparten la cookie, el DAL y este cliente, y declararlos
+   tres veces es exactamente como un campo nuevo llega a dos de los tres
+   y el perfil muestra un hueco. Los ajustes son dos de sus campos, así
+   que tampoco necesitan el suyo. */
+import { toSessionUser, type SessionUser } from "@/lib/session-keys";
+
+/* Los valores válidos de los ajustes son las listas del proyecto, no las
+   del backend: el backend valida con las suyas, que están escritas a mano
+   y se desincronizan solas. Aquí se normaliza con las nuestras para que
+   un valor desconocido no llegue nunca a pintar. */
+import { readPilotAvatar, type PilotAvatar } from "@/data/eye";
+import { isThemeId, type ThemeId } from "@/data/themes";
 
 /** Un fallo de la API con su status y su código estable. */
 export class ApiError extends Error {
@@ -117,26 +131,48 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body.data as T;
 }
 
+/** Un string no vacío, o `null`. */
 function str(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-/** El usuario público del backend. Solo se guardan los campos que usa la interfaz. */
-function toUser(value: unknown): { id: string; email: string } {
-  const user = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+/**
+ * El usuario público del backend, o un 502 si lo que llegó no lo es.
+ *
+ * Lo normaliza `toSessionUser`, que es el mismo que usa la cookie: así
+ * el backend no puede colar aquí un `theme` que este proyecto no conoce
+ * por el camino de la API, igual que no puede colarlo por el de la
+ * cookie. Solo cambia el último paso —una respuesta de la API sin `id`
+ * es un backend roto y merece un 502, no un `null` que alguien pinte
+ * como si nada—.
+ */
+function toUser(value: unknown): SessionUser {
+  const user = toSessionUser(value);
 
-  const id = str(user.id);
-  if (!id) {
+  if (!user) {
     throw new ApiError(502, "API_BAD_SHAPE", "The API returned a user without an id");
   }
 
-  // El correo puede venir vacío (usuarios de teléfono en Supabase), así
-  // que se acepta la cadena vacía en lugar de inventar un valor.
-  return { id, email: typeof user.email === "string" ? user.email : "" };
+  return user;
+}
+
+/**
+ * Los ajustes tal y como los devuelve `PATCH /api/auth/settings`, con la
+ * misma normalización que el usuario. Se releen de la respuesta en vez de
+ * asumir lo que se mandó: el backend fusiona con lo que ya había, y esa
+ * fila es la que manda.
+ */
+function toSettings(value: unknown): Pick<SessionUser, "theme" | "avatar"> {
+  const settings = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+
+  return {
+    theme: isThemeId(settings.theme) ? settings.theme : null,
+    avatar: readPilotAvatar(settings.avatar),
+  };
 }
 
 export interface AuthResult {
-  user: { id: string; email: string };
+  user: SessionUser;
   accessToken: string;
   refreshToken: string;
   /** Caducidad en milisegundos, ya normalizada. */
@@ -235,10 +271,7 @@ export async function apiRegister(input: {
   email: string;
   password: string;
   name: string;
-}): Promise<
-  | { pending: true; user: { id: string; email: string } }
-  | { pending: false; result: AuthResult }
-> {
+}): Promise<{ pending: true; user: SessionUser } | { pending: false; result: AuthResult }> {
   const data = await call<Record<string, unknown>>("/api/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -266,10 +299,36 @@ export async function apiRegister(input: {
  * es una comprobación de verdad y no un atajo: es la que decide si la
  * sesión que hay en la cookie sigue viva.
  */
-export async function apiMe(accessToken: string): Promise<{ id: string; email: string }> {
+export async function apiMe(accessToken: string): Promise<SessionUser> {
   const data = await call<Record<string, unknown>>("/api/auth/me", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
   return toUser(data);
+}
+
+/**
+ * `PATCH /api/auth/settings` — guarda el theme y/o el avatar en la fila
+ * `profiles` de esta cuenta.
+ *
+ * Solo se envían los campos que cambian: el backend fusiona lo que llega
+ * con lo que ya había, así que un `theme` a secas no toca el avatar. Y el
+ * avatar, si viene, viene entero —las dos columnas van juntas en la base
+ * de datos—, que es lo que lleva la normalización de arriba.
+ *
+ * Devuelve los ajustes ya guardados y no lo que se mandó, porque quien
+ * llama los necesita volver a poner en la cookie, y lo que vale es lo que
+ * el servidor dice que tiene.
+ */
+export async function apiUpdateSettings(
+  accessToken: string,
+  input: { theme?: ThemeId; avatar?: PilotAvatar },
+): Promise<Pick<SessionUser, "theme" | "avatar">> {
+  const data = await call<Record<string, unknown>>("/api/auth/settings", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+  return toSettings(data);
 }

@@ -3,7 +3,7 @@
 import { themes } from "@/data/themes";
 import { EYE_LOOKS, EYE_SHAPES, type EyeLook, type EyeShape } from "@/data/eye";
 import { Watcher, EyeMark, ShapeMark } from "@/components/eye-tracker";
-import { useSettings } from "@/components/settings-provider";
+import { useSettings, type SettingsSync } from "@/components/settings-provider";
 
 function Section({
   title,
@@ -173,8 +173,24 @@ function Avatar() {
   );
 }
 
+/**
+ * Dónde se guarda lo que hay en pantalla ahora mismo.
+ *
+ * No es un adorno: antes de que existiera el backend, todo esto vivía
+ * en este navegador y la línea decía tal cual. Con la fila `profiles`
+ * del backend la respuesta depende de si hay sesión —sin cuenta no hay
+ * a quién guardárselo— y de si el último cambio ha llegado ya, que es lo
+ * que `sync` cuenta.
+ */
+const STORAGE_LABEL: Record<SettingsSync, string> = {
+  local: "LOCAL",
+  saving: "SAVING",
+  synced: "ACCOUNT",
+  error: "NOT SAVED",
+};
+
 export function SettingsPanel() {
-  const { theme, reduceMotion, reset } = useSettings();
+  const { theme, reduceMotion, reset, sync } = useSettings();
   const active = themes.find((item) => item.id === theme) ?? themes[0];
 
   return (
@@ -203,7 +219,16 @@ export function SettingsPanel() {
           </div>
           <div>
             <dt className="hud hud-label">STORAGE</dt>
-            <dd className="hud hud-value mt-1">LOCAL</dd>
+            <dd
+              /* `error` es el único que se pinta distinto: los otros
+                 son estados normales y ponerlos en alarma cada vez que
+                 se guarda sería ruido que nadie lee. `--color-alert` y
+                 no el acento del tema, porque un fallo de red no es un
+                 color que el usuario haya elegido. */
+              className={`hud hud-value mt-1 ${sync === "error" ? "text-alert" : ""}`}
+            >
+              {STORAGE_LABEL[sync]}
+            </dd>
           </div>
         </dl>
 

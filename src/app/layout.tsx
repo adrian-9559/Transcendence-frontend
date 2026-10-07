@@ -50,12 +50,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
-        <SettingsProvider>
-          <AuthProvider>
+        {/* El orden es el inverso al que se lee: los ajustes necesitan
+            saber quién es para ir a preguntar al backend qué tiene
+            guardado ese piloto, y la autenticación no necesita ningún
+            ajuste para decir si hay sesión. */}
+        <AuthProvider>
+          <SettingsProvider>
             <SiteHeader />
             {children}
-          </AuthProvider>
-        </SettingsProvider>
+          </SettingsProvider>
+        </AuthProvider>
         <SiteFooter />
       </body>
     </html>

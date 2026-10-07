@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { invalidateHint, useSessionHint } from "@/lib/session-hint";
-import type { SessionUser } from "@/lib/session-keys";
+import { toSessionUser, type SessionUser } from "@/lib/session-keys";
 
 /**
  * Quién está volando ahora mismo, para el navegador.
@@ -47,13 +47,18 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Lo que vuelve de `/api/auth/session` solo es un usuario si lo dice el
+ * mismo normalizador que usan la cookie y el cliente de la API.
+ *
+ * Comprobaba el `id` y el `email` a mano, lo que dejaba pasar cualquier
+ * cosa que los trajera. Con los ajustes dentro del sobre eso ya no da
+ * igual: un `theme` que no sea de las listas del proyecto llegaría hasta
+ * el `data-theme` y dejaría la página sin acento, así que quien valida
+ * tiene que ser el mismo que decide qué es un valor válido.
+ */
 function isUser(value: unknown): value is AuthUser {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as AuthUser).id === "string" &&
-    typeof (value as AuthUser).email === "string"
-  );
+  return toSessionUser(value) !== null;
 }
 
 /**
