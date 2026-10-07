@@ -114,6 +114,27 @@ function messageFor(error: unknown, mode: "signin" | "register"): string {
   return "The authentication service is unavailable";
 }
 
+/**
+ * Deja la causa real en el log del servidor (Vercel Function Logs).
+ *
+ * Al usuario se le sigue mostrando el mensaje genérico de `messageFor`
+ * —la causa interna no le sirve y sí le serviría a quien auditara la
+ * red—, pero sin esta línea un login roto es indistinguible desde
+ * fuera: una `SESSION_SECRET` ausente y un `NEXT_PUBLIC_API_URL` mal
+ * puesto fallan con el mismo texto en pantalla. Con ella, el log dice
+ * cuál de los dos es.
+ */
+function logCause(intent: AuthIntent, error: unknown): void {
+  const detail =
+    error instanceof ApiError
+      ? `${error.code} (status ${error.status}): ${error.message}`
+      : error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
+
+  console.error(`[auth] ${intent} failed: ${detail}`);
+}
+
 export async function signInAction(
   _previous: SignInState,
   formData: FormData,
@@ -144,6 +165,7 @@ export async function signInAction(
 
     await createSession({ user, accessToken, refreshToken, expiresAt });
   } catch (error) {
+    logCause("signin", error);
     return { intent: "signin", error: messageFor(error, "signin"), notice: null };
   }
 
@@ -258,6 +280,7 @@ export async function registerAction(
        única forma de que quien intenta registrarse con un correo que ya
        tiene cuenta sepa que lo que le falta es entrar, no volver a
        registrarse. El backend lo garantiza a propósito. */
+    logCause("register", error);
     return {
       intent: "register",
       error: messageFor(error, "register"),
