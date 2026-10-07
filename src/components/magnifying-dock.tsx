@@ -3,9 +3,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Medal, Rocket, Trophy, User, Wrench } from "lucide-react";
+import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
-import { useSession } from "@/lib/session";
 
 type Item = { key: string; label: string; href: string; icon: ReactNode };
 
@@ -16,7 +16,12 @@ type Item = { key: string; label: string; href: string; icon: ReactNode };
    module level. */
 function useDockItems(): Item[] {
   const { eyeShape, eyeLook } = useSettings();
-  const pilot = useSession();
+  /* `isSignedIn`, no `user`: lo que decide aquí es qué marca se dibuja,
+     y para eso basta con saber si hay sesión. Además es el valor
+     optimista —la pista de la cookie—, así que el icono ya es el
+     correcto en el primer fotograma y no cambia al llegar la
+     confirmación del servidor. */
+  const { isSignedIn } = useAuth();
 
   return [
     { key: "game", label: "Game", href: "/game", icon: <Rocket size={20} strokeWidth={2} /> },
@@ -24,7 +29,7 @@ function useDockItems(): Item[] {
     {
       key: "you",
       label: "You",
-      href: pilot ? "/profile" : "/signin",
+      href: isSignedIn ? "/profile" : "/signin",
       /* Two marks for one item, and the split is the session. With
          one open the account is the eye tracker; with none, it is
          the plain person every other app uses — a face that
@@ -47,7 +52,7 @@ function useDockItems(): Item[] {
          hundred and twenty spreads the whole turn across the bar's
          width, so the gaze arrives gradually and is aimed at you
          by the time you reach either end. */
-      icon: pilot ? (
+      icon: isSignedIn ? (
         <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
       ) : (
         <User size={20} strokeWidth={2} />
