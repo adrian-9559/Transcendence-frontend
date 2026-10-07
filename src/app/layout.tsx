@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani } from "next/font/google";
 import Script from "next/script";
+import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -49,10 +50,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
-        <SettingsProvider>
-          <SiteHeader />
-          {children}
-        </SettingsProvider>
+        {/* El orden es el inverso al que se lee: los ajustes necesitan
+            saber quién es para ir a preguntar al backend qué tiene
+            guardado ese piloto, y la autenticación no necesita ningún
+            ajuste para decir si hay sesión. */}
+        <AuthProvider>
+          <SettingsProvider>
+            <SiteHeader />
+            {children}
+          </SettingsProvider>
+        </AuthProvider>
         <SiteFooter />
       </body>
     </html>

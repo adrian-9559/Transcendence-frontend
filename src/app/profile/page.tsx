@@ -1,3 +1,24 @@
+import { signOutAction } from "@/app/actions/auth";
+import { PilotAvatar } from "@/components/pilot-avatar";
+import { requireUser } from "@/lib/dal";
+
+/**
+ * La pantalla del piloto.
+ *
+ * Ruta privada, y la protección va aquí, en la página, con `requireUser`.
+ * El proxy también la cierra, pero eso es una comprobación de
+ * navegación: obliga a que quien no tiene sesión se desvíe antes de
+ * pintarse, y nada más. La comprobación que de verdad manda sobre qué
+ * datos se leen es esta, contra el backend. Va en la página y no en un
+ * layout porque un layout no se vuelve a renderizar al navegar:
+ * protegida ahí, dejaría de aplicarse en el siguiente clic.
+ *
+ * Los datos de partida siguen siendo de mentira —vuelos, récords,
+ * aterrizajes— porque el módulo del juego todavía no existe. Lo que sí
+ * es real es la identidad: nombre, correo e identificador vienen de la
+ * sesión.
+ */
+
 export const metadata = {
   title: "PROFILE — LUNAR LANDER",
 };
@@ -30,46 +51,85 @@ const runColumns = [
   { label: "RESULT", align: "right" },
 ] as const;
 
-export default function ProfilePage() {
+/** El identificador del backend es un UUID: se agrupa para que se lea. */
+function prettyId(id: string): string {
+  return id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id;
+}
+
+export default async function ProfilePage() {
+  const user = await requireUser();
+  /* El backend guarda el nombre en los metadatos de registro, así que
+     puede venir `null` —una cuenta dada de alta antes de que el campo
+     existiera— y no es un fallo de la API: es una identidad sin nombre.
+     En ese caso el titular cae al correo, que siempre está. `PILOT` es
+     el último recurso, para cuando tampoco hay correo. */
+  const title = user.name || user.email || "PILOT";
+
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
-      <section className="wire glow-ring flex flex-wrap items-center justify-between gap-6 p-6 sm:p-8">
-        <div className="flex items-center gap-6">
-          <div className="relative h-20 w-20 shrink-0">
-            <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
-              <circle
-                cx="40"
-                cy="40"
-                r="38"
-                fill="none"
-                stroke="var(--color-neon)"
-                strokeWidth="2"
-                className="glow-drop"
-              />
-              <path
-                d="M28 52 L40 26 L52 52 M33 44 H47"
-                fill="none"
-                stroke="var(--color-neon)"
-                strokeWidth="2"
-                strokeLinecap="square"
-              />
-            </svg>
-          </div>
-          <div className="space-y-2">
-            <h1 className="tracking-title text-2xl leading-none text-neon">
-              PILOT_001
-            </h1>
-            <p className="hud text-vector-dim">GUEST SESSION</p>
-            <p className="hud text-vector-mid">ID 000A-7F2C</p>
-          </div>
-        </div>
+      {/* La cabecera es un panel de lecturas, no un héroe: tres zonas
+          separadas por filetes —quién eres, dónde estás, y con qué
+          sesión has entrado—. Cerrar sesión vive en la tercera porque
+          es lo que esa lectura dice: al final de la ficha, suelta
+          después de la tabla, un botón que deshace tu sesión no
+          parecía de esta pantalla. */}
+      <section className="wire glow-ring p-6 sm:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row">
+          <div className="flex items-center gap-6 lg:min-w-0 lg:flex-1">
+            {/* El avatar es el ojo que ese piloto eligió en /settings, no
+                un emblema: el círculo con el logo era la misma marca para
+                todo el mundo y no identificaba a nadie. */}
+            <PilotAvatar size={80} />
 
-        <div className="text-right">
-          <p className="hud text-vector-dim">RANK</p>
-          <p className="glow-text tracking-title mt-1 text-3xl leading-none">
-            0142
-          </p>
-          <p className="hud mt-3 text-vector-mid">TOP 12%</p>
+            {/* Quién eres se lee de arriba abajo: el nombre que elegiste
+                al darte de alta es el titular, el correo va debajo porque
+                es con lo que entras y no con lo que te llamas, y el ID es
+                el dato duro. */}
+            <div className="min-w-0 space-y-2">
+              <h1 className="tracking-title truncate text-2xl leading-none text-neon">
+                {title}
+              </h1>
+              {/* El correo solo se repite cuando el titular es otra cosa:
+                 si no hay nombre, el título ya es el correo y ponerlo
+                 debajo sería la misma línea dos veces. */}
+              {user.name && user.email && (
+                <p className="hud truncate text-vector">{user.email}</p>
+              )}
+              <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
+            </div>
+          </div>
+
+          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+            <p className="hud text-vector-dim">RANK</p>
+            <p className="glow-text tracking-title mt-1 text-3xl leading-none">
+              0142
+            </p>
+            <p className="hud mt-3 text-vector-mid">TOP 12%</p>
+          </div>
+
+          {/* Cerrar sesión es un `action`, no un manejador de clic: la
+              cookie es `httpOnly`, así que no hay nada que borrar desde
+              el navegador. El token también muere aquí, en el servidor,
+              que es el único sitio donde se puede tocar.
+
+              Contorno flojo y acento solo al pasar por encima, como el
+              resto de controles secundarios —RESET DEFAULTS en
+              /settings—: salir es una acción de la cuenta, no un
+              botón de juego, y no tiene por qué gritar más que los
+              datos de alrededor. */}
+          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+            <p className="hud text-vector-dim">SESSION</p>
+            <p className="hud text-vector-mid mt-1">SIGNED IN</p>
+
+            <form action={signOutAction} className="mt-4">
+              <button
+                type="submit"
+                className="hud w-full cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon lg:w-auto"
+              >
+                SIGN OUT
+              </button>
+            </form>
+          </div>
         </div>
       </section>
 
