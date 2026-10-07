@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { modes } from "@/data/modes";
 import { themes } from "@/data/themes";
-import { useSession } from "@/lib/session";
+import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "./eye-tracker";
 import { Lander, Ridge, Stars } from "./vector-scene";
 
@@ -125,7 +125,7 @@ const PUSH_SHIFT = 16;
 export function GameHero() {
   /* Con sesión, PLAY va directo al selector; sin ella, primero por
      /signin, que a la vuelta deja en /game. */
-  const pilot = useSession();
+  const { isSignedIn } = useAuth();
   /* medición en la capa estática, escritura en la capa física: si
      se midiera lo que se escribe, el desplazamiento entraría en
      su propio cálculo y el muelle oscilaría. */
@@ -316,7 +316,7 @@ export function GameHero() {
           </div>
 
           <Link
-            href={pilot ? "/game" : "/signin"}
+            href={isSignedIn ? "/game" : "/signin"}
             className="hud mt-8 w-full shrink-0 border-2 border-neon bg-neon px-12 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-void shadow-[0_0_26px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon hover:shadow-[0_0_34px_var(--glow-strong)]"
           >
             PLAY

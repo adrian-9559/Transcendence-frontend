@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MagnifyingDock } from "@/components/magnifying-dock";
-import { useSession } from "@/lib/session";
+import { useAuth } from "@/components/auth-provider";
 
 /* En el home sin sesión no hay dock: solo el logo arriba a la
    izquierda. El dock aparece al iniciar sesión (y en el resto de
    páginas, como siempre). */
 export function SiteHeader() {
   const pathname = usePathname();
-  const pilot = useSession();
-  const bare = pathname === "/" && !pilot;
+  const { isSignedIn } = useAuth();
+  const bare = pathname === "/" && !isSignedIn;
 
   return (
     <header className="sticky top-0 z-30 py-4">
