@@ -3,7 +3,7 @@
  *
  * Solo se usa en el servidor, y por diseño: la contraseña y el
  * `refreshToken` viajan en peticiones que nacen aquí y nowhere más, que
- * es justo lo que dice el `.env.example` al no prefijar `API_URL` con
+ * es justo lo que dice el `.env.example` al no prefijar `NEXT_PUBLIC_API_URL` con
  * `NEXT_PUBLIC_`. Nada de este módulo debe acabar en un bundle de
  * navegador; sus importadores (`actions/auth.ts`, `dal.ts`) son todos
  * de servidor.
@@ -46,18 +46,18 @@ export class ApiError extends Error {
 }
 
 /**
- * Falla pronto y en claro si `API_URL` no está puesta. Sin esto el
+ * Falla pronto y en claro si `NEXT_PUBLIC_API_URL` no está puesta. Sin esto el
  * primer login fallaría con un `fetch` de `undefined/undefined`, que no
  * dice ni qué variable falta ni dónde mirar.
  */
 function apiUrl(): string {
-  const url = process.env.API_URL?.trim();
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim();
 
   if (!url) {
     throw new ApiError(
       500,
-      "API_URL_MISSING",
-      "API_URL is not set — the frontend cannot reach the backend",
+      "NEXT_PUBLIC_API_URL_MISSING",
+      "NEXT_PUBLIC_API_URL is not set — the frontend cannot reach the backend",
     );
   }
 

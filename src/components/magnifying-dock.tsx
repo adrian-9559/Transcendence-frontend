@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Medal, Rocket, Trophy, User, Wrench } from "lucide-react";
+import { Medal, MessagesSquare, Rocket, Trophy, User, Wrench } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
@@ -26,6 +26,11 @@ function useDockItems(): Item[] {
   return [
     { key: "game", label: "Game", href: "/game", icon: <Rocket size={20} strokeWidth={2} /> },
     { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", icon: <Medal size={20} strokeWidth={2} /> },
+    /* El chat también exige sesión —el proxy manda a /signin— pero el
+       icono no cambia con ella: no hay dos marcas para el chat, hay una
+       y quien no tenga sesión es alguien a quien el proxy se lleva al login.
+       La cuenta sí cambia —abrirla es una elección—; esto no. */
+    { key: "chat", label: "Chat", href: "/chat", icon: <MessagesSquare size={20} strokeWidth={2} /> },
     {
       key: "you",
       label: "You",

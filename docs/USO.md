@@ -25,7 +25,7 @@ cp .env.example .env.local   # y rellena SESSION_SECRET
 npm run dev                  # http://localhost:3001
 ```
 
-En `.env.local`, `API_URL` apunta al **backend** (`http://localhost:3000`),
+En `.env.local`, `NEXT_PUBLIC_API_URL` apunta al **backend** (`http://localhost:3000`),
 nunca al frontend. Si los dos comparten puerto, cada login se llama a sí
 mismo, se recibe el propio 404 HTML del frontend en lugar del sobre JSON
 del backend y la respuesta es "The authentication service returned an
