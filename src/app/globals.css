@@ -1384,6 +1384,90 @@ html[data-motion="reduced"] .blink {
   animation: none;
 }
 
+/* ══ el avatar de un piloto cualquiera ════════════════════════
+   La fila de cabezas del chat: cada piloto con SU forma y SU color,
+   no con los ajustes de quien está mirando. El marco se dimensiona
+   aquí porque `.eyt` está pensado para los 200px del ajuste, que son
+   dos órdenes de magnitud más grandes que cualquier cabeza en una
+   lista.
+
+   El color NO se escribe en ninguna parte: el componente le pone su
+   `data-theme` al marco y hereda `--color-neon` de la paleta, así que
+   estas cabezas se repintan solas el día que se retoque un acento. */
+.pilot-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.pilot-mark .eyt {
+  width: var(--pilot, 40px);
+  height: var(--pilot, 40px);
+}
+
+/* Un ojo a 34px tiene las pupilas de un pixel y medio. Sin esto la
+   cabeza se lee como una mancha de color sin cara, que es
+   exactamente lo que el avatar tiene que evitar. */
+.pilot-mark .eyt-ball {
+  width: var(--pilot, 40px);
+  height: var(--pilot, 40px);
+}
+
+/* Los esqueletos de carga. Un bloque que parpadea a la misma altura
+   que el contenido que va a sustituir, para que la lista no dé un
+   salto al llegar. */
+.pilot-mark-skeleton {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-vector-line);
+}
+
+.chat-line-skeleton {
+  display: block;
+  height: 8px;
+  background: var(--color-vector-line);
+}
+
+/* La lista no se lleva el scroll de la página cuando se llega al
+   final. Sin esto, el dedo que recorre los últimos mensajes acaba
+   empujando la página entera detrás, que es el salto más
+   desconcertante que hay en un panel de altura fija. */
+.chat-list,
+.chat-thread [role="log"] {
+  overscroll-behavior: contain;
+}
+
+/* ── un panel o dos ───────────────────────────────────────────
+   En una pantalla estrecha no caben los dos: la lista se lleva la
+   mitad de arriba y el hilo se queda con el resto, y un hilo de
+   cuatro mensajes con su campo de escritura apretados en 200px es
+   un panel inútil. Así que por debajo del breakpoint se ve UNO —
+   `data-pane` dice cuál— y la vuelta vive en la cabecera del hilo.
+
+   Por encima los dos se ven siempre, y `data-pane` deja de
+   importar: es por eso que el selector de abajo está dentro de la
+   media query y no al revés. El estado existe igual y en el
+   escritorio no cuesta nada, porque no hay nada que leer de él. */
+@media (max-width: 1023px) {
+  .chat-shell[data-pane="list"] .chat-thread {
+    display: none;
+  }
+
+  .chat-shell[data-pane="thread"] .chat-list {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .chat-back {
+    display: none;
+  }
+}
+
 /* ══ game hero ═══════════════════════════════════════════════
    El lander flota sobre la cresta: deriva suave de 8px en 5s.
    Se detiene con la preferencia del sistema o con el ajuste de
