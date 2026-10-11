@@ -1,4 +1,5 @@
 import { signOutAction } from "@/app/actions/auth";
+import { DeleteAccountButton } from "@/components/delete-account-button";
 import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
 
@@ -90,15 +91,6 @@ export default async function ProfilePage() {
           <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
             <p className="hud text-vector-dim">SESSION</p>
             <p className="hud text-vector-mid mt-1">SIGNED IN</p>
-
-            <form action={signOutAction} className="mt-4">
-              <button
-                type="submit"
-                className="hud w-full cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon lg:w-auto"
-              >
-                SIGN OUT
-              </button>
-            </form>
           </div>
         </div>
       </section>
@@ -150,6 +142,35 @@ export default async function ProfilePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* Salir y borrar, al fondo y separados entre sí: ni junto al
+          EDITAR de arriba ni juntos entre ellos. Salir es secundario;
+          borrar es peligro y pide confirmación en dos pasos. */}
+      <section className="wire mt-4 p-5 sm:p-6">
+        <div className="mb-3 flex items-baseline justify-between border-b border-vector-line pb-3">
+          <h2 className="hud text-vector">ACCOUNT</h2>
+          <span className="hud text-vector-mid">SESSION</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="hud text-vector-dim">ENDS THIS SESSION ON THIS DEVICE</p>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector transition-colors hover:border-neon/60 hover:text-neon"
+            >
+              SIGN OUT
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section className="mt-4 border border-alert/60 p-5 sm:p-6">
+        <div className="mb-3 flex items-baseline justify-between border-b border-alert/40 pb-3">
+          <h2 className="hud text-alert">DELETE ACCOUNT</h2>
+          <span className="hud text-vector-mid">NO UNDO</span>
+        </div>
+        <DeleteAccountButton />
       </section>
 
       <p className="hud mt-10 text-vector-mid">

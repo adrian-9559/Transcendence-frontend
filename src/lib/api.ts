@@ -358,3 +358,20 @@ export async function apiUpdateProfile(
 
   return toUser(data);
 }
+
+/**
+ * `DELETE /api/auth/profile` — borra la cuenta: piloto, marcas y
+ * historial.
+ *
+ * Igual que el renombre, este endpoint lo tiene que exponer el backend.
+ * Si responde 404, no es un fallo de esta llamada: es que el backend
+ * aún no acepta borrados y hay que añadirlo allí. Quien llama borra
+ * después la cookie, porque una cuenta que ya no existe no puede dejar
+ * una sesión puesta.
+ */
+export async function apiDeleteAccount(accessToken: string): Promise<void> {
+  await call<unknown>("/api/auth/profile", {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
