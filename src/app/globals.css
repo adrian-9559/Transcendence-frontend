@@ -421,15 +421,18 @@ html[data-motion="reduced"] .mode-play {
    and SVG scales cleanly at any size. */
 .gdock-item {
   position: relative;
-  /* as wide as its own name. Fixed-width boxes are how the labels
-     ended up printed on top of each other — a 48px item cannot
-     hold "ACHIEVEMENTS`, and the glyph does not care how wide the
-     box is as long as the centre stays put, which is the point
-     the nearest-centre hit test in the component relies on. */
+  /* every item the same width, so the middle one sits on the middle
+     of the screen. Auto widths put the centre wherever the longest
+     name ("LEADERBOARD") pushes it — measured 14px off on desktop,
+     9px on a phone. 60px holds that name at the small size (55px
+     measured); the wide size is set below. The glyph does not care
+     how wide the box is as long as the centre stays put, which is
+     the point the nearest-centre hit test in the component relies
+     on. */
   gap: 6;
-  width: auto;
-  min-width: 44px;
-  padding: 0 4px 12px;
+  width: 60px;
+  min-width: 0;
+  padding: 0 2px 12px;
   border: 0;
   background: none;
   color: inherit;
@@ -551,7 +554,11 @@ html[data-motion="reduced"] .gdock-label {
   }
 
   .gdock-item {
-    padding: 0 10px 12px;
+    /* 75px of name measured, 84px of room: the word fits with
+       daylight to spare, and the five equal boxes keep "YOU" on
+       the centre of the bar at any width. */
+    width: 96px;
+    padding: 0 6px 12px;
   }
 
   .gdock-label {
