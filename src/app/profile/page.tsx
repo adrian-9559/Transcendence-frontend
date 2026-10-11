@@ -1,5 +1,6 @@
 import { signOutAction } from "@/app/actions/auth";
 import { PilotAvatar } from "@/components/pilot-avatar";
+import { achievements } from "@/data/achievements";
 import { requireUser } from "@/lib/dal";
 
 /**
@@ -64,6 +65,7 @@ export default async function ProfilePage() {
      En ese caso el titular cae al correo, que siempre está. `PILOT` es
      el último recurso, para cuando tampoco hay correo. */
   const title = user.name || user.email || "PILOT";
+  const unlocked = achievements.filter((item) => item.unlocked).length;
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
@@ -177,6 +179,59 @@ export default async function ProfilePage() {
               >
                 {run.result}
               </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Los logros viven aquí y no en una sección propia: son datos del
+          piloto, igual que las estadísticas y las runs. El ancla existe
+          para que `/achievements` —que redirige aquí— aterrice en el
+          sitio correcto, con margen para la cabecera fija. */}
+      <section id="achievements" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
+        <div className="mb-5 flex items-baseline justify-between border-b border-vector-line pb-3">
+          <h2 className="hud text-vector">ACHIEVEMENTS</h2>
+          <span className="hud text-vector-mid">
+            {String(unlocked).padStart(2, "0")} /{" "}
+            {String(achievements.length).padStart(2, "0")} UNLOCKED
+          </span>
+        </div>
+
+        <div className="mb-6 h-px w-full bg-vector-line">
+          <div
+            className="h-px bg-neon shadow-[0_0_8px_var(--glow-strong)]"
+            style={{ width: `${(unlocked / achievements.length) * 100}%` }}
+          />
+        </div>
+
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {achievements.map((item) => (
+            <li
+              key={item.code}
+              className={`wire flex flex-col gap-4 p-5 transition-colors ${
+                item.unlocked
+                  ? "hover:border-neon/50"
+                  : "opacity-40 hover:opacity-60"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <span className="hud text-vector-mid">{item.code}</span>
+                <span
+                  className={`hud ${item.unlocked ? "glow-text" : "text-vector-mid"}`}
+                >
+                  {item.unlocked ? "UNLOCKED" : "LOCKED"}
+                </span>
+              </div>
+              <h3
+                className={`tracking-title text-lg leading-none ${
+                  item.unlocked ? "text-neon" : "text-vector"
+                }`}
+              >
+                {item.title}
+              </h3>
+              <p className="hud text-[0.8125rem] leading-relaxed text-vector-dim">
+                {item.description}
+              </p>
             </li>
           ))}
         </ul>

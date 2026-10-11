@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Medal, MessagesSquare, Rocket, Trophy, User, Wrench } from "lucide-react";
+import { Medal, MessagesSquare, Rocket, User, Wrench } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
@@ -63,7 +63,6 @@ function useDockItems(): Item[] {
         <User size={20} strokeWidth={2} />
       ),
     },
-    { key: "achievements", label: "Achievements", href: "/achievements", icon: <Trophy size={20} strokeWidth={2} /> },
     { key: "settings", label: "Settings", href: "/settings", icon: <Wrench size={20} strokeWidth={2} /> },
   ];
 }
