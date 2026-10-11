@@ -10,31 +10,37 @@
      como un azul sucio, que es justo lo que un rótulo en reposo no
      debería parecer. */
   --color-vector-off: #4a4f52;
-  --color-vector-line: #0e333c;
-  --color-neon: #22e5ff;
-  --color-neon-soft: #8df4ff;
-  --color-neon-deep: #06414f;
+  --color-vector-line: #23282b;
+  --color-neon: #f2feff;
+  --color-neon-soft: #ffffff;
+  --color-neon-deep: #1d2123;
 
-  /* El único color que no sigue al tema. Los siete acentos son legibles
-     como «esto se ha conectado» y ninguno de ellos puede querer decir
-     «tu contraseña no es correcta»: un error que cambia de color según
-     la paleta parece un elemento más de la interfaz, y tiene que leerse
-     como un error en los siete. */
+  /* Colores fijos con significado, fuera del tema. La página es blanca
+     y negra; esto es lo único que puede tener otro color, y cada uno
+     dice siempre lo mismo: el fuego quema, el punto puntúa, el error
+     es un error. Ninguno cambia al elegir acento en ajustes. */
   --color-alert: #ff3b52;
   --color-alert-soft: #ffb0ba;
+  --color-fire: #ff7a1a;
+  --color-pickup: #ffd21f;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
    `html`, que gana especificidad sobre el bloque `@theme` de arriba. La
-   cookie de ajustes fija `data-theme` antes del primer pintado. */
+   cookie de ajustes fija `data-theme` antes del primer pintado.
+
+   El acento es el TOQUE, no el tinte: la estructura (textos, líneas,
+   titulares) va en blanco fijo y solo selecciones, focos y activos leen
+   estas variables. Por eso "cyan" es MONO —blanco— y el resto añade un
+   toque de su color sobre la misma base blanca y negra. */
 html[data-theme="cyan"] {
-  --shadow-rgb: 34 229 255;
-  --color-neon: #22e5ff;
-  --color-neon-soft: #8df4ff;
-  --color-neon-deep: #06414f;
-  --color-vector-line: #0e333c;
+  --shadow-rgb: 242 254 255;
+  --color-neon: #f2feff;
+  --color-neon-soft: #ffffff;
+  --color-neon-deep: #1d2123;
+  --color-vector-line: #23282b;
 }
 
 html[data-theme="magenta"] {
@@ -86,7 +92,8 @@ html[data-theme="acid"] {
 }
 
 /* Derivadas del acento activo: se resuelven en el punto de uso, así que
-   basta con redefinir `--color-neon` para que toda la interfaz siga al tema. */
+   basta con redefinir `--color-neon` para que los toques sigan al tema.
+   La estructura no las lee: va en blanco fijo. */
 html {
   --glow-faint: color-mix(in oklab, var(--color-neon) 12%, transparent);
   --glow-soft: color-mix(in oklab, var(--color-neon) 30%, transparent);
@@ -95,7 +102,7 @@ html {
 
   /* El color con el que la luna proyecta su sombra. Las paletas de arriba lo
      redefinen por tema; este es el valor previo a que `data-theme` exista. */
-  --shadow-rgb: 34 229 255;
+  --shadow-rgb: 242 254 255;
 
   background: var(--color-void);
   color-scheme: dark;

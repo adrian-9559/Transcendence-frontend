@@ -26,7 +26,7 @@ export function SiteHeader() {
             aria-label="Lunar Lander — home"
             className="text-lg font-bold uppercase leading-none tracking-[0.06em] text-vector"
           >
-            Lunar <span className="glow-text text-neon">Lander</span>
+            Lunar <span className="text-vector">Lander</span>
           </Link>
         ) : (
           <MagnifyingDock />

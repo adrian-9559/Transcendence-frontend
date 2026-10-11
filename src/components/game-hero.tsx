@@ -230,7 +230,7 @@ export function GameHero() {
           <p className="mt-4 text-[clamp(2.5rem,7vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
             Throttle down,
             <br />
-            <span className="glow-text text-neon">touch down.</span>
+            <span className="text-vector">touch down.</span>
           </p>
           <p className="mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed tracking-[0.08em] text-vector-dim lg:mx-0">
             A VECTOR-ARCADE LANDING SIMULATOR: ANGLE YOUR DESCENT AND SET
@@ -239,7 +239,7 @@ export function GameHero() {
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
             <Link
               href="/leaderboard"
-              className="hud text-neon underline-offset-4 transition-colors hover:underline"
+              className="hud text-vector underline-offset-4 transition-colors hover:underline"
             >
               VIEW LEADERBOARD →
             </Link>
@@ -250,7 +250,7 @@ export function GameHero() {
         </div>
         <div className="flex w-full flex-col items-center text-center sm:max-w-md lg:w-[380px] lg:shrink-0">
           <h1 className="text-[clamp(2rem,5vw,3.25rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
-            Lunar <span className="glow-text text-neon">Lander</span>
+            Lunar <span className="text-vector">Lander</span>
           </h1>
 
           {/* la multitud orbita la píldora: son los mismos watchers
@@ -331,7 +331,7 @@ export function GameHero() {
             NO ACCOUNT YET?{" "}
             <Link
               href="/signin?mode=register"
-              className="text-neon underline-offset-4 transition-colors hover:underline"
+              className="text-vector underline-offset-4 transition-colors hover:underline"
             >
               CREATE ONE
             </Link>

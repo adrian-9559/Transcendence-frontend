@@ -44,7 +44,7 @@ export default function AchievementsPage() {
             </div>
             <h2
               className={`tracking-title text-lg leading-none ${
-                item.unlocked ? "text-neon" : "text-vector"
+                item.unlocked ? "text-pickup" : "text-vector"
               }`}
             >
               {item.title}

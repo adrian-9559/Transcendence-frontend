@@ -86,7 +86,7 @@ export default async function ProfilePage() {
                 es con lo que entras y no con lo que te llamas, y el ID es
                 el dato duro. */}
             <div className="min-w-0 space-y-2">
-              <h1 className="tracking-title truncate text-2xl leading-none text-neon">
+              <h1 className="tracking-title truncate text-2xl leading-none text-vector">
                 {title}
               </h1>
               {/* El correo solo se repite cuando el titular es otra cosa:
