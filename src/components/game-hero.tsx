@@ -1,23 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { modes } from "@/data/modes";
 import { themes } from "@/data/themes";
 import { useAuth } from "@/components/auth-provider";
+import { BootSequence } from "./boot-sequence";
 import { Watcher } from "./eye-tracker";
 import { Lander, Ridge, Stars } from "./vector-scene";
 
 /* ══ game hero ════════════════════════════════════════════════
     Pantalla completa: el fondo es el espacio (estrellas, cresta y
-    naves flotando) y el contenido flota a la derecha SIN caja —
-    título, píldora de contador orbitada por la multitud, y CTAs.
-    Solo cambia la disposición — la estética (tokens neón, escena
-    vectorial, tipografía) es la misma de siempre.
+    naves flotando) y el contenido va CENTRADO en una sola columna —
+    titular, píldora de contador orbitada por la multitud, y CTAs
+    apilados. La estética (tokens neón, escena vectorial,
+    tipografía) es la misma de siempre.
+
+    Antes de eso, el arranque: `BootSequence` cubre la página hasta
+    contar a cien, y el menú entra al disolverse. Una vez por pestaña
+    —volver aquí dentro de la misma sesión no lo repite— y nunca sin
+    movimiento, donde el menú sale directo.
 
     CTAs: PLAY lleva a `/game` (el selector de modos) si hay sesión
     y a `/signin` si no — tras entrar, `/signin` devuelve a `/game`.
-    Debajo, un enlace para jugar como invitado sin cuenta. */
+    Debajo, jugar como invitado sin cuenta y crear una. */
 
 /* SIMULADO hasta que haya backend: la única fuente real de la app
    es `leaderboard.ts` (10 pilotos). Cuando haya API, este es el
@@ -122,10 +128,60 @@ function spotFor(i: number): { x: number; y: number; size: number; tilt: number 
 const PUSH_RADIUS = 140;
 const PUSH_SHIFT = 16;
 
+/* La marca de "ya lo vi en esta pestaña": el arranque es de apertura,
+   no de cada vuelta. Envuelto en try/catch porque en navegación
+   privada el almacenamiento puede no estar. */
+const BOOT_SEEN_KEY = "ll.boot.seen";
+
+function bootSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(BOOT_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markBootSeen(): void {
+  try {
+    window.sessionStorage.setItem(BOOT_SEEN_KEY, "1");
+  } catch {
+    // Sin almacenamiento: el arranque se verá en cada visita.
+  }
+}
+
 export function GameHero() {
   /* Con sesión, PLAY va directo al selector; sin ella, primero por
      /signin, que a la vuelta deja en /game. */
   const { isSignedIn } = useAuth();
+  /* El menú espera tapado a que el arranque cuente a cien. Empieza sin
+     arrancar en los dos lados —servidor y cliente— para no romper la
+     hidratación; el efecto de abajo es quien lo salta. */
+  const [booted, setBooted] = useState(false);
+
+  const finishBoot = useCallback(() => {
+    setBooted(true);
+  }, []);
+
+  useEffect(() => {
+    /* En el siguiente fotograma y no aquí: decidir el arranque es leer
+       sistemas externos (el ajuste de movimiento, la marca de la
+       pestaña), y el setState que lo sigue no puede ir síncrono en el
+       cuerpo del efecto. */
+    const id = requestAnimationFrame(() => {
+      if (
+        document.documentElement.dataset.motion === "reduced" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        bootSeen()
+      ) {
+        setBooted(true);
+        return;
+      }
+
+      markBootSeen();
+    });
+
+    return () => cancelAnimationFrame(id);
+  }, []);
   /* medición en la capa estática, escritura en la capa física: si
      se midiera lo que se escribe, el desplazamiento entraría en
      su propio cálculo y el muelle oscilaría. */
@@ -201,6 +257,7 @@ export function GameHero() {
       aria-label="Lunar Lander — Vector Edition"
       className="relative isolate overflow-hidden"
     >
+      {!booted && <BootSequence onDone={finishBoot} />}
       {/* escena vectorial del juego, solo fondo: estrellas, la nave
           cruzando y la cresta abajo */}
       <div
@@ -221,37 +278,20 @@ export function GameHero() {
         <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-void via-void/60 to-transparent" />
       </div>
 
-      {/* contenido flotando a la derecha, sin caja: el vacío de la
-          izquierda es el espacio */}
-      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col items-center justify-center gap-10 px-5 py-10 sm:px-8 lg:flex-row lg:justify-between">
-        {/* titular flotando a la izquierda, sin caja */}
-        <div className="w-full max-w-xl text-center lg:max-w-md lg:text-left">
+      {/* contenido centrado en una sola columna: titular, multitud
+          con su píldora, y los tres caminos apilados */}
+      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col items-center justify-center px-5 py-10 sm:px-8">
+        <div
+          className={`flex w-full max-w-md flex-col items-center text-center ${booted ? "hero-enter" : "hero-wait"}`}
+        >
           <p className="hud text-vector-dim">LUNAR TRAILS · VECTOR ARCADE</p>
-          <p className="mt-4 text-[clamp(2.5rem,7vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
-            Throttle down,
-            <br />
-            <span className="glow-text text-neon">touch down.</span>
-          </p>
-          <p className="mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed tracking-[0.08em] text-vector-dim lg:mx-0">
-            A VECTOR-ARCADE LANDING SIMULATOR: ANGLE YOUR DESCENT AND SET
-            DOWN ON FLAT GROUND.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
-            <Link
-              href="/leaderboard"
-              className="hud text-neon underline-offset-4 transition-colors hover:underline"
-            >
-              VIEW LEADERBOARD →
-            </Link>
-            <span className="hud text-vector-mid">
-              {String(modes.length).padStart(2, "0")} GAME MODES
-            </span>
-          </div>
-        </div>
-        <div className="flex w-full flex-col items-center text-center sm:max-w-md lg:w-[380px] lg:shrink-0">
-          <h1 className="text-[clamp(2rem,5vw,3.25rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
+          <h1 className="mt-4 text-[clamp(2.5rem,7vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
             Lunar <span className="glow-text text-neon">Lander</span>
           </h1>
+          <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed tracking-[0.08em] text-vector-dim">
+            THROTTLE DOWN, TOUCH DOWN: A VECTOR-ARCADE LANDING SIMULATOR.
+            ANGLE YOUR DESCENT AND SET DOWN ON FLAT GROUND.
+          </p>
 
           {/* la multitud orbita la píldora: son los mismos watchers
               de la página, cada uno con su forma, su mirada y su
@@ -336,6 +376,17 @@ export function GameHero() {
               CREATE ONE
             </Link>
           </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+            <Link
+              href="/leaderboard"
+              className="hud text-neon underline-offset-4 transition-colors hover:underline"
+            >
+              VIEW LEADERBOARD →
+            </Link>
+            <span className="hud text-vector-mid">
+              {String(modes.length).padStart(2, "0")} GAME MODES
+            </span>
+          </div>
         </div>
       </div>
     </section>
