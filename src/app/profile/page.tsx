@@ -1,5 +1,5 @@
 import { signOutAction } from "@/app/actions/auth";
-import { PilotAvatar } from "@/components/pilot-avatar";
+import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
 
 /**
@@ -51,19 +51,8 @@ const runColumns = [
   { label: "RESULT", align: "right" },
 ] as const;
 
-/** El identificador del backend es un UUID: se agrupa para que se lea. */
-function prettyId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id;
-}
-
 export default async function ProfilePage() {
   const user = await requireUser();
-  /* El backend guarda el nombre en los metadatos de registro, así que
-     puede venir `null` —una cuenta dada de alta antes de que el campo
-     existiera— y no es un fallo de la API: es una identidad sin nombre.
-     En ese caso el titular cae al correo, que siempre está. `PILOT` es
-     el último recurso, para cuando tampoco hay correo. */
-  const title = user.name || user.email || "PILOT";
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
@@ -75,29 +64,10 @@ export default async function ProfilePage() {
           parecía de esta pantalla. */}
       <section className="wire glow-ring p-6 sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row">
-          <div className="flex items-center gap-6 lg:min-w-0 lg:flex-1">
-            {/* El avatar es el ojo que ese piloto eligió en /settings, no
-                un emblema: el círculo con el logo era la misma marca para
-                todo el mundo y no identificaba a nadie. */}
-            <PilotAvatar size={80} />
-
-            {/* Quién eres se lee de arriba abajo: el nombre que elegiste
-                al darte de alta es el titular, el correo va debajo porque
-                es con lo que entras y no con lo que te llamas, y el ID es
-                el dato duro. */}
-            <div className="min-w-0 space-y-2">
-              <h1 className="tracking-title truncate text-2xl leading-none text-neon">
-                {title}
-              </h1>
-              {/* El correo solo se repite cuando el titular es otra cosa:
-                 si no hay nombre, el título ya es el correo y ponerlo
-                 debajo sería la misma línea dos veces. */}
-              {user.name && user.email && (
-                <p className="hud truncate text-vector">{user.email}</p>
-              )}
-              <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
-            </div>
-          </div>
+          {/* La ficha de identidad con su edición dentro: en reposo es
+              avatar, nombre, correo e ID; EDIT PROFILE abre el modo
+              edición en el mismo sitio. Ver `profile-editor.tsx`. */}
+          <ProfileEditor user={user} />
 
           <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
             <p className="hud text-vector-dim">RANK</p>
