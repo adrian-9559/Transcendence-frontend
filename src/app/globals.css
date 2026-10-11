@@ -25,6 +25,7 @@
   --color-pickup: #ffd21f;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: var(--font-vt323), ui-monospace, monospace;
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
@@ -128,11 +129,16 @@ body {
 }
 
 @utility hud {
+  font-family: var(--font-pixel);
   font-size: 0.8125rem;
   line-height: 1.5;
   letter-spacing: 0.24em;
   text-transform: uppercase;
   font-weight: 500;
+  /* El píxel se lee nítido o no se lee: el antialiasing del sistema
+     lo emborrona en gris. Solo aquí —los titulares siguen con el suyo. */
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 @utility hud-label {
@@ -144,11 +150,14 @@ body {
    cabe bajo cada una. El de arriba está pensado para una línea de texto
    suelta, no para catorce botones en paralelo. */
 @utility hud-chip {
+  font-family: var(--font-pixel);
   font-size: 0.625rem;
   line-height: 1.2;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 500;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 @utility hud-value {
@@ -518,6 +527,9 @@ html[data-motion="reduced"] .mode-play {
    swells and rises with the mark, so the pair comes forward as
    one thing rather than the icon leaving its name behind. */
 .gdock-label {
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
   font-size: 8px;
   line-height: 1;
   letter-spacing: 0.1em;

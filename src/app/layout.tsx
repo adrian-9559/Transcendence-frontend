@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Rajdhani } from "next/font/google";
+import { Rajdhani, VT323 } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
@@ -12,6 +12,15 @@ const vector = Rajdhani({
   weight: ["300", "400", "500", "600"],
   subsets: ["latin"],
   variable: "--font-rajdhani",
+});
+
+/* La voz píxel del arcade: etiquetas, botones y lecturas del HUD. Un
+   solo peso —el píxel no tiene negritas— y legible en pequeño, que es
+   donde vive casi todo el HUD. */
+const pixel = VT323({
+  weight: ["400"],
+  subsets: ["latin"],
+  variable: "--font-vt323",
 });
 
 export const metadata: Metadata = {
@@ -39,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // desajuste de atributos en <html>.
     <html
       lang="en"
-      className={`${vector.variable} h-full antialiased`}
+      className={`${vector.variable} ${pixel.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
