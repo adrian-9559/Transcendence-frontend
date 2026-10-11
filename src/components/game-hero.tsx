@@ -288,10 +288,6 @@ export function GameHero() {
           <h1 className="mt-4 text-[clamp(2.5rem,7vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
             Lunar <span className="glow-text text-neon">Lander</span>
           </h1>
-          <p className="mt-5 max-w-md text-[0.95rem] leading-relaxed tracking-[0.08em] text-vector-dim">
-            THROTTLE DOWN, TOUCH DOWN: A VECTOR-ARCADE LANDING SIMULATOR.
-            ANGLE YOUR DESCENT AND SET DOWN ON FLAT GROUND.
-          </p>
 
           {/* la multitud orbita la píldora: son los mismos watchers
               de la página, cada uno con su forma, su mirada y su
