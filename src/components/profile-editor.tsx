@@ -191,7 +191,11 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
   return (
     <div data-editing="true" className="lg:min-w-0 lg:flex-1">
       <div className="flex items-center gap-6">
-        <Watcher size={80} shape={eyeShape} eyes={eyeLook} within="main" />
+        {/* Como la vista previa de /settings: el marco del watcher es
+            de 200px y la bola pequeña flotaba en aire. */}
+        <div className="eyt-preview shrink-0">
+          <Watcher size={120} shape={eyeShape} eyes={eyeLook} within="main" />
+        </div>
 
         <div className="min-w-0 flex-1 space-y-2">
           <label htmlFor="profile-name" className="hud hud-label block">
