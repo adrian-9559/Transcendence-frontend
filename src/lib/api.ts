@@ -9,8 +9,8 @@
  * de servidor.
  *
  * El backend responde siempre con el mismo sobre —`{ success, data,
- * error }`— así que este módulo es el único sitio donde hay que
- * desenvolverlo. Abajo del todo se deshace una vez y nunca más.
+ * error }`—, pero desenvolverlo ya no es cosa de este archivo: vive en
+ * `api-client.ts`, compartido con el cliente de amigos y chat.
  *
  * Cuatro rutas: `login`, `register`, `me` y `settings`. Las dos
  * primeras comparten `toAuthResult` porque el backend devuelve la
@@ -24,6 +24,15 @@
    y el perfil muestra un hueco. Los ajustes son dos de sus campos, así
    que tampoco necesitan el suyo. */
 import { toSessionUser, type SessionUser } from "@/lib/session-keys";
+import { ApiError, call } from "@/lib/api-client";
+
+/* El transporte —la URL, el sobre `{ success, data, error }` y el
+   `ApiError`— está en `api-client.ts`, no aquí: el cliente de amigos y
+   chat (`social.ts`) habla con el mismo backend con el mismo sobre, y
+   desenvolverlo dos veces es como un día el chat empieza a tratar un 404
+   como si fuera un 503. Se reexporta para que quien ya importa `ApiError`
+   de aquí siga haciéndolo desde el mismo sitio. */
+export { ApiError } from "@/lib/api-client";
 
 /* Los valores válidos de los ajustes son las listas del proyecto, no las
    del backend: el backend valida con las suyas, que están escritas a mano
@@ -31,105 +40,6 @@ import { toSessionUser, type SessionUser } from "@/lib/session-keys";
    un valor desconocido no llegue nunca a pintar. */
 import { readPilotAvatar, type PilotAvatar } from "@/data/eye";
 import { isThemeId, type ThemeId } from "@/data/themes";
-
-/** Un fallo de la API con su status y su código estable. */
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-/**
- * Falla pronto y en claro si `NEXT_PUBLIC_API_URL` no está puesta. Sin esto el
- * primer login fallaría con un `fetch` de `undefined/undefined`, que no
- * dice ni qué variable falta ni dónde mirar.
- */
-function apiUrl(): string {
-  const url = process.env.NEXT_PUBLIC_API_URL?.trim();
-
-  if (!url) {
-    throw new ApiError(
-      500,
-      "NEXT_PUBLIC_API_URL_MISSING",
-      "NEXT_PUBLIC_API_URL is not set — the frontend cannot reach the backend",
-    );
-  }
-
-  return url.replace(/\/+$/, "");
-}
-
-type Envelope<T> =
-  | { success: true; data: T; error: null }
-  | {
-      success: false;
-      data: null;
-      error: { code: string; message: string; details?: unknown };
-    };
-
-function isEnvelope(value: unknown): value is Envelope<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "success" in value &&
-    "error" in value
-  );
-}
-
-/**
- * Una llamada a la API. Desenvuelve el sobre y convierte cualquier
- * fallo en `ApiError`, de modo que quien llama solo tiene que mirar el
- * status y nunca soupar JSON ni peticiones que se quedaron colgadas.
- *
- * `cache: "no-store"` no es opcional aquí: una respuesta de login o de
- * `/me` cacheada por el fetch de Next significaría un token viejo
- * servido como fresco, que es la clase de fallo que en autenticación no
- * se perdona.
- */
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response;
-
-  try {
-    response = await fetch(`${apiUrl()}${path}`, {
-      ...init,
-      cache: "no-store",
-      headers: { Accept: "application/json", ...init.headers },
-    });
-  } catch {
-    // `fetch` solo lanza si no hubo respuesta: DNS, conexión rechazada,
-    // el backend apagado. No hay status que enseñar, así que se reporta
-    // como servicio no disponible.
-    throw new ApiError(503, "API_UNREACHABLE", "The authentication service is unavailable");
-  }
-
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    throw new ApiError(
-      502,
-      "API_BAD_RESPONSE",
-      "The authentication service returned an unreadable response",
-    );
-  }
-
-  if (!isEnvelope(body)) {
-    throw new ApiError(502, "API_BAD_SHAPE", "Unexpected response shape from the API");
-  }
-
-  if (!response.ok || !body.success) {
-    const code = body.error?.code ?? "UNKNOWN";
-    const message = body.error?.message ?? "The authentication service is unavailable";
-    throw new ApiError(response.status || 502, code, message);
-  }
-
-  return body.data as T;
-}
 
 /** Un string no vacío, o `null`. */
 function str(value: unknown): string | null {

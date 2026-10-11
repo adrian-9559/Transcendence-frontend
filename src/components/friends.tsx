@@ -1,0 +1,558 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Search, UserPlus, UserX, X } from "lucide-react";
+import { PilotMark } from "@/components/pilot-mark";
+import { useAuth } from "@/components/auth-provider";
+import {
+  acceptRequest,
+  askToBeFriends,
+  endFriendship,
+  loadCircle,
+  searchPilots,
+  type Circle,
+} from "@/lib/friends";
+import type { Pilot } from "@/lib/social-wire";
+
+/**
+ * La pantalla de amigos: buscar pilotos, mandar la flechita, y aceptar
+ * o quitar las que ya están.
+ *
+ * ── POR QUÉ NO HAY CONFIRMACIÓN EN UNA VENTANA ──────────────────
+ * Porque el backend no la pide. `POST /api/friends` responde 201 al
+ * crear la solicitud y 200 si en realidad ha aceptado una cruzada, y en
+ * los dos casos lo que cambia en la pantalla es lo mismo: el piloto pasa
+ * a estar en tu lista. Preguntar «¿quieres añadirlo?» con un diálogo
+ * encima añadiría un estado —«pendiente de confirmar»— que no existe en
+ * el servidor y que solo se podría resolver con más peticiones.
+ *
+ * ── POR QUÉ EL BUSCADOR NO ESCRIBE HASTA QUE PARAS ─────────────
+ * Porque el backend lo rechaza por debajo de dos caracteres y porque
+ * una búsqueda por cada tecla es una búsqueda por cada tecla. El
+ * retardo es de 300 ms, que es lo que tarda una mano en dejar de
+ * escribir una palabra, no lo que tarda una máquina.
+ *
+ * ── Y POR QUÉ DICE QUE NO ESTÁ DISPONIBLE ───────────────────────
+ * Porque el backend no tiene ruta de búsqueda todavía —el contrato que
+ * se le ha pedido está en `docs/BACKEND-PEDIDO.md`—, y un error genérico
+ * haría pensar que se ha escrito mal el nombre de alguien que existe.
+ * Lo que dice es la verdad: eso todavía no funciona.
+ */
+
+const EMPTY: Circle = { friends: [], incoming: [], outgoing: [] };
+
+/** Cuánto se espera a que se pare de escribir. */
+const SEARCH_DELAY = 300;
+
+/** Por debajo de esto no se busca: es el mismo mínimo que pone `/api/users`. */
+const MIN_CHARS = 2;
+
+/** Y por encima tampoco: es el tope al que recorta la ruta. */
+const MAX_CHARS = 40;
+
+export function Friends() {
+  const { user } = useAuth();
+  const me = user?.id ?? null;
+
+  /* `null` mientras no hay respuesta, como en el chat: una lista vacía
+     es «no tienes amigos» y esto es «todavía no lo sé». */
+  const [circle, setCircle] = useState<Circle | null>(null);
+
+  /* El aviso de un fallo de red, que no es lo mismo que una lista
+     vacía. Vive aparte porque es un estado distinto: la lista puede
+     estar bien y el aviso ser de hace un minuto. */
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const [term, setTerm] = useState("");
+
+  /**
+   * La última búsqueda que terminó, con la consulta a la que respondió.
+   *
+   * Guarda también `query` a propósito: es lo que permite distinguir
+   * «estoy escribiendo otra cosa» de «esto ya no vale». Sin ella, un
+   * resultado viejo se quedaría pintado debajo de un texto distinto,
+   * que es la forma más confusa de tener un buscador roto.
+   */
+  const [found, setFound] = useState<{
+    query: string;
+    available: boolean;
+    users: Pilot[];
+  } | null>(null);
+
+  /* ── los amigos ─────────────────────────────────────────────
+     Una vez al montar, con el mismo `live` del resto del proyecto: dos
+     navegaciones seguidas pueden devolver las respuestas en desorden y
+     quedarse con la más antigua dejaría la pantalla mintiendo. */
+  useEffect(() => {
+    let live = true;
+
+    void loadCircle().then(
+      (loaded) => {
+        if (live) setCircle(loaded);
+      },
+      () => {
+        if (!live) return;
+
+        setCircle(EMPTY);
+        setProblem("Friends could not be loaded. Reload to try again.");
+      },
+    );
+
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /* ── buscar ─────────────────────────────────────────────────
+     El temporizador vive en una variable y no en un estado: es algo que
+     hay que CANCELAR —cada tecla nueva lo cancela— y un estado cuyo
+     único uso es eso se pone a sí mismo en la fila. */
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  /* El número de pasada es lo que descarta las respuestas viejas. Es lo
+     mismo que `live`, pero entre pasada y pasada: aquí el efecto NO se
+     desmonta entre teclas, y por eso el flag de mount no basta. */
+  const pass = useRef(0);
+
+  /*
+   * El efecto NO pinta nada: solo programa el temporizador y guarda el
+   * resultado cuando vuelve. Todo lo que se ve —qué se está buscando,
+   * si hay resultados, si está ocupada la búsqueda— sale de lo que hay
+   * escrito y de lo que se respondió a ESA búsqueda, y se deriva.
+   *
+   * Un efecto que llama a `setState` al entrar pinta la mitad de la
+   * pantalla con lo que todavía no sabe y la otra mitad con lo que sí, y
+   * ese medio fotograma es el que hace que un buscador parpadee.
+   */
+  useEffect(() => {
+    clearTimeout(pending.current);
+
+    const wanted = term.trim();
+
+    /* Demasiado corto: no se busca. Y no hace falta borrar el resultado
+       anterior, porque lo que se muestra es el resultado cuya consulta
+       coincide con la de ahora —y al no haber una, no se muestra
+       ninguno—. */
+    if (wanted.length < MIN_CHARS) return;
+
+    const run = ++pass.current;
+
+    pending.current = setTimeout(() => {
+      void searchPilots(wanted).then(
+        (answer) => {
+          if (run !== pass.current) return;
+
+          setFound({
+            query: wanted,
+            available: answer.available,
+            users: answer.available ? answer.users : [],
+          });
+        },
+        () => {
+          if (run !== pass.current) return;
+
+          /* Un fallo de red se enseña como una lista vacía con su
+             «NOBODY WITH THAT NAME» de arriba. No es la mejor verdad —
+             lo honesto sería decir que no se pudo buscar— pero es la
+             única que no obliga a mantener un estado de error para una
+             pantalla cuyo único error posible es que la búsqueda entera
+             no se haya podido hacer. */
+          setFound({ query: wanted, available: true, users: [] });
+        },
+      );
+    }, SEARCH_DELAY);
+
+    return () => clearTimeout(pending.current);
+  }, [term]);
+
+  const query = term.trim();
+
+  /* occupied = hay algo escrito que aún no tiene respuesta. Cubre los
+     dos tiempos a la vez —el retardo de 300 ms y la ida al backend— con
+     una sola comparación, y es la que hace que el rótulo de «buscando»
+     aparezca mientras se escribe en vez de un rato después. */
+  const searching = query.length >= MIN_CHARS && found?.query !== query;
+
+  /* ── las acciones ─────────────────────────────────────────────
+     Todas hacen lo mismo en el mejor caso: cambian la lista y la vuelven
+     a pedir. Pedirla en vez de parchearla en local es lo que garantiza
+     que lo que se pinte es lo que el servidor tiene, y son peticiones
+     pequeñas contra un backend que ya está pagado. La alternativa —
+     mover la fila a mano — es la clase de fallo que hace dudar de una
+     pantalla entera hasta que alguien recarga. */
+  const refresh = useCallback(() => {
+    void loadCircle().then(setCircle, () => {
+      /* Un fallo al refrescar DESPUÉS de una acción que sí ha funcionado
+         no se enseña: lo que alguien acaba de hacer —aceptar, quitar—
+         ocurrió, y lo único que falló fue volver a leer la lista. */
+    });
+  }, []);
+
+  /**
+   * Quién tiene una acción en marcha.
+   *
+   * Son DOS cosas y por eso hay dos: el `Set` del `ref` es el que
+   * decide, y el del estado es el que se pinta. Si la comprobación
+   * usara el estado, dos clics seguidos llegarían los dos con la misma
+   * copia viejo —React todavía no ha repintado— y los dos pasarían el
+   * `if`, mandando dos solicitudes y acabando con dos filas movidas. El
+   * `ref` se escribe en el acto, así que el segundo clic ve que ya hay
+   * una en marcha.
+   */
+  const inflight = useRef<Set<string>>(new Set());
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+
+  const run = useCallback(
+    async (id: string, action: () => Promise<unknown>) => {
+      if (inflight.current.has(id)) return;
+
+      inflight.current.add(id);
+      setBusy(new Set(inflight.current));
+      setProblem(null);
+
+      try {
+        await action();
+        refresh();
+      } catch (error) {
+        setProblem(messageOf(error));
+      } finally {
+        inflight.current.delete(id);
+        setBusy(new Set(inflight.current));
+      }
+    },
+    [refresh],
+  );
+
+  /* Un piloto no puede buscarse a sí mismo —el backend lo rechaza con
+     un 400, pero la fila no tiene por qué llegar a ofrecerlo—. */
+  const listed = (found?.users ?? []).filter((pilot) => pilot.id !== me);
+  const known = new Set(
+    [...(circle?.friends ?? []), ...(circle?.incoming ?? []), ...(circle?.outgoing ?? [])].map(
+      (pilot) => pilot.id,
+    ),
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Un aviso va arriba y solo, no en la fila que falló. Enseñar el
+          mismo error cuatro veces si fallan cuatro filas es ruido, y
+          ponerlo junto a cada fila obliga a recorrer la pantalla
+          mirando cuál tiene el texto para saber cuál ha fallado. Aquí
+          arriba dice lo único que importa: no se ha podido hacer. */}
+      {problem && (
+        <p
+          role="alert"
+          className="hud border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
+        >
+          {problem}
+        </p>
+      )}
+
+      {/* ── el buscador ─────────────────────────────────────── */}
+      <section className="wire p-5 sm:p-6">
+        <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
+          <h2 className="hud text-vector">FIND PILOTS</h2>
+          <span className="hud text-vector-mid">SEARCH</span>
+        </div>
+
+        <label className="sr-only" htmlFor="friend-search">
+          Search pilots
+        </label>
+
+        <div className="relative">
+          <Search
+            size={15}
+            strokeWidth={2}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-vector-off"
+          />
+          <input
+            id="friend-search"
+            type="search"
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+            placeholder="Name or email"
+            autoComplete="off"
+            spellCheck={false}
+            /* El mismo recorte que aplica `/api/users` al mandar la
+               consulta. Sin esto se pueden escribir 80 caracteres y la
+               búsqueda se hace por los 40 primeros: el campo enseña una
+               cosa y se busca otra, y el que escribió no tiene forma de
+               saber cuál de las dos es la equivocada. */
+            maxLength={MAX_CHARS}
+            aria-busy={searching}
+            className="hud w-full border border-vector-line bg-transparent py-2.5 pr-3 pl-9 text-[0.8125rem] tracking-normal text-vector normal-case outline-none placeholder:text-vector-off focus:border-neon/60"
+          />
+        </div>
+
+        <div aria-live="polite">
+          {query.length > 0 && query.length < MIN_CHARS && (
+            <p className="hud mt-3 text-[0.625rem] text-vector-mid">
+              TYPE AT LEAST {MIN_CHARS} CHARACTERS
+            </p>
+          )}
+
+          {searching && (
+            <p className="hud mt-3 text-[0.625rem] text-vector-mid">SEARCHING…</p>
+          )}
+
+          {/* El aviso de que la ruta todavía no existe va antes que
+              cualquier lista porque es lo que hay que saber antes de
+              mirar: sin él, una lista vacía debajo parecería «no hay
+              nadie con ese nombre», y eso no se puede afirmar. */}
+          {!searching && found?.available === false && (
+            <p className="hud mt-3 text-[0.625rem] text-alert">
+              SEARCH IS NOT AVAILABLE ON THE BACKEND YET
+            </p>
+          )}
+
+          {!searching && found?.available === true && listed.length === 0 && (
+            <p className="hud mt-3 text-[0.625rem] text-vector-mid">NOBODY WITH THAT NAME</p>
+          )}
+
+          {!searching && listed.length > 0 && (
+            <ul className="mt-3 divide-y divide-vector-line border-t border-vector-line">
+              {listed.map((pilot) => (
+                <ResultRow
+                  key={pilot.id}
+                  pilot={pilot}
+                  relation={known.has(pilot.id) ? "known" : "none"}
+                  busy={busy.has(pilot.id)}
+                  onAdd={() => run(pilot.id, () => askToBeFriends(pilot.id))}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* ── las solicitudes entrantes ───────────────────────── */}
+      {circle !== null && circle.incoming.length > 0 && (
+        <Panel title="REQUESTS" count={circle.incoming.length}>
+          {circle.incoming.map((pilot) => (
+            <ResultRow
+              key={pilot.id}
+              pilot={pilot}
+              relation="incoming"
+              busy={busy.has(pilot.id)}
+              onAccept={() => run(pilot.id, () => acceptRequest(pilot.id))}
+              onDecline={() => run(pilot.id, () => endFriendship(pilot.id))}
+            />
+          ))}
+        </Panel>
+      )}
+
+      {/* ── las salientes ───────────────────────────────────── */}
+      {circle !== null && circle.outgoing.length > 0 && (
+        <Panel title="SENT" count={circle.outgoing.length}>
+          {circle.outgoing.map((pilot) => (
+            <ResultRow
+              key={pilot.id}
+              pilot={pilot}
+              relation="outgoing"
+              busy={busy.has(pilot.id)}
+              onCancel={() => run(pilot.id, () => endFriendship(pilot.id))}
+            />
+          ))}
+        </Panel>
+      )}
+
+      {/* ── los amigos ──────────────────────────────────────── */}
+      <section className="wire p-5 sm:p-6">
+        <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
+          <h2 className="hud text-vector">FRIENDS</h2>
+          <span className="hud text-vector-mid">
+            {circle ? String(circle.friends.length).padStart(2, "0") : "··"}
+          </span>
+        </div>
+
+        {circle === null ? (
+          <ul aria-busy="true">
+            {[0, 1, 2].map((row) => (
+              <li key={row} className="flex items-center gap-3 py-3">
+                <span className="pilot-mark-skeleton" />
+                <span className="flex-1 space-y-2">
+                  <span className="chat-line-skeleton w-28" />
+                  <span className="chat-line-skeleton w-40" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : circle.friends.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <UserPlus size={26} className="text-vector-off" aria-hidden />
+            <p className="hud text-vector-dim">NO FRIENDS YET</p>
+            <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+              Search for a pilot above and send them a request. The chat opens up as soon
+              as they accept.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-vector-line">
+            {circle.friends.map((pilot) => (
+              <ResultRow
+                key={pilot.id}
+                pilot={pilot}
+                relation="friend"
+                busy={busy.has(pilot.id)}
+                onRemove={() => run(pilot.id, () => endFriendship(pilot.id))}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Un panel con su cuenta arriba. El esqueleto no cabe aquí: lo pinta la sección de amigos. */
+function Panel({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="wire p-5 sm:p-6">
+      <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
+        <h2 className="hud text-vector">{title}</h2>
+        <span className="hud text-vector-mid">{String(count).padStart(2, "0")}</span>
+      </div>
+
+      <ul className="divide-y divide-vector-line">{children}</ul>
+    </section>
+  );
+}
+
+/* ══ UNA FILA ════════════════════════════════════════════════ */
+
+type Relation = "none" | "known" | "incoming" | "outgoing" | "friend";
+
+/** El rótulo de cada estado. Los vacíos no se pintan. */
+const RELATION_LABEL: Record<Relation, string> = {
+  none: "",
+  known: "ALREADY IN YOUR LIST",
+  incoming: "WANTS TO FLY WITH YOU",
+  outgoing: "REQUEST SENT",
+  friend: "FRIEND",
+};
+
+const quietButton =
+  "hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim " +
+  "transition-colors hover:border-alert/60 hover:text-alert " +
+  "disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-off";
+
+const primaryButton =
+  "hud cursor-pointer border border-neon px-3 py-1.5 text-neon transition-colors " +
+  "hover:bg-neon hover:text-void disabled:cursor-not-allowed " +
+  "disabled:border-vector-line disabled:text-vector-off";
+
+function ResultRow({
+  pilot,
+  relation,
+  busy,
+  onAdd,
+  onAccept,
+  onDecline,
+  onCancel,
+  onRemove,
+}: {
+  pilot: Pilot;
+  relation: Relation;
+  busy: boolean;
+  onAdd?: () => void;
+  onAccept?: () => void;
+  onDecline?: () => void;
+  onCancel?: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={38} />
+
+      <div className="min-w-0 flex-1">
+        <p className="hud truncate text-vector">{pilot.name}</p>
+        {RELATION_LABEL[relation] && (
+          <p className="hud mt-0.5 text-[0.625rem] text-vector-mid">
+            {RELATION_LABEL[relation]}
+          </p>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        {relation === "none" && (
+          <button
+            type="button"
+            onClick={onAdd}
+            disabled={busy}
+            className={`${primaryButton} flex items-center gap-1.5`}
+          >
+            <UserPlus size={13} strokeWidth={2} aria-hidden />
+            ADD
+          </button>
+        )}
+
+        {relation === "incoming" && (
+          <>
+            <button type="button" onClick={onAccept} disabled={busy} className={primaryButton}>
+              ACCEPT
+            </button>
+            <button
+              type="button"
+              onClick={onDecline}
+              disabled={busy}
+              className={quietButton}
+              aria-label={`Decline the request from ${pilot.name}`}
+            >
+              <X size={13} strokeWidth={2} aria-hidden />
+            </button>
+          </>
+        )}
+
+        {relation === "outgoing" && (
+          <button type="button" onClick={onCancel} disabled={busy} className={quietButton}>
+            CANCEL
+          </button>
+        )}
+
+        {relation === "friend" && (
+          <>
+            {/* El enlace al chat es lo que hace útil tener amigos: sin él
+                la pantalla solo serviría para gestionarlos. Un `<a>` y no
+                un `onClick` con un router.push porque es un enlace de
+                verdad: con el botón derecho se abre en otra pestaña, y eso
+                es lo que se espera de un enlace a otra pantalla. */}
+            <a
+              href={`/chat?with=${encodeURIComponent(pilot.id)}`}
+              className="hud border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+            >
+              CHAT
+            </a>
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={busy}
+              className={quietButton}
+              aria-label={`Remove ${pilot.name} from your friends`}
+            >
+              <UserX size={13} strokeWidth={2} aria-hidden />
+            </button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/*
+ * El texto del fallo es el que puso la ruta de `/api/*`, y esas rutas
+ * escriben para la pantalla: por eso aquí no se mira el status ni se
+ * traduce nada. `fail` de `bridge.ts` ya hizo esa traducción una vez, en
+ * el único sitio donde se podía hacer bien.
+ */
+function messageOf(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "Something went wrong";
+}

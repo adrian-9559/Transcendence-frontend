@@ -7,14 +7,14 @@ import { requireUser } from "@/lib/dal";
  * Ruta privada, y la protección va aquí, en la página, con `requireUser`
  * —igual que en `/profile` y por el mismo motivo: un layout no se vuelve
  * a renderizar al navegar, así que protegida ahí dejaría de aplicarse en
- * el siguiente clic del dock—. El proxy también la cierra, pero eso es
- * una comprobación de navegación y no protege datos.
+ * el siguiente clic del dock—. El proxy también la cierra, pero eso es una
+ * comprobación de navegación y no protege datos.
  *
- * La página no le pasa nada al chat y no es un descuido: todo lo que hay
- * aquí dentro es estado de sesión —qué hay en pantalla, qué se está
- * escribiendo, qué hilo se ha abierto—, y eso no existe todavía en el
- * servidor. Lo único real es el piloto, y ese lo lee el propio chat de
- * `useAuth`, que ya tiene la sesión confirmada en el contexto.
+ * La página no le pasa nada al chat y no es un descuido: lo que hay
+ * dentro es estado de sesión —qué hay en pantalla, qué se está
+ * escribiendo, qué hilo se ha abierto—, y eso no existe en el servidor.
+ * Lo único real es el piloto, y ese lo lee el propio chat de `useAuth`,
+ * que ya tiene la sesión confirmada en el contexto.
  */
 
 export const metadata = {
@@ -33,10 +33,6 @@ export default async function ChatPage() {
       </div>
 
       <Chat />
-
-      <p className="hud mt-10 text-vector-mid">
-        PLACEHOLDER DATA — WIRED TO THE BACKEND ONCE THE MODULE LANDS
-      </p>
     </main>
   );
 }
