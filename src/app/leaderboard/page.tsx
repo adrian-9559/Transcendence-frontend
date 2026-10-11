@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function LeaderboardPage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-10 sm:px-8 sm:pt-8 sm:pb-14">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
       <div className="mb-8 flex items-baseline justify-between border-b border-vector-line pb-3">
         <h1 className="hud glow-text">LEADERBOARD</h1>
         <span className="hud text-vector-mid">GLOBAL</span>

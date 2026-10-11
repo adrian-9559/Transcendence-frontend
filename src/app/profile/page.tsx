@@ -66,7 +66,7 @@ export default async function ProfilePage() {
   const title = user.name || user.email || "PILOT";
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-10 sm:px-8 sm:pt-8 sm:pb-14">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
       {/* La cabecera es un panel de lecturas, no un héroe: tres zonas
           separadas por filetes —quién eres, dónde estás, y con qué
           sesión has entrado—. Cerrar sesión vive en la tercera porque
