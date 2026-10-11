@@ -60,30 +60,34 @@ export function DeleteAccountButton() {
     );
   }
 
+  /* La misma fila que en reposo —texto a la izquierda, botones a la
+     derecha— para que la confirmación no salte de lado. */
   return (
     <div className="space-y-4">
-      <p className="hud text-alert">
-        THIS ERASES EVERYTHING TIED TO THIS ACCOUNT. THERE IS NO UNDO.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={destroy}
-          disabled={busy}
-          className={`${dangerButton} disabled:cursor-wait disabled:opacity-50`}
-        >
-          {busy ? "DELETING" : "YES, DELETE IT"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setArmed(false);
-            setError(null);
-          }}
-          className={secondaryButton}
-        >
-          CANCEL
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="hud text-alert">
+          THIS ERASES EVERYTHING TIED TO THIS ACCOUNT. THERE IS NO UNDO.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={destroy}
+            disabled={busy}
+            className={`${dangerButton} disabled:cursor-wait disabled:opacity-50`}
+          >
+            {busy ? "DELETING" : "YES, DELETE IT"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setArmed(false);
+              setError(null);
+            }}
+            className={secondaryButton}
+          >
+            CANCEL
+          </button>
+        </div>
       </div>
       {error && (
         <p aria-live="polite" className="hud text-alert">
