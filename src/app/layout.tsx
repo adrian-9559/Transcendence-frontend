@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Rajdhani, VT323 } from "next/font/google";
+import { Rajdhani, Silkscreen } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
@@ -14,13 +14,13 @@ const vector = Rajdhani({
   variable: "--font-rajdhani",
 });
 
-/* La voz píxel del arcade: etiquetas, botones y lecturas del HUD. Un
-   solo peso —el píxel no tiene negritas— y legible en pequeño, que es
-   donde vive casi todo el HUD. */
-const pixel = VT323({
-  weight: ["400"],
+/* La voz píxel del arcade: etiquetas, botones y lecturas del HUD.
+   Grueso y legible en pequeño —el VT323 anterior era tan fino que de
+   lejos fundía en letra normal—. Dos pesos para jerarquía. */
+const pixel = Silkscreen({
+  weight: ["400", "700"],
   subsets: ["latin"],
-  variable: "--font-vt323",
+  variable: "--font-silkscreen",
 });
 
 export const metadata: Metadata = {

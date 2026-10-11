@@ -25,7 +25,7 @@
   --color-pickup: #ffd21f;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
-  --font-pixel: var(--font-vt323), ui-monospace, monospace;
+  --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
@@ -134,7 +134,7 @@ body {
   line-height: 1.5;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  font-weight: 500;
+  font-weight: 700;
   /* El píxel se lee nítido o no se lee: el antialiasing del sistema
      lo emborrona en gris. Solo aquí —los titulares siguen con el suyo. */
   -webkit-font-smoothing: none;
@@ -155,7 +155,7 @@ body {
   line-height: 1.2;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  font-weight: 500;
+  font-weight: 700;
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
@@ -528,6 +528,7 @@ html[data-motion="reduced"] .mode-play {
    one thing rather than the icon leaving its name behind. */
 .gdock-label {
   font-family: var(--font-pixel);
+  font-weight: 700;
   -webkit-font-smoothing: none;
   font-smooth: never;
   font-size: 8px;
