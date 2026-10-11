@@ -189,7 +189,7 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
   }
 
   return (
-    <div className="lg:min-w-0 lg:flex-1">
+    <div data-editing="true" className="lg:min-w-0 lg:flex-1">
       <div className="flex items-center gap-6">
         <Watcher size={80} shape={eyeShape} eyes={eyeLook} within="main" />
 
@@ -240,14 +240,17 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
       </div>
 
       {/* El avatar no tiene SAVE: se aplica al elegirlo, como en
-          /settings, y su guardado lo cuenta la línea de abajo. */}
-      <div className="mt-6 space-y-4">
+          /settings, y su guardado lo cuenta la línea de abajo. Las dos
+          rejillas van lado a lado en cuanto hay sitio: apiladas a todo
+          lo ancho de la tarjeta, cada tarjeta se estiraba hasta parecer
+          otro panel. */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Picker
           label="SHAPE"
           options={EYE_SHAPES}
           value={eyeShape}
           onChange={(next) => setEyeShape(next as EyeShape)}
-          columns="grid-cols-3 sm:grid-cols-4"
+          columns="grid-cols-3"
           mark={(option) => <ShapeMark shape={option} className="h-7 w-7" />}
         />
         <Picker
@@ -255,24 +258,22 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
           options={EYE_LOOKS}
           value={eyeLook}
           onChange={(next) => setEyeLook(next as EyeLook)}
-          columns="grid-cols-3 sm:grid-cols-4"
+          columns="grid-cols-3"
           mark={(option) => <EyeMark look={option} className="h-7 w-11" />}
         />
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p className="hud text-vector-mid">
           AVATAR APPLIES ON SELECT ·{" "}
           <span className={sync === "error" ? "text-alert" : "text-vector"}>
             {AVATAR_SYNC[sync]}
           </span>
         </p>
+        <button type="button" onClick={() => setEditing(false)} className={secondaryButton}>
+          DONE
+        </button>
       </div>
-
-      <button
-        type="button"
-        onClick={() => setEditing(false)}
-        className={`${secondaryButton} mt-6`}
-      >
-        DONE
-      </button>
     </div>
   );
 }

@@ -1414,6 +1414,18 @@ html[data-motion="reduced"] .blink {
   height: var(--pilot, 40px);
 }
 
+/* ── la ficha en modo edición ──────────────────────────────────
+   Editar la identidad necesita la tarjeta entera: encajada en su
+   columna, el formulario con sus dos rejillas quedaba apretado en
+   media tarjeta mientras RANK y SESSION se estiraban en dos raíles
+   vacíos. Con EDIT abierto, los laterales se apartan y el editor
+   respira a todo lo ancho. Solo en escritorio: apilados no molestan. */
+@media (min-width: 1024px) {
+  .profile-card:has([data-editing="true"]) > .profile-side {
+    display: none;
+  }
+}
+
 /* Los esqueletos de carga. Un bloque que parpadea a la misma altura
    que el contenido que va a sustituir, para que la lista no dé un
    salto al llegar. */

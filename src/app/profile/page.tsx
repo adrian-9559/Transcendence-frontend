@@ -63,13 +63,13 @@ export default async function ProfilePage() {
           después de la tabla, un botón que deshace tu sesión no
           parecía de esta pantalla. */}
       <section className="wire glow-ring p-6 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row">
+        <div className="profile-card flex flex-col gap-6 lg:flex-row">
           {/* La ficha de identidad con su edición dentro: en reposo es
               avatar, nombre, correo e ID; EDIT PROFILE abre el modo
               edición en el mismo sitio. Ver `profile-editor.tsx`. */}
           <ProfileEditor user={user} />
 
-          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+          <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
             <p className="hud text-vector-dim">RANK</p>
             <p className="glow-text tracking-title mt-1 text-3xl leading-none">
               0142
@@ -87,7 +87,7 @@ export default async function ProfilePage() {
               /settings—: salir es una acción de la cuenta, no un
               botón de juego, y no tiene por qué gritar más que los
               datos de alrededor. */}
-          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+          <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
             <p className="hud text-vector-dim">SESSION</p>
             <p className="hud text-vector-mid mt-1">SIGNED IN</p>
 
