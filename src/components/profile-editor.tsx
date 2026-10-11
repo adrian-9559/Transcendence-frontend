@@ -205,10 +205,12 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
             id="profile-name"
             type="text"
             value={name}
-            maxLength={60}
+            maxLength={50}
             autoComplete="nickname"
             onChange={(event) => setName(event.target.value)}
-            className="w-full border border-vector-line bg-void px-3 py-2 text-lg tracking-[0.08em] text-vector placeholder:text-vector-off focus:border-neon/60 focus:outline-none"
+            /* Ni a todo lo ancho ni arbitrario: 54ch caben los 50 del
+               límite más el tracking, y ni uno más. */
+            className="w-full max-w-[54ch] border border-vector-line bg-void px-3 py-2 text-lg tracking-[0.08em] text-vector placeholder:text-vector-off focus:border-neon/60 focus:outline-none"
           />
           <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
           <div className="flex flex-wrap gap-2 pt-1">
