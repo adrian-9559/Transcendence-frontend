@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { signOutAction } from "@/app/actions/auth";
 import { EYE_LOOKS, EYE_SHAPES, type EyeLook, type EyeShape } from "@/data/eye";
 import { EyeMark, ShapeMark, Watcher } from "@/components/eye-tracker";
 import { PilotAvatar } from "@/components/pilot-avatar";
@@ -180,9 +181,20 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
             <p className="hud truncate text-vector">{user.email}</p>
           )}
           <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
-          <button type="button" onClick={openEditor} className={secondaryButton}>
-            EDIT PROFILE
-          </button>
+          {/* Salir vive aquí, al lado de editar, porque su dueño lo ha
+              pedido así: dos botones secundarios juntos, con hueco entre
+              ellos, y el peligro de verdad (borrar) lejos y con
+              confirmación. */}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button type="button" onClick={openEditor} className={secondaryButton}>
+              EDIT PROFILE
+            </button>
+            <form action={signOutAction}>
+              <button type="submit" className={secondaryButton}>
+                SIGN OUT
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     );

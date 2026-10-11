@@ -1,4 +1,3 @@
-import { signOutAction } from "@/app/actions/auth";
 import { DeleteAccountButton } from "@/components/delete-account-button";
 import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
@@ -88,10 +87,6 @@ export default async function ProfilePage() {
               /settings—: salir es una acción de la cuenta, no un
               botón de juego, y no tiene por qué gritar más que los
               datos de alrededor. */}
-          <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
-            <p className="hud text-vector-dim">SESSION</p>
-            <p className="hud text-vector-mid mt-1">SIGNED IN</p>
-          </div>
         </div>
       </section>
 
@@ -144,27 +139,8 @@ export default async function ProfilePage() {
         </ul>
       </section>
 
-      {/* Salir y borrar, al fondo y separados entre sí: ni junto al
-          EDITAR de arriba ni juntos entre ellos. Salir es secundario;
-          borrar es peligro y pide confirmación en dos pasos. */}
-      <section className="wire mt-4 p-5 sm:p-6">
-        <div className="mb-3 flex items-baseline justify-between border-b border-vector-line pb-3">
-          <h2 className="hud text-vector">ACCOUNT</h2>
-          <span className="hud text-vector-mid">SESSION</span>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="hud text-vector-dim">ENDS THIS SESSION ON THIS DEVICE</p>
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector transition-colors hover:border-neon/60 hover:text-neon"
-            >
-              SIGN OUT
-            </button>
-          </form>
-        </div>
-      </section>
-
+      {/* Solo borrar, al fondo: salir vive arriba junto a EDITAR. La
+          zona de peligro pide confirmación en dos pasos. */}
       <section className="mt-4 border border-alert/60 p-5 sm:p-6">
         <div className="mb-3 flex items-baseline justify-between border-b border-alert/40 pb-3">
           <h2 className="hud text-alert">DELETE ACCOUNT</h2>
