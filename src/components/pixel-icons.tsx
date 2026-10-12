@@ -34,17 +34,20 @@ function Pixel({
 export function RocketIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="10" y="2" width="4" height="2" />
-      <rect x="9" y="4" width="6" height="2" />
-      <rect x="9" y="6" width="6" height="8" />
-      <rect x="9" y="8" width="6" height="2" fill="var(--color-void)" />
-      <rect x="5" y="11" width="4" height="4" />
-      <rect x="15" y="11" width="4" height="4" />
-      <rect x="10" y="13" width="4" height="2" />
-      <rect x="11" y="16" width="2" height="3" />
-      <rect x="11" y="19" width="2" height="1" />
-      <rect x="9" y="17" width="2" height="2" />
-      <rect x="13" y="17" width="2" height="2" />
+      {/* Arte del dueño: rejilla de 10 sobre el marco de 24, así que se
+          mete en su propio <svg> escalado al doble y centrado —a la
+          misma escala que el resto se veía diminuto—. Trae sus colores
+          fijos, así que este no apaga al reposo: es el cohete tal cual. */}
+      <svg x="3" y="1" width="18" height="22" viewBox="1 0 9 11">
+        <rect x="4" y="8" width="2" height="1" fill="#FF4500" />
+        <rect x="4" y="9" width="2" height="1" fill="#FFD700" />
+        <rect x="2" y="6" width="1" height="2" fill="#DC143C" />
+        <rect x="7" y="6" width="1" height="2" fill="#DC143C" />
+        <rect x="4" y="2" width="2" height="6" fill="#F0F8FF" />
+        <rect x="3" y="4" width="4" height="3" fill="#F0F8FF" />
+        <rect x="4" y="1" width="2" height="1" fill="#DC143C" />
+        <rect x="4" y="4" width="2" height="1" fill="#00BFFF" />
+      </svg>
     </Pixel>
   );
 }
