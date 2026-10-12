@@ -100,14 +100,10 @@ export function SplitHero({
      JS, so no stylesheet rule can switch it off — it has to read the
      same setting the rest of the page does and stand still instead.
 
-     Two effects, one state. The cut slides and the contents scale,
-     and they are read off the same `hover`, so they cannot disagree
-     about which half you are on. The scale is the smaller of the two:
-     the cut is what says the half has been given room, and if the
-     contents jumped as hard the geometry would be the second thing
-     you noticed instead of the first. */
+     One effect on one state. The cut slides and nothing scales: the
+     half under the pointer widens into the room its neighbour gives
+     up, and the contents ride along at their own size. */
   const slide = reduceMotion ? 0 : 7;
-  const zoom = reduceMotion ? 0 : 0.04;
 
   const near = (clientX: number, clientY: number) => {
     const el = hero.current;
@@ -200,17 +196,6 @@ export function SplitHero({
     "--seam-bottom": `${SEAM_BOTTOM + shift}%`,
   } as CSSProperties;
 
-  /* the dock's raised cosine over the reach, so the scale falls off
-     with distance rather than snapping on the hovered half only —
-     with two halves that is just the near one up and the far one
-     down, eased rather than stepped */
-  const zoomOf = (i: number) => {
-    if (hover === null) return 1;
-    const d = Math.abs(i - hover);
-    const f = d > 1 ? 0 : (1 + Math.cos((Math.PI * d) / 2)) / 2;
-    return 1 + (i === hover ? zoom : -zoom) * f;
-  };
-
   /* Which way the chevrons point: at the half under the pointer, or —
      once the pointer is in the dead band or has left — at the one that
      is locked. Hover first because it is the live gesture; the lock is
@@ -242,7 +227,6 @@ export function SplitHero({
             data-state={state}
             data-near={d !== null && d <= 1 ? d : undefined}
             className="split-half"
-            style={{ "--z": zoomOf(i) } as CSSProperties}
           >
             {/* the whole half, for choosing. PLAY sits on top of it
                 and stops the press from reaching here. */}

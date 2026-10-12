@@ -21,13 +21,19 @@ export type Theme = {
 };
 
 export const themes: Theme[] = [
+  /* MONO es la identidad: blanco sobre negro, como el arcade original.
+     El `id` sigue siendo "cyan" porque el backend valida con sus enums
+     escritos a mano y un id nuevo devolvería 400 al guardar — la
+     etiqueta es de aquí y el id es de los dos. Los otros seis colores
+     no tiñen la página: son el toque (selecciones, focos, activos)
+     sobre la base blanca y negra. */
   {
     id: "cyan",
-    label: "CYAN",
-    neon: "#22e5ff",
-    soft: "#8df4ff",
-    deep: "#06414f",
-    line: "#0e333c",
+    label: "MONO",
+    neon: "#f2feff",
+    soft: "#ffffff",
+    deep: "#1d2123",
+    line: "#23282b",
   },
   {
     id: "magenta",
