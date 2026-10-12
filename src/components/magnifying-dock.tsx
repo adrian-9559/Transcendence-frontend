@@ -17,6 +17,35 @@ import { useSettings } from "@/components/settings-provider";
 
 type Item = { key: string; label: string; href: string; icon: ReactNode };
 
+/* El toque de cada marca en RGB: apagadas van en blanco y negro y se
+   encienden al ACERCARSE, no solo encima —con la misma caída que la
+   lupa, para que el color llegue con el cursor—. La sección activa
+   arde entera. El ojo no toca: sus colores son la cara de la cuenta.
+   Cohete naranja fuego, copa oro pickup, amigos verde en línea,
+   ajustes violeta sistema. */
+const MARK_TOUCH: Record<string, [number, number, number]> = {
+  game: [0xff, 0x7a, 0x1a],
+  leaderboard: [0xff, 0xd2, 0x1f],
+  friends: [0x4d, 0xff, 0x4d],
+  settings: [0x9d, 0x4d, 0xff],
+};
+
+/* El blanco apagado del que parten: el texto del cuerpo, que es lo
+   que hereda el glyph sin tocarlo nadie. */
+const MARK_BASE: [number, number, number] = [0xf2, 0xfe, 0xff];
+
+/** Mezcla el blanco base hacia el toque de la marca según `glow`
+    (0 apagado, 1 encendido). Sin marca o sin luz no hay estilo que
+    poner, y se devuelve nada para no pisar la hoja. */
+function touchOf(key: string, glow: number): string | undefined {
+  const mark = MARK_TOUCH[key];
+  if (!mark || glow <= 0) return undefined;
+  const t = Math.min(1, glow);
+  const at = (i: number) =>
+    Math.round(MARK_BASE[i] + (mark[i] - MARK_BASE[i]) * t);
+  return `rgb(${at(0)}, ${at(1)}, ${at(2)})`;
+}
+
 /* ══ the marks ═════════════════════════════════════════════
    Built inside the component rather than at module scope: the
    account's mark is the eye tracker, and that reads shape and
@@ -74,15 +103,15 @@ function useDockItems(): Item[] {
       icon: isSignedIn ? (
         <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
       ) : (
-        <User size={20} strokeWidth={2} />
+        <PersonIcon size={20} />
       ),
     },
-    /* El chat también exige sesión —el proxy manda a /signin— pero el
-       icono no cambia con ella: no hay dos marcas para el chat, hay una
-       y quien no tenga sesión es alguien a quien el proxy se lleva al login.
-       La cuenta sí cambia —abrirla es una elección—; esto no. */
-    { key: "chat", label: "Chat", href: "/chat", icon: <MessagesSquare size={20} strokeWidth={2} /> },
-    { key: "settings", label: "Settings", href: "/settings", icon: <Wrench size={20} strokeWidth={2} /> },
+    /* Los amigos también exigen sesión —el proxy manda a /signin— pero
+       el icono no cambia con ella: no hay dos marcas para friends, hay
+       una, y quien no tenga sesión es alguien a quien el proxy se lleva
+       al login. La cuenta sí cambia —abrirla es una elección—; esto no. */
+    { key: "friends", label: "Friends", href: "/chat", icon: <FriendsIcon size={20} /> },
+    { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
   ];
 }
 
@@ -117,6 +146,22 @@ export function MagnifyingDock({
   const { reduceMotion } = useSettings();
   const DOCK = useDockItems();
   const [hover, setHover] = useState<number | null>(null);
+
+  /* Al cambiar de página se suelta lo que hubiera debajo del cursor:
+     el layout persiste y con él este estado, así que sin esto la lupa
+     se quedaba encendida en la marca vieja hasta mover un píxel el
+     ratón —y con dos marcas encendidas (la vieja magnificada y la
+     nueva activa) parecía que la selección no había cambiado—. Sin
+     evento no se sabe dónde está el puntero, así que null es la
+     verdad hasta el próximo movimiento. Diferido un fotograma porque
+     el setState no va síncrono en el cuerpo. */
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      setHover(null);
+    });
+
+    return () => cancelAnimationFrame(id);
+  }, [pathname]);
 
   /* The magnification is an inline transform this component writes
      from JS, so no stylesheet rule can switch it off — it has to
@@ -345,6 +390,10 @@ export function MagnifyingDock({
         const f =
           d > spread ? 0 : (1 + Math.cos((Math.PI * d) / (spread + 1))) / 2;
         const scale = 1 + (zoom - 1) * f;
+        /* La luz es la cercanía o estar en casa: la activa arde entera
+           aunque el ratón ande lejos. */
+        const glow = active === key ? 1 : f;
+        const lit = touchOf(key, glow);
         return (
           <button
             key={key}
@@ -385,7 +434,10 @@ export function MagnifyingDock({
                 bar. */}
             <span
               className="gdock-glyph"
-              style={{ transform: `translateY(${-rise * f}px) scale(${scale})` }}
+              style={{
+                transform: `translateY(${-rise * f}px) scale(${scale})`,
+                ...(lit ? { color: lit } : null),
+              }}
             >
               {icon}
             </span>

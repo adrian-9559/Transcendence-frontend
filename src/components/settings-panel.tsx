@@ -1,8 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { themes } from "@/data/themes";
-import { EYE_LOOKS, EYE_SHAPES, type EyeLook, type EyeShape } from "@/data/eye";
-import { Watcher, EyeMark, ShapeMark } from "@/components/eye-tracker";
 import { useSettings, type SettingsSync } from "@/components/settings-provider";
 
 function Section({
@@ -88,91 +87,6 @@ function MotionToggle() {
   );
 }
 
-function Choice<T extends string>({
-  options,
-  value,
-  onChange,
-  columns,
-  mark,
-}: {
-  options: readonly T[];
-  value: T;
-  onChange: (value: T) => void;
-  columns: string;
-  /* what the button shows above its name: the mark the option turns
-     the watcher into, so the choice is a picture and not a word */
-  mark?: (option: T) => React.ReactNode;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      className={`grid gap-2 ${columns}`}
-    >
-      {options.map((option) => {
-        const selected = option === value;
-
-        return (
-          <button
-            key={option}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            data-state={selected ? "selected" : undefined}
-            onClick={() => onChange(option)}
-            className="pick-card hud-chip flex cursor-pointer flex-col items-center gap-1.5 border px-1 py-2"
-          >
-            {mark?.(option)}
-            {option}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function Avatar() {
-  const { eyeShape, eyeLook, setEyeShape, setEyeLook } = useSettings();
-
-  return (
-    <Section
-      title="AVATAR"
-      hint="OJO QUE SIGUE EL CURSOR"
-    >
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        {/* bigger than the dock's mark because this one is being
-            judged rather than used */}
-        <div className="eyt-preview shrink-0 self-center">
-          <Watcher size={120} shape={eyeShape} eyes={eyeLook} within="body" />
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-4">
-          <div className="space-y-2">
-            <p className="hud hud-label">FORMA</p>
-            <Choice
-              options={EYE_SHAPES}
-              value={eyeShape}
-              onChange={(next) => setEyeShape(next as EyeShape)}
-              columns="grid-cols-3 sm:grid-cols-4 lg:grid-cols-5"
-              mark={(option) => <ShapeMark shape={option} className="h-7 w-7" />}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <p className="hud hud-label">OJOS</p>
-            <Choice
-              options={EYE_LOOKS}
-              value={eyeLook}
-              onChange={(next) => setEyeLook(next as EyeLook)}
-              columns="grid-cols-3 sm:grid-cols-4 lg:grid-cols-5"
-              mark={(option) => <EyeMark look={option} className="h-7 w-11" />}
-            />
-          </div>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
 /**
  * Dónde se guarda lo que hay en pantalla ahora mismo.
  *
@@ -203,7 +117,21 @@ export function SettingsPanel() {
         <MotionToggle />
       </Section>
 
-      <Avatar />
+      {/* El avatar no se configura aquí: vive en el perfil, donde se
+          edita junto al nombre. Esto es solo la puerta. */}
+      <Section title="AVATAR" hint="EN TU PERFIL">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="hud text-vector-dim">
+            SHAPE AND EYES ARE EDITED WITH YOUR NAME
+          </p>
+          <Link
+            href="/profile"
+            className="hud border border-vector-line px-4 py-2 text-vector transition-colors hover:border-neon/60 hover:text-neon"
+          >
+            EDIT IN PROFILE →
+          </Link>
+        </div>
+      </Section>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
