@@ -2,28 +2,29 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { leaderboard } from "@/data/leaderboard";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth-provider";
 import { BootSequence } from "./boot-sequence";
 import { Lander, Ridge, Stars } from "./vector-scene";
 
-/* ══ game hero ════════════════════════════════════════════════
-    Pantalla completa: el fondo es el espacio (estrellas, cresta y
-    naves flotando) y encima un manifiesto —tipografía gigante a
-    sangre, menú en filas de terminal que se invierten al pasar, y
-    un marco HUD con telemetría. Nada centrado, nada en caja. La
-    estética (tokens neón, escena vectorial, tipografía) es la misma
-    de siempre. Sin barra arriba: el menú ya trae sus propios
-    caminos.
+/* ══ game hero: el mueble ═════════════════════════════════════
+    La portada es una recreativa: arriba la tira de 1UP/HI-SCORE, en
+    medio la marquesina iluminada con el título, y debajo la botonera
+    —botones gordos redondos que se hunden al pulsarlos—. PLAY abre
+    el selector (o el login); invitado y crear cuenta, al lado en
+    pequeño. Sin sesión parpadea INSERT COIN; con ella hay crédito.
+    La estética (tokens, escena vectorial, píxel) es la misma de
+    siempre. Sin barra arriba: el mueble ya trae sus caminos.
 
     Antes de eso, el arranque: `BootSequence` cubre la página hasta
     contar a cien, y el menú entra al disolverse. Una vez por pestaña
     —volver aquí dentro de la misma sesión no lo repite— y nunca sin
-    movimiento, donde el menú sale directo.
+    movimiento, donde el menú sale directo. */
 
-    CTAs: PLAY lleva a `/game` (el selector de modos) si hay sesión
-    y a `/signin` si no — tras entrar, `/signin` devuelve a `/game`.
-    Debajo, jugar como invitado sin cuenta y crear una. */
+/* El récord que enseña la tira: el primero del mock, que es lo único
+   que hay hasta que el backend diga otra cosa. */
+const HI_SCORE = leaderboard[0]?.score ?? 0;
 
 /* La marca de "ya lo vi en esta pestaña": el arranque es de apertura,
    no de cada vuelta. Envuelto en try/catch porque en navegación
@@ -44,42 +45,6 @@ function markBootSeen(): void {
   } catch {
     // Sin almacenamiento: el arranque se verá en cada visita.
   }
-}
-
-/* Una fila del menú: índice, orden y flecha. En reposo es texto
-   sobre el vacío; encima —ratón o teclado— se invierte entera a
-   neón, como el cursor de un menú de arranque. La última cierra con
-   borde abajo para que la lista sea una pieza. */
-function MenuRow({
-  index,
-  href,
-  last = false,
-  children,
-}: {
-  index: string;
-  href: string;
-  last?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`group flex items-baseline gap-5 border-t border-vector-line py-4 transition-colors duration-150 hover:bg-neon focus-visible:bg-neon focus-visible:outline-none ${last ? "border-b" : ""}`}
-    >
-      <span className="hud text-vector-mid transition-colors group-hover:text-void group-focus-visible:text-void">
-        {index}
-      </span>
-      <span className="tracking-title text-xl text-vector transition-colors group-hover:text-void group-focus-visible:text-void sm:text-2xl">
-        {children}
-      </span>
-      <span
-        aria-hidden="true"
-        className="hud ml-auto text-neon opacity-0 transition-all group-hover:translate-x-1 group-hover:text-void group-hover:opacity-100 group-focus-visible:translate-x-1 group-focus-visible:text-void group-focus-visible:opacity-100"
-      >
-        →
-      </span>
-    </Link>
-  );
 }
 
 export function GameHero() {
@@ -141,56 +106,63 @@ export function GameHero() {
         <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-void via-void/60 to-transparent" />
       </div>
 
-      {/* manifiesto, no tarjeta: tipografía a sangre a la izquierda y
-          el menú como filas de terminal. Nada centrado, nada en caja. */}
-      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col justify-center px-5 py-10 sm:px-8">
-        <span aria-hidden="true" className="pointer-events-none absolute left-5 top-4 h-5 w-5 border-l border-t border-vector-line sm:left-8" />
-        <span aria-hidden="true" className="pointer-events-none absolute right-5 top-4 h-5 w-5 border-r border-t border-vector-line sm:right-8" />
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-5 h-5 w-5 border-b border-l border-vector-line sm:left-8" />
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-5 h-5 w-5 border-b border-r border-vector-line sm:right-8" />
-        <div className={booted ? "hero-enter" : "hero-wait"}>
-          <div className="flex items-center justify-between gap-4 border-b border-vector-line pb-3">
-            <p className="hud text-vector-dim">LUNAR TRAILS · VECTOR ARCADE</p>
-            <p className="hud flex items-center gap-2 text-vector-mid">
-              <span aria-hidden="true" className="blink inline-block h-1.5 w-1.5 rounded-full bg-neon" />
-              SYS.CHECK OK
+      {/* el mueble: tira arcade, marquesina y botonera, todo centrado
+          como una pantalla tras el cristal */}
+      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col items-center justify-center px-5 py-10 text-center sm:px-8">
+        <div
+          className={`flex w-full max-w-xl flex-col items-center ${booted ? "hero-enter" : "hero-wait"}`}
+        >
+          {/* la tira de arriba de toda recreativa: tú, el récord y el
+              crédito. Sin sesión parpadea INSERT COIN en su sitio. */}
+          <div
+            aria-label={`High score ${HI_SCORE.toLocaleString("en-US")}`}
+            className="flex w-full items-baseline justify-between gap-4 border-b border-vector-line pb-3"
+          >
+            <p className="hud text-vector-dim">1UP</p>
+            <p className="hud text-vector">
+              HI-SCORE {HI_SCORE.toLocaleString("en-US")}
             </p>
+            {isSignedIn ? (
+              <p className="hud text-vector-dim">CREDIT 01</p>
+            ) : (
+              <p className="hud blink text-vector-dim">INSERT COIN</p>
+            )}
           </div>
 
-          {/* El `aria-label` dice la frase entera: la segunda línea es
-              contorno decorativo (`aria-hidden`) y sin él el titular
-              quedaría cojo para quien no la ve. */}
-          <h1
-            aria-label="Throttle down, touch down."
-            className="mt-6 font-bold uppercase leading-[0.88] tracking-[0.02em]"
-          >
-            <span className="block text-[clamp(3rem,11vw,8.5rem)] text-vector">
-              THROTTLE
-            </span>
-            <span aria-hidden="true" className="hero-outline block text-[clamp(3rem,11vw,8.5rem)]">
-              DOWN,
-            </span>
-            <span className="glow-text block text-[clamp(3rem,11vw,8.5rem)] text-neon">
-              TOUCH
-            </span>
-            <span className="block text-[clamp(3rem,11vw,8.5rem)] text-vector">
-              DOWN.
-            </span>
-          </h1>
+          {/* la marquesina: el título en luz entre dos tiras de
+              bombillas. H1 de verdad para quien no la ve. */}
+          <div className="cab-marquee mt-8 w-full px-6 py-6 sm:px-10 sm:py-8">
+            <span aria-hidden="true" className="cab-bulbs mb-5 block" />
+            <p className="hud text-vector-dim">LUNAR TRAILS · VECTOR ARCADE</p>
+            <h1 className="mt-3 text-[clamp(2.5rem,8vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.04em] text-vector">
+              Lunar <span className="glow-text text-neon">Lander</span>
+            </h1>
+            <span aria-hidden="true" className="cab-bulbs mt-5 block" />
+          </div>
 
-          <nav aria-label="Main" className="mt-10 max-w-xl">
-            <MenuRow index="01" href={isSignedIn ? "/game" : "/signin"}>
+          {/* la botonera: PLAY grande en medio, invitado y crear a los
+              lados. Redondos que se hunden al pulsarlos, como los de
+              verdad. */}
+          <nav aria-label="Main" className="mt-10 flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+            <Link
+              href={isSignedIn ? "/game" : "/signin"}
+              className="cab-btn cab-btn-big hud order-first sm:order-2"
+            >
               PLAY
-            </MenuRow>
-            <MenuRow index="02" href="/game">
-              PLAY AS GUEST
-            </MenuRow>
-            <MenuRow index="03" href="/signin?mode=register" last>
-              CREATE ACCOUNT
-            </MenuRow>
+            </Link>
+            {!isSignedIn && (
+              <Link href="/game" className="cab-btn hud sm:order-1" aria-label="Play as guest">
+                GUEST
+              </Link>
+            )}
+            {!isSignedIn && (
+              <Link href="/signin?mode=register" className="cab-btn hud sm:order-3" aria-label="Create account">
+                JOIN
+              </Link>
+            )}
           </nav>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
             <Link
               href="/leaderboard"
               className="hud text-vector underline-offset-4 transition-colors hover:underline"
