@@ -332,3 +332,46 @@ export async function apiUpdateSettings(
 
   return toSettings(data);
 }
+
+/**
+ * `PATCH /api/auth/profile` — cambia el nombre visible de esta cuenta.
+ *
+ * El nombre se recorta aquí igual que en el registro: el backend lo
+ * exige ya recortado (1 a 50 caracteres) y un espacio al final solo
+ * puede producir un 400 que nadie sabría interpretar. Devuelve el
+ * usuario público ya actualizado, que es lo que la cookie necesita
+ * para no quedarse vieja.
+ *
+ * Este endpoint lo tiene que exponer el backend. Si responde 404, no
+ * es un fallo de esta llamada: es que el backend aún no acepta
+ * renombres y hay que añadirlo allí.
+ */
+export async function apiUpdateProfile(
+  accessToken: string,
+  input: { name: string },
+): Promise<SessionUser> {
+  const data = await call<Record<string, unknown>>("/api/auth/profile", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: input.name.trim() }),
+  });
+
+  return toUser(data);
+}
+
+/**
+ * `DELETE /api/auth/profile` — borra la cuenta: piloto, marcas y
+ * historial.
+ *
+ * Igual que el renombre, este endpoint lo tiene que exponer el backend.
+ * Si responde 404, no es un fallo de esta llamada: es que el backend
+ * aún no acepta borrados y hay que añadirlo allí. Quien llama borra
+ * después la cookie, porque una cuenta que ya no existe no puede dejar
+ * una sesión puesta.
+ */
+export async function apiDeleteAccount(accessToken: string): Promise<void> {
+  await call<unknown>("/api/auth/profile", {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
