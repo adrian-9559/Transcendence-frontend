@@ -3,7 +3,6 @@ import { Rajdhani, Silkscreen } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
-import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
@@ -60,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
         {/* El cristal de la recreativa, lo primero que se pinta y lo
-            último que se ve: cubre cabecera, contenido y pie con las
+            último que se ve: cubre cabecera y contenido con las
             scanlines. No toca el puntero, así que todo sigue clicándose
             a su través. */}
         <div aria-hidden="true" className="crt-glass" />
@@ -74,7 +73,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </SettingsProvider>
         </AuthProvider>
-        <SiteFooter />
       </body>
     </html>
   );
