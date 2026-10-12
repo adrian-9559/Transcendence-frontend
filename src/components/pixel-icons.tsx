@@ -25,10 +25,11 @@ function Pixel({
   );
 }
 
-/** El juego: un cohete de morro, ojo de buey recortado al fondo,
-    aletas y llama. Dibujado aquí porque el set no trae cohete: rejilla
-    de 24 y su mismo lenguaje para que no desentone. La llama arde en
-    el naranja fijo del juego venga el acento que venga. */
+/** El juego: un cohete grande de morro, ojo de buey recortado al
+    fondo, aletas anchas y llama con núcleo. Dibujado aquí porque el
+    set no trae cohete: rejilla de 24 y su mismo lenguaje para que no
+    desentone. Todo a una tinta —el naranja llega con el hover, como
+    los demás toques—. */
 export function RocketIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
@@ -37,16 +38,14 @@ export function RocketIcon({ size = 20 }: { size?: number }) {
       <rect x="9" y="3" width="6" height="2" />
       <rect x="9" y="5" width="6" height="6" />
       <rect x="9" y="11" width="6" height="1" />
-      <rect x="5" y="11" width="4" height="4" />
-      <rect x="15" y="11" width="4" height="4" />
+      <rect x="5" y="10" width="4" height="5" />
+      <rect x="15" y="10" width="4" height="5" />
       <rect x="10" y="12" width="4" height="2" />
-      <rect x="10" y="6" width="4" height="3" fill="var(--color-void)" />
-      <g fill="var(--color-fire)">
-        <rect x="11" y="14" width="2" height="4" />
-        <rect x="11" y="18" width="2" height="1" />
-        <rect x="9" y="15" width="1" height="1" />
-        <rect x="14" y="15" width="1" height="1" />
-      </g>
+      <rect x="10" y="5" width="4" height="4" fill="var(--color-void)" />
+      <rect x="11" y="14" width="2" height="4" />
+      <rect x="11" y="18" width="2" height="1" />
+      <rect x="9" y="15" width="1" height="2" />
+      <rect x="14" y="15" width="1" height="2" />
     </Pixel>
   );
 }

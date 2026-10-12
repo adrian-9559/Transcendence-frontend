@@ -23,6 +23,11 @@
   --color-alert-soft: #ffb0ba;
   --color-fire: #ff7a1a;
   --color-pickup: #ffd21f;
+  /* Los toques del dock: cada marca enciende el suyo al pasar, al
+     enfocar o al estar en su sección. Verde de "en línea" para los
+     amigos, violeta de sistema para los ajustes. */
+  --color-friend: #4dff4d;
+  --color-cog: #9d4dff;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
   --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
@@ -553,6 +558,36 @@ html[data-motion="reduced"] .mode-play {
 .gdock-item[data-near="0"] .gdock-label,
 .gdock-item[data-active="true"] .gdock-label {
   color: var(--color-neon);
+}
+
+/* ── toques por marca ─────────────────────────────────────────
+   Apagadas van en blanco y negro; al pasar el ratón, al enfocar con
+   teclado o al estar en su sección, cada una enciende su color fijo:
+   el cohete arde, la copa es oro, los amigos están en línea y los
+   ajustes son sistema. El ojo no toca: sus colores son la cara de la
+   cuenta, no un estado. */
+.gdock-item:hover .gdock-glyph[data-mark="game"],
+.gdock-item:focus-visible .gdock-glyph[data-mark="game"],
+.gdock-item[data-active="true"] .gdock-glyph[data-mark="game"] {
+  color: var(--color-fire);
+}
+
+.gdock-item:hover .gdock-glyph[data-mark="leaderboard"],
+.gdock-item:focus-visible .gdock-glyph[data-mark="leaderboard"],
+.gdock-item[data-active="true"] .gdock-glyph[data-mark="leaderboard"] {
+  color: var(--color-pickup);
+}
+
+.gdock-item:hover .gdock-glyph[data-mark="friends"],
+.gdock-item:focus-visible .gdock-glyph[data-mark="friends"],
+.gdock-item[data-active="true"] .gdock-glyph[data-mark="friends"] {
+  color: var(--color-friend);
+}
+
+.gdock-item:hover .gdock-glyph[data-mark="settings"],
+.gdock-item:focus-visible .gdock-glyph[data-mark="settings"],
+.gdock-item[data-active="true"] .gdock-glyph[data-mark="settings"] {
+  color: var(--color-cog);
 }
 
 /* ── the dock in this project's reduced-motion mode ──────────

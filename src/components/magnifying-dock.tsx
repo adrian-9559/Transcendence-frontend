@@ -372,6 +372,7 @@ export function MagnifyingDock({
                 bar. */}
             <span
               className="gdock-glyph"
+              data-mark={key}
               style={{ transform: `translateY(${-rise * f}px) scale(${scale})` }}
             >
               {icon}
