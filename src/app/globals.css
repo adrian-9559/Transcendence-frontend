@@ -23,6 +23,11 @@
   --color-alert-soft: #ffb0ba;
   --color-fire: #ff7a1a;
   --color-pickup: #ffd21f;
+  /* Los toques del dock: cada marca enciende el suyo al pasar, al
+     enfocar o al estar en su sección. Verde de "en línea" para los
+     amigos, violeta de sistema para los ajustes. */
+  --color-friend: #4dff4d;
+  --color-cog: #9d4dff;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
   --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
@@ -554,6 +559,11 @@ html[data-motion="reduced"] .mode-play {
 .gdock-item[data-active="true"] .gdock-label {
   color: var(--color-neon);
 }
+
+/* Los toques por marca los pinta el componente en línea, no esta
+   hoja: el color sigue a la cercanía con la misma caída que la lupa,
+   y eso solo lo sabe el JS que la calcula. Los tokens viven arriba,
+   en `@theme`. */
 
 /* ── the dock in this project's reduced-motion mode ──────────
    The magnification itself is an inline transform the component
