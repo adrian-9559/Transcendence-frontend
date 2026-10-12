@@ -1527,6 +1527,87 @@ html[data-motion="reduced"] .blink {
   opacity: 0;
 }
 
+/* ── el mueble ──────────────────────────────────────────────────
+   Marquesina con bombillas fijas (amarillo pickup: luz, no acento)
+   y botonera redonda que se hunde al pulsarla. Los botones son
+   enlaces con aspecto de pulsador: borde gordo, sombra dura abajo
+   y al pulsar bajan y pierden la sombra, como los de verdad. En
+   pequeño se apilan; en grande el PLAY va en medio. */
+.cab-marquee {
+  border: 2px solid var(--color-vector-line);
+  background: rgb(0 0 0 / 0.55);
+  box-shadow:
+    0 0 0 1px var(--color-void),
+    0 0 26px var(--glow-soft);
+}
+
+.cab-bulbs {
+  height: 8px;
+  background-image: radial-gradient(
+    circle,
+    var(--color-pickup) 2px,
+    transparent 2.5px
+  );
+  background-size: 18px 8px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+.cab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 999px;
+  border: 3px solid var(--color-vector);
+  color: var(--color-vector);
+  background: var(--color-void);
+  box-shadow:
+    0 6px 0 0 var(--color-vector-line),
+    0 0 18px var(--glow-soft);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.cab-btn:hover {
+  border-color: var(--color-neon);
+  color: var(--color-neon);
+}
+
+.cab-btn:active {
+  transform: translateY(5px);
+  box-shadow:
+    0 1px 0 0 var(--color-vector-line),
+    0 0 10px var(--glow-soft);
+}
+
+.cab-btn-big {
+  width: 168px;
+  height: 168px;
+  font-size: 1.1rem;
+  background: var(--color-neon);
+  border-color: var(--color-neon);
+  color: var(--color-void);
+  box-shadow:
+    0 6px 0 0 var(--color-neon-deep),
+    0 0 30px var(--glow-mid);
+}
+
+.cab-btn-big:hover {
+  color: var(--color-void);
+  border-color: var(--color-neon-soft);
+}
+
+.cab-btn-big:active {
+  box-shadow:
+    0 1px 0 0 var(--color-neon-deep),
+    0 0 12px var(--glow-soft);
+}
+
 /* ── manifiesto de la portada ───────────────────────────────────
    La segunda línea va en contorno: rellena, contorno, neón,
    rellena — cuatro líneas que no podrían ser más distintas con el
