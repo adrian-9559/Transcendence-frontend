@@ -25,29 +25,15 @@ function Pixel({
   );
 }
 
-/** El juego: un cohete de trazo grueso. Dibujado aquí porque el set
-    no trae cohete, pero con su regla de oro: nada por debajo de dos
-    píxeles —a 20px de muestra, el detalle de uno funde en mancha y
-    por eso la versión anterior se leía como un icono mal hecho—.
-    Todo a una tinta: el naranja llega con la cercanía, como los
-    demás toques. */
-export function RocketIcon({ size = 20 }: { size?: number }) {
+/** El juego: un mando del set. Se probó el cohete dibujado a mano
+    (tu arte queda guardado en el historial) pero no se leía, así que
+    vuelta al mando: a una tinta para que encienda en naranja con la
+    cercanía, como los demás toques. */
+export function GamepadIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      {/* Arte del dueño: rejilla de 10 sobre el marco de 24, así que se
-          mete en su propio <svg> escalado al doble y centrado —a la
-          misma escala que el resto se veía diminuto—. Trae sus colores
-          fijos, así que este no apaga al reposo: es el cohete tal cual. */}
-      <svg x="3" y="1" width="18" height="22" viewBox="1 0 9 11">
-        <rect x="4" y="8" width="2" height="1" fill="#FF4500" />
-        <rect x="4" y="9" width="2" height="1" fill="#FFD700" />
-        <rect x="2" y="6" width="1" height="2" fill="#DC143C" />
-        <rect x="7" y="6" width="1" height="2" fill="#DC143C" />
-        <rect x="4" y="2" width="2" height="6" fill="#F0F8FF" />
-        <rect x="3" y="4" width="4" height="3" fill="#F0F8FF" />
-        <rect x="4" y="1" width="2" height="1" fill="#DC143C" />
-        <rect x="4" y="4" width="2" height="1" fill="#00BFFF" />
-      </svg>
+      <path d="M4 4h16v2H4zm0 14h16v2H4zM2 6h2v12H2zm18 0h2v12h-2zM8 9h2v6H8z" />
+      <path d="M6 11h6v2H6zm8-2h2v2h-2zm2 4h2v2h-2z" />
     </Pixel>
   );
 }
