@@ -560,35 +560,10 @@ html[data-motion="reduced"] .mode-play {
   color: var(--color-neon);
 }
 
-/* ── toques por marca ─────────────────────────────────────────
-   Apagadas van en blanco y negro; al pasar el ratón, al enfocar con
-   teclado o al estar en su sección, cada una enciende su color fijo:
-   el cohete arde, la copa es oro, los amigos están en línea y los
-   ajustes son sistema. El ojo no toca: sus colores son la cara de la
-   cuenta, no un estado. */
-.gdock-item:hover .gdock-glyph[data-mark="game"],
-.gdock-item:focus-visible .gdock-glyph[data-mark="game"],
-.gdock-item[data-active="true"] .gdock-glyph[data-mark="game"] {
-  color: var(--color-fire);
-}
-
-.gdock-item:hover .gdock-glyph[data-mark="leaderboard"],
-.gdock-item:focus-visible .gdock-glyph[data-mark="leaderboard"],
-.gdock-item[data-active="true"] .gdock-glyph[data-mark="leaderboard"] {
-  color: var(--color-pickup);
-}
-
-.gdock-item:hover .gdock-glyph[data-mark="friends"],
-.gdock-item:focus-visible .gdock-glyph[data-mark="friends"],
-.gdock-item[data-active="true"] .gdock-glyph[data-mark="friends"] {
-  color: var(--color-friend);
-}
-
-.gdock-item:hover .gdock-glyph[data-mark="settings"],
-.gdock-item:focus-visible .gdock-glyph[data-mark="settings"],
-.gdock-item[data-active="true"] .gdock-glyph[data-mark="settings"] {
-  color: var(--color-cog);
-}
+/* Los toques por marca los pinta el componente en línea, no esta
+   hoja: el color sigue a la cercanía con la misma caída que la lupa,
+   y eso solo lo sabe el JS que la calcula. Los tokens viven arriba,
+   en `@theme`. */
 
 /* ── the dock in this project's reduced-motion mode ──────────
    The magnification itself is an inline transform the component
