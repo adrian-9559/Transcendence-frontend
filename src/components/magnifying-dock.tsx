@@ -2,7 +2,13 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Medal, MessagesSquare, Rocket, User, Wrench } from "lucide-react";
+import {
+  FriendsIcon,
+  MedalIcon,
+  PersonIcon,
+  RocketIcon,
+  WrenchIcon,
+} from "@/components/pixel-icons";
 import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
@@ -24,8 +30,8 @@ function useDockItems(): Item[] {
   const { isSignedIn } = useAuth();
 
   return [
-    { key: "game", label: "Game", href: "/game", icon: <Rocket size={20} strokeWidth={2} /> },
-    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <Medal size={20} strokeWidth={2} /> },
+    { key: "game", label: "Game", href: "/game", icon: <RocketIcon size={20} /> },
+    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <MedalIcon size={20} /> },
     {
       key: "you",
       label: "You",
@@ -55,15 +61,15 @@ function useDockItems(): Item[] {
       icon: isSignedIn ? (
         <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
       ) : (
-        <User size={20} strokeWidth={2} />
+        <PersonIcon size={20} />
       ),
     },
-    /* El chat también exige sesión —el proxy manda a /signin— pero el
-       icono no cambia con ella: no hay dos marcas para el chat, hay una
-       y quien no tenga sesión es alguien a quien el proxy se lleva al login.
-       La cuenta sí cambia —abrirla es una elección—; esto no. */
-    { key: "chat", label: "Chat", href: "/chat", icon: <MessagesSquare size={20} strokeWidth={2} /> },
-    { key: "settings", label: "Settings", href: "/settings", icon: <Wrench size={20} strokeWidth={2} /> },
+    /* Los amigos también exigen sesión —el proxy manda a /signin— pero
+       el icono no cambia con ella: no hay dos marcas para friends, hay
+       una, y quien no tenga sesión es alguien a quien el proxy se lleva
+       al login. La cuenta sí cambia —abrirla es una elección—; esto no. */
+    { key: "friends", label: "Friends", href: "/chat", icon: <FriendsIcon size={20} /> },
+    { key: "settings", label: "Settings", href: "/settings", icon: <WrenchIcon size={20} /> },
   ];
 }
 
