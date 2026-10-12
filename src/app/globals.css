@@ -722,9 +722,6 @@ html[data-motion="reduced"] .gdock-label {
   justify-content: space-between;
   padding: clamp(1rem, 3vw, 2.5rem);
   overflow: hidden;
-  /* written by the magnifier, which is why the transform on the
-     layers below reads a variable rather than a class */
-  --z: 1;
   transition:
     opacity 0.4s ease,
     filter 0.4s ease;
@@ -849,27 +846,10 @@ html[data-motion="reduced"] .gdock-label {
 }
 
 /* ── the magnifier ────────────────────────────────────────────
-   Two effects on one state. The CUT slides — the clip-paths above
+   One effect on one state. The CUT slides — the clip-paths above
    re-cut a few percent over, so the half under the pointer widens
-   into the room its neighbour gives up. And the CONTENTS scale, the
-   dock's trick, with the same raised cosine so the scale falls off
-   with distance instead of snapping on.
-
-   Both scale the layers inside a half, never the half: the clip-path
-   IS the seam, so a scaled half would take its edge with it and tear
-   the two apart. The cut moves by re-cutting, not by moving, which
-   is why the two effects can share a half without fighting.
-
-   Scaled about the centre rather than the outer edge: the headline
-   is a block of text, and growing it from its own middle keeps the
-   words where the eye already found them. */
-.split-face,
-.split-scene,
-.split-play {
-  transform: scale(var(--z, 1));
-  transform-origin: center;
-  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
+   into the room its neighbour gives up. The contents ride along at
+   their own size: no scale, the seam does the talking. */
 
 .split-half[data-near="0"] {
   filter: brightness(1.12);
