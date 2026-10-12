@@ -47,7 +47,7 @@ import {
    y aquí son las tuyas. Un correo escrito en minúscula tiene que seguir
    pareciendo escrito en minúscula. */
 const inputClass =
-  "hud pixel-type w-full normal-case border border-vector-line bg-transparent px-3 py-2.5 text-vector outline-none transition-colors focus:border-neon/70 disabled:opacity-50";
+  "pixel-type w-full normal-case border border-vector-line bg-transparent px-3 py-2.5 text-base text-vector outline-none transition-colors focus:border-neon/70 disabled:opacity-50";
 
 /* El estado inicial de `useActionState`. Va aquí y no en el archivo de
    la Action porque ese archivo es "use server", y un "use server" solo

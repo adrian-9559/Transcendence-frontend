@@ -451,8 +451,8 @@ export function Chat() {
   }, []);
 
   const composerClass =
-    "hud pixel-type w-full resize-none bg-transparent px-3 py-2.5 text-[0.8125rem] " +
-    "leading-relaxed tracking-normal text-vector normal-case outline-none " +
+    "pixel-type w-full resize-none bg-transparent px-3 py-2.5 text-base " +
+    "leading-relaxed text-vector normal-case outline-none " +
     "placeholder:text-vector-off";
 
   /* El contador del compositor. `trim()` y no `length` a propósito: lo
