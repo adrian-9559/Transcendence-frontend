@@ -134,6 +134,22 @@ export function MagnifyingDock({
   const DOCK = useDockItems();
   const [hover, setHover] = useState<number | null>(null);
 
+  /* Al cambiar de página se suelta lo que hubiera debajo del cursor:
+     el layout persiste y con él este estado, así que sin esto la lupa
+     se quedaba encendida en la marca vieja hasta mover un píxel el
+     ratón —y con dos marcas encendidas (la vieja magnificada y la
+     nueva activa) parecía que la selección no había cambiado—. Sin
+     evento no se sabe dónde está el puntero, así que null es la
+     verdad hasta el próximo movimiento. Diferido un fotograma porque
+     el setState no va síncrono en el cuerpo. */
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      setHover(null);
+    });
+
+    return () => cancelAnimationFrame(id);
+  }, [pathname]);
+
   /* The magnification is an inline transform this component writes
      from JS, so no stylesheet rule can switch it off — it has to
      read the same setting the rest of the page does and flatten
