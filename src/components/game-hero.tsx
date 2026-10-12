@@ -193,7 +193,7 @@ export function GameHero() {
           <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3">
             <Link
               href="/leaderboard"
-              className="hud text-neon underline-offset-4 transition-colors hover:underline"
+              className="hud text-vector underline-offset-4 transition-colors hover:underline"
             >
               VIEW LEADERBOARD →
             </Link>

@@ -171,7 +171,7 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
         <PilotAvatar size={80} />
 
         <div className="min-w-0 space-y-2">
-          <h1 className="tracking-title truncate text-2xl leading-none text-neon">
+          <h1 className="tracking-title truncate text-2xl leading-none text-vector">
             {title}
           </h1>
           {/* El correo solo se repite cuando el titular es otra cosa:

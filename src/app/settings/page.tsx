@@ -3,7 +3,7 @@ import { SettingsPanel } from "@/components/settings-panel";
 export const metadata = {
   title: "SETTINGS — LUNAR LANDER",
   description:
-    "Configure the neon accent color and motion preferences for the vector edition.",
+    "Configure the touch of color and motion preferences for the vector edition.",
 };
 
 export default function SettingsPage() {

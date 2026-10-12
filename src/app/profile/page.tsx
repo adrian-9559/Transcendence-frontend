@@ -76,17 +76,6 @@ export default async function ProfilePage() {
             </p>
             <p className="hud mt-3 text-vector-mid">TOP 12%</p>
           </div>
-
-          {/* Cerrar sesión es un `action`, no un manejador de clic: la
-              cookie es `httpOnly`, así que no hay nada que borrar desde
-              el navegador. El token también muere aquí, en el servidor,
-              que es el único sitio donde se puede tocar.
-
-              Contorno flojo y acento solo al pasar por encima, como el
-              resto de controles secundarios —RESET DEFAULTS en
-              /settings—: salir es una acción de la cuenta, no un
-              botón de juego, y no tiene por qué gritar más que los
-              datos de alrededor. */}
         </div>
       </section>
 
@@ -179,7 +168,7 @@ export default async function ProfilePage() {
               </div>
               <h3
                 className={`tracking-title text-lg leading-none ${
-                  item.unlocked ? "text-neon" : "text-vector"
+                  item.unlocked ? "text-pickup" : "text-vector"
                 }`}
               >
                 {item.title}

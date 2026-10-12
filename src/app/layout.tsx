@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Rajdhani } from "next/font/google";
+import { Rajdhani, Silkscreen } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
@@ -12,6 +12,15 @@ const vector = Rajdhani({
   weight: ["300", "400", "500", "600"],
   subsets: ["latin"],
   variable: "--font-rajdhani",
+});
+
+/* La voz píxel del arcade: etiquetas, botones y lecturas del HUD.
+   Grueso y legible en pequeño —el VT323 anterior era tan fino que de
+   lejos fundía en letra normal—. Dos pesos para jerarquía. */
+const pixel = Silkscreen({
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  variable: "--font-silkscreen",
 });
 
 export const metadata: Metadata = {
@@ -39,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // desajuste de atributos en <html>.
     <html
       lang="en"
-      className={`${vector.variable} h-full antialiased`}
+      className={`${vector.variable} ${pixel.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
