@@ -24,10 +24,10 @@ export const modes: Mode[] = [
   {
     id: "time-attack",
     index: "MODE 02",
-    title: "TIME ATTACK",
-    headline: ["A FIXED WINDOW", "NO SECOND GIVEN"],
+    title: "RACE",
+    headline: ["MULTIPLAYER", "FIRST DOWN WINS"],
     blurb:
-      "A fixed window from release to touchdown. Every second spent correcting is a second lost.",
+      "Race other pilots to the surface. First touchdown wins.",
     variant: "plateau",
   },
 ];
