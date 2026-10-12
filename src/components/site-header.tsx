@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { MagnifyingDock } from "@/components/magnifying-dock";
 
 /* En el menú principal no hay barra: ni logo ni dock. El menú ya
-   trae sus propios caminos (PLAY, LEADERBOARD, CREATE ONE) y la
+   trae sus propios caminos (PLAY, RANKING, CREATE ONE) y la
    barra solo duplicaba el título que el héroe pone en grande. */
 export function SiteHeader() {
   const pathname = usePathname();

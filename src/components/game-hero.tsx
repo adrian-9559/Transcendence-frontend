@@ -195,7 +195,7 @@ export function GameHero() {
               href="/leaderboard"
               className="hud text-vector underline-offset-4 transition-colors hover:underline"
             >
-              VIEW LEADERBOARD →
+              VIEW RANKING →
             </Link>
             <span className="hud text-vector-mid">
               {String(modes.length).padStart(2, "0")} GAME MODES

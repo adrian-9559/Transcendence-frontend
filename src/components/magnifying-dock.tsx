@@ -25,7 +25,7 @@ function useDockItems(): Item[] {
 
   return [
     { key: "game", label: "Game", href: "/game", icon: <Rocket size={20} strokeWidth={2} /> },
-    { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", icon: <Medal size={20} strokeWidth={2} /> },
+    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <Medal size={20} strokeWidth={2} /> },
     {
       key: "you",
       label: "You",
