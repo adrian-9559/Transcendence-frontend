@@ -451,7 +451,7 @@ export function Chat() {
   }, []);
 
   const composerClass =
-    "hud w-full resize-none bg-transparent px-3 py-2.5 text-[0.8125rem] " +
+    "hud pixel-type w-full resize-none bg-transparent px-3 py-2.5 text-[0.8125rem] " +
     "leading-relaxed tracking-normal text-vector normal-case outline-none " +
     "placeholder:text-vector-off";
 
@@ -508,7 +508,7 @@ export function Chat() {
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
               <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
-              <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+              <p className="hud pixel-type text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
                 The chat is between friends. Add one from the friends screen and the
                 conversation shows up here.
               </p>
@@ -665,7 +665,7 @@ export function Chat() {
                   <p className="hud text-vector-dim">
                     NO MESSAGES WITH {open.peer.name} YET
                   </p>
-                  <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+                  <p className="hud pixel-type text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
                     Say something. The first message is the one that opens the channel.
                   </p>
                 </div>

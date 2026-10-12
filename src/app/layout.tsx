@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Rajdhani, Silkscreen } from "next/font/google";
+import { Rajdhani, Silkscreen, VT323 } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
@@ -20,6 +20,16 @@ const pixel = Silkscreen({
   weight: ["400", "700"],
   subsets: ["latin"],
   variable: "--font-silkscreen",
+});
+
+/* La voz máquina de escribir: para lo que se escribe y se lee con
+   mayúsculas y minúsculas de verdad (campos, correos, descripciones).
+   El Silkscreen no distingue la caja y en una contraseña eso no es
+   estética, es no poder revisar lo que escribes. */
+const typeface = VT323({
+  weight: ["400"],
+  subsets: ["latin"],
+  variable: "--font-vt323",
 });
 
 export const metadata: Metadata = {
@@ -47,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // desajuste de atributos en <html>.
     <html
       lang="en"
-      className={`${vector.variable} ${pixel.variable} h-full antialiased`}
+      className={`${vector.variable} ${pixel.variable} ${typeface.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

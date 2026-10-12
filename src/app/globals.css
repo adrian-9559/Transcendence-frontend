@@ -31,6 +31,17 @@
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
   --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
+  --font-type: var(--font-vt323), ui-monospace, monospace;
+}
+
+/* Contenido en píxel con caja real: lo que se escribe o se lee tal
+   cual (campos, descripciones, contadores). Clase plana a propósito:
+   sin capa, para que gane siempre a la familia del `.hud` cuando van
+   juntos. Con su antialias de serie: el trazo fino del terminal se
+   deshace en píxeles sueltos sin él. */
+.pixel-type {
+  font-family: var(--font-type);
+  letter-spacing: 0.05em;
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
