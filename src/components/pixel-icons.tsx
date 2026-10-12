@@ -1,10 +1,8 @@
 /* ── iconos píxel del dock ────────────────────────────────────
-   Bloques sobre una rejilla de 16, sin diagonales ni curvas: a 20px
-   cada bloque son poco más de un píxel de pantalla, así que el diente
-   se lee. `crispEdges` prohibe al navegador suavizarlos. Una sola
-   tinta (`currentColor`) como los lucide a los que sustituyen, salvo
-   la llama del cohete, que arde en el naranja fijo del juego venga el
-   acento que venga. */
+   Del set pixelarticons (MIT, Gerrit Halfmann — pixelarticons.com),
+   en línea para no cargar fuente ni dependencia: rejilla de 24, una
+   sola tinta (`currentColor`) como los lucide a los que sustituyen.
+   `crispEdges` prohibe al navegador suavizar los dientes. */
 
 function Pixel({
   size = 20,
@@ -17,7 +15,7 @@ function Pixel({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       fill="currentColor"
       shapeRendering="crispEdges"
       aria-hidden="true"
@@ -27,53 +25,30 @@ function Pixel({
   );
 }
 
-/** El juego: un cohete de morro, aletas y llama. */
-export function RocketIcon({ size = 20 }: { size?: number }) {
+/** El juego: un mando. */
+export function GamepadIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="7" y="1" width="2" height="1" />
-      <rect x="6" y="2" width="4" height="1" />
-      <rect x="6" y="3" width="4" height="4" />
-      <rect x="4" y="6" width="2" height="3" />
-      <rect x="10" y="6" width="2" height="3" />
-      <rect x="6" y="7" width="4" height="2" />
-      <g fill="var(--color-fire)">
-        <rect x="7" y="9" width="2" height="3" />
-        <rect x="7" y="12" width="2" height="1" />
-        <rect x="5" y="10" width="1" height="1" />
-        <rect x="10" y="10" width="1" height="1" />
-      </g>
+      <path d="M4 4h16v2H4zm0 14h16v2H4zM2 6h2v12H2zm18 0h2v12h-2zM8 9h2v6H8z" />
+      <path d="M6 11h6v2H6zm8-2h2v2h-2zm2 4h2v2h-2z" />
     </Pixel>
   );
 }
 
-/** El ranking: una medalla con sus cintas. Las cintas dejan una V de
-    aire entre ellas —sin ella todo fundía en un bolo— y el centro se
-    recorta al fondo para que se lea el aro. */
-export function MedalIcon({ size = 20 }: { size?: number }) {
+/** El ranking: una copa con sus asas. */
+export function TrophyIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="5" y="1" width="2" height="4" />
-      <rect x="9" y="1" width="2" height="4" />
-      <rect x="6" y="4" width="4" height="1" />
-      <rect x="6" y="6" width="4" height="1" />
-      <rect x="5" y="7" width="6" height="5" />
-      <rect x="4" y="8" width="8" height="3" />
-      <rect x="6" y="12" width="4" height="1" />
-      <rect x="7" y="8" width="2" height="2" fill="var(--color-void)" />
+      <path d="M16 17H13V19H15V21H9V19H11V17H8V15H16V17ZM18 5H22V11H20V7H18V11H20V13H18V15H16V5H8V15H6V13H4V11H6V7H4V11H2V5H6V3H18V5Z" />
     </Pixel>
   );
 }
 
-/** Los amigos: dos bustos, el de atrás asomando por la derecha. Donde
-    se tocan se funden —siguen siendo dos, se ve en las cabezas—. */
+/** Los amigos: dos bustos, el de atrás asomando. */
 export function FriendsIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="10" y="2" width="3" height="3" />
-      <rect x="8" y="5" width="6" height="3" />
-      <rect x="3" y="6" width="4" height="4" />
-      <rect x="1" y="10" width="8" height="3" />
+      <path d="M5 2h6v2H5zm10 0h4v2h-4zM5 10h6v2H5zm10 0h4v2h-4zm4-6h2v6h-2zm-8 0h2v6h-2zM3 4h2v6H3zM0 18h2v4H0zm14 0h2v4h-2zm8 0h2v4h-2zM4 14h8v2H4zm12 0h4v2h-4zM2 16h2v2H2zm10 0h2v2h-2zm8 0h2v2h-2z" />
     </Pixel>
   );
 }
@@ -82,25 +57,17 @@ export function FriendsIcon({ size = 20 }: { size?: number }) {
 export function PersonIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="6" y="2" width="4" height="4" />
-      <rect x="4" y="6" width="8" height="4" />
-      <rect x="5" y="10" width="6" height="2" />
-      <rect x="6" y="12" width="4" height="1" />
+      <path d="M9 2h6v2H9zm0 8h6v2H9zm6-6h2v6h-2zM7 4h2v6H7zM4 18h2v4H4zm14 0h2v4h-2zM8 14h8v2H8zm-2 2h2v2H6zm10 0h2v2h-2z" />
     </Pixel>
   );
 }
 
-/** Los ajustes: una llave vertical de boca abierta. La muesca es de
-    dos por dos —con un píxel no se veía y la llave parecía una
-    admiración—. */
-export function WrenchIcon({ size = 20 }: { size?: number }) {
+/** Los ajustes: tres deslizadores. Se lee a cualquier tamaño, que es
+    justo lo que la llave dibujada a mano no hacía. */
+export function SlidersIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="5" y="1" width="2" height="3" />
-      <rect x="9" y="1" width="2" height="3" />
-      <rect x="5" y="3" width="6" height="2" />
-      <rect x="7" y="5" width="2" height="9" />
-      <rect x="6" y="14" width="4" height="1" />
+      <path d="M17 18h5v2h-5v2h-2v-6h2v2Zm-4 2H2v-2h11v2Zm-4-5H7v-2H2v-2h5V9h2v6Zm13-2H11v-2h11v2Zm-7-9h7v2h-7v2h-2V2h2v2Zm-4 2H2V4h9v2Z" />
     </Pixel>
   );
 }

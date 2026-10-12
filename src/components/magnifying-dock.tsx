@@ -4,10 +4,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FriendsIcon,
-  MedalIcon,
+  GamepadIcon,
   PersonIcon,
-  RocketIcon,
-  WrenchIcon,
+  SlidersIcon,
+  TrophyIcon,
 } from "@/components/pixel-icons";
 import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "@/components/eye-tracker";
@@ -30,8 +30,8 @@ function useDockItems(): Item[] {
   const { isSignedIn } = useAuth();
 
   return [
-    { key: "game", label: "Game", href: "/game", icon: <RocketIcon size={20} /> },
-    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <MedalIcon size={20} /> },
+    { key: "game", label: "Game", href: "/game", icon: <GamepadIcon size={20} /> },
+    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <TrophyIcon size={20} /> },
     {
       key: "you",
       label: "You",
@@ -69,7 +69,7 @@ function useDockItems(): Item[] {
        una, y quien no tenga sesión es alguien a quien el proxy se lleva
        al login. La cuenta sí cambia —abrirla es una elección—; esto no. */
     { key: "friends", label: "Friends", href: "/chat", icon: <FriendsIcon size={20} /> },
-    { key: "settings", label: "Settings", href: "/settings", icon: <WrenchIcon size={20} /> },
+    { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
   ];
 }
 
