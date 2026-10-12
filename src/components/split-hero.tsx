@@ -272,7 +272,7 @@ export function SplitHero({
                   reference sets none. It stays on the card below,
                   where there is room to read a sentence. */}
               <div className="split-title">
-                <p className="split-kicker glow-text">{mode.title}</p>
+                <p className="split-kicker text-neon">{mode.title}</p>
                 <p className="split-headline">
                   <span>{mode.headline[0]}</span>
                   <span>{mode.headline[1]}</span>
