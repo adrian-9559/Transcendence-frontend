@@ -1,5 +1,6 @@
-import { signOutAction } from "@/app/actions/auth";
-import { PilotAvatar } from "@/components/pilot-avatar";
+import { achievements } from "@/data/achievements";
+import { DeleteAccountButton } from "@/components/delete-account-button";
+import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
 
 /**
@@ -51,55 +52,24 @@ const runColumns = [
   { label: "RESULT", align: "right" },
 ] as const;
 
-/** El identificador del backend es un UUID: se agrupa para que se lea. */
-function prettyId(id: string): string {
-  return id.length > 12 ? `${id.slice(0, 4)}…${id.slice(-4)}` : id;
-}
-
 export default async function ProfilePage() {
   const user = await requireUser();
-  /* El backend guarda el nombre en los metadatos de registro, así que
-     puede venir `null` —una cuenta dada de alta antes de que el campo
-     existiera— y no es un fallo de la API: es una identidad sin nombre.
-     En ese caso el titular cae al correo, que siempre está. `PILOT` es
-     el último recurso, para cuando tampoco hay correo. */
-  const title = user.name || user.email || "PILOT";
+  const unlocked = achievements.filter((item) => item.unlocked).length;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8 sm:py-14">
-      {/* La cabecera es un panel de lecturas, no un héroe: tres zonas
-          separadas por filetes —quién eres, dónde estás, y con qué
-          sesión has entrado—. Cerrar sesión vive en la tercera porque
-          es lo que esa lectura dice: al final de la ficha, suelta
-          después de la tabla, un botón que deshace tu sesión no
-          parecía de esta pantalla. */}
+    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+      {/* La cabecera es un panel de lecturas, no un héroe: quién eres
+          (con su edición y su salida) y dónde estás. La sesión ya no
+          tiene zona propia; salir vive junto a EDITAR y borrar al
+          fondo, cada uno donde un clic equivocado duele menos. */}
       <section className="wire glow-ring p-6 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row">
-          <div className="flex items-center gap-6 lg:min-w-0 lg:flex-1">
-            {/* El avatar es el ojo que ese piloto eligió en /settings, no
-                un emblema: el círculo con el logo era la misma marca para
-                todo el mundo y no identificaba a nadie. */}
-            <PilotAvatar size={80} />
+        <div className="profile-card flex flex-col gap-6 lg:flex-row">
+          {/* La ficha de identidad con su edición dentro: en reposo es
+              avatar, nombre, correo e ID; EDIT PROFILE abre el modo
+              edición en el mismo sitio. Ver `profile-editor.tsx`. */}
+          <ProfileEditor user={user} />
 
-            {/* Quién eres se lee de arriba abajo: el nombre que elegiste
-                al darte de alta es el titular, el correo va debajo porque
-                es con lo que entras y no con lo que te llamas, y el ID es
-                el dato duro. */}
-            <div className="min-w-0 space-y-2">
-              <h1 className="tracking-title truncate text-2xl leading-none text-neon">
-                {title}
-              </h1>
-              {/* El correo solo se repite cuando el titular es otra cosa:
-                 si no hay nombre, el título ya es el correo y ponerlo
-                 debajo sería la misma línea dos veces. */}
-              {user.name && user.email && (
-                <p className="hud truncate text-vector">{user.email}</p>
-              )}
-              <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
-            </div>
-          </div>
-
-          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
+          <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
             <p className="hud text-vector-dim">RANK</p>
             <p className="glow-text tracking-title mt-1 text-3xl leading-none">
               0142
@@ -117,19 +87,6 @@ export default async function ProfilePage() {
               /settings—: salir es una acción de la cuenta, no un
               botón de juego, y no tiene por qué gritar más que los
               datos de alrededor. */}
-          <div className="border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
-            <p className="hud text-vector-dim">SESSION</p>
-            <p className="hud text-vector-mid mt-1">SIGNED IN</p>
-
-            <form action={signOutAction} className="mt-4">
-              <button
-                type="submit"
-                className="hud w-full cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon lg:w-auto"
-              >
-                SIGN OUT
-              </button>
-            </form>
-          </div>
         </div>
       </section>
 
@@ -180,6 +137,69 @@ export default async function ProfilePage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* Los logros viven aquí y no en una sección propia: son datos del
+          piloto, igual que las estadísticas y las runs. El ancla existe
+          para que `/achievements` —que redirige aquí— aterrice en el
+          sitio correcto, con margen para la cabecera fija. */}
+      <section id="achievements" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
+        <div className="mb-5 flex items-baseline justify-between border-b border-vector-line pb-3">
+          <h2 className="hud text-vector">ACHIEVEMENTS</h2>
+          <span className="hud text-vector-mid">
+            {String(unlocked).padStart(2, "0")} /{" "}
+            {String(achievements.length).padStart(2, "0")} UNLOCKED
+          </span>
+        </div>
+
+        <div className="mb-6 h-px w-full bg-vector-line">
+          <div
+            className="h-px bg-neon shadow-[0_0_8px_var(--glow-strong)]"
+            style={{ width: `${(unlocked / achievements.length) * 100}%` }}
+          />
+        </div>
+
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {achievements.map((item) => (
+            <li
+              key={item.code}
+              className={`wire flex flex-col gap-4 p-5 transition-colors ${
+                item.unlocked
+                  ? "hover:border-neon/50"
+                  : "opacity-40 hover:opacity-60"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <span className="hud text-vector-mid">{item.code}</span>
+                <span
+                  className={`hud ${item.unlocked ? "glow-text" : "text-vector-mid"}`}
+                >
+                  {item.unlocked ? "UNLOCKED" : "LOCKED"}
+                </span>
+              </div>
+              <h3
+                className={`tracking-title text-lg leading-none ${
+                  item.unlocked ? "text-neon" : "text-vector"
+                }`}
+              >
+                {item.title}
+              </h3>
+              <p className="hud text-[0.8125rem] leading-relaxed text-vector-dim">
+                {item.description}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Solo borrar, al fondo: salir vive arriba junto a EDITAR. La
+          zona de peligro pide confirmación en dos pasos. */}
+      <section className="mt-4 border border-alert/60 p-5 sm:p-6">
+        <div className="mb-3 flex items-baseline justify-between border-b border-alert/40 pb-3">
+          <h2 className="hud text-alert">DELETE ACCOUNT</h2>
+          <span className="hud text-vector-mid">NO UNDO</span>
+        </div>
+        <DeleteAccountButton />
       </section>
 
       <p className="hud mt-10 text-vector-mid">
