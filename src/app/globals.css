@@ -1431,6 +1431,26 @@ html[data-motion="reduced"] .blink {
   height: var(--pilot, 40px);
 }
 
+/* ── el cristal de la recreativa ────────────────────────────────
+   Scanlines finas y viñeta suave sobre TODA la página —el mismo
+   cristal del selector de modos, extendido—. Estático, sin parpadeo:
+   pasar sin movimiento lo deja igual. Va por encima de todo (también
+   de la cabecera fija) y no toca el puntero. Sutil a propósito: se
+   tiene que notar en los fondos y apenas en el texto. */
+.crt-glass {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 65%, rgb(0 0 0 / 0.4) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgb(0 0 0 / 0.16) 2px 3px
+    );
+}
+
 /* ── arranque y entrada ───────────────────────────────────────
    El módulo desciende mientras el contador sube; la barra se llena
    de izquierda a derecha. El menú espera invisible hasta que el

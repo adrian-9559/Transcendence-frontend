@@ -59,6 +59,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
+        {/* El cristal de la recreativa, lo primero que se pinta y lo
+            último que se ve: cubre cabecera, contenido y pie con las
+            scanlines. No toca el puntero, así que todo sigue clicándose
+            a su través. */}
+        <div aria-hidden="true" className="crt-glass" />
         {/* El orden es el inverso al que se lee: los ajustes necesitan
             saber quién es para ir a preguntar al backend qué tiene
             guardado ese piloto, y la autenticación no necesita ningún
