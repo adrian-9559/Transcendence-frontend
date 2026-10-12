@@ -4,8 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FriendsIcon,
-  GamepadIcon,
   PersonIcon,
+  RocketIcon,
   SlidersIcon,
   TrophyIcon,
 } from "@/components/pixel-icons";
@@ -30,7 +30,7 @@ function useDockItems(): Item[] {
   const { isSignedIn } = useAuth();
 
   return [
-    { key: "game", label: "Game", href: "/game", icon: <GamepadIcon size={20} /> },
+    { key: "game", label: "Game", href: "/game", icon: <RocketIcon size={20} /> },
     { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <TrophyIcon size={20} /> },
     {
       key: "you",

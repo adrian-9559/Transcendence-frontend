@@ -25,12 +25,28 @@ function Pixel({
   );
 }
 
-/** El juego: un mando. */
-export function GamepadIcon({ size = 20 }: { size?: number }) {
+/** El juego: un cohete de morro, ojo de buey recortado al fondo,
+    aletas y llama. Dibujado aquí porque el set no trae cohete: rejilla
+    de 24 y su mismo lenguaje para que no desentone. La llama arde en
+    el naranja fijo del juego venga el acento que venga. */
+export function RocketIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <path d="M4 4h16v2H4zm0 14h16v2H4zM2 6h2v12H2zm18 0h2v12h-2zM8 9h2v6H8z" />
-      <path d="M6 11h6v2H6zm8-2h2v2h-2zm2 4h2v2h-2z" />
+      <rect x="11" y="1" width="2" height="1" />
+      <rect x="10" y="2" width="4" height="1" />
+      <rect x="9" y="3" width="6" height="2" />
+      <rect x="9" y="5" width="6" height="6" />
+      <rect x="9" y="11" width="6" height="1" />
+      <rect x="5" y="11" width="4" height="4" />
+      <rect x="15" y="11" width="4" height="4" />
+      <rect x="10" y="12" width="4" height="2" />
+      <rect x="10" y="6" width="4" height="3" fill="var(--color-void)" />
+      <g fill="var(--color-fire)">
+        <rect x="11" y="14" width="2" height="4" />
+        <rect x="11" y="18" width="2" height="1" />
+        <rect x="9" y="15" width="1" height="1" />
+        <rect x="14" y="15" width="1" height="1" />
+      </g>
     </Pixel>
   );
 }
