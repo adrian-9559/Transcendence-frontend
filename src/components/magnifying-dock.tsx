@@ -3,12 +3,14 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  FriendsIcon,
-  GamepadIcon,
-  PersonIcon,
-  SlidersIcon,
-  TrophyIcon,
-} from "@/components/pixel-icons";
+  Medal,
+  MessagesSquare,
+  Rocket,
+  Trophy,
+  User,
+  UserPlus,
+  Wrench,
+} from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Watcher } from "@/components/eye-tracker";
 import { useSettings } from "@/components/settings-provider";
@@ -59,8 +61,19 @@ function useDockItems(): Item[] {
   const { isSignedIn } = useAuth();
 
   return [
-    { key: "game", label: "Game", href: "/game", icon: <GamepadIcon size={20} /> },
-    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <TrophyIcon size={20} /> },
+    { key: "game", label: "Game", href: "/game", icon: <Rocket size={20} strokeWidth={2} /> },
+    { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", icon: <Medal size={20} strokeWidth={2} /> },
+    /* El chat también exige sesión —el proxy manda a /signin— pero el
+       icono no cambia con ella: no hay dos marcas para el chat, hay una
+       y quien no tenga sesión es alguien a quien el proxy se lleva al login.
+       La cuenta sí cambia —abrirla es una elección—; esto no. */
+    { key: "chat", label: "Chat", href: "/chat", icon: <MessagesSquare size={20} strokeWidth={2} /> },
+    /* Los amigos van al lado del chat y no junto a «You» porque no son
+       la cuenta: son las de otras personas, y son las que hacen posible
+       el chat. Juntos dicen la misma frase —«con quién hablo»— y
+       separados obligan a un viaje de ida y vuelta para pasar de una
+       pregunta a la otra. */
+    { key: "friends", label: "Friends", href: "/friends", icon: <UserPlus size={20} strokeWidth={2} /> },
     {
       key: "you",
       label: "You",
