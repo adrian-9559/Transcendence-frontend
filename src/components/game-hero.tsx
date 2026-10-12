@@ -1,206 +1,126 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { modes } from "@/data/modes";
-import { themes } from "@/data/themes";
 import { useAuth } from "@/components/auth-provider";
-import { Watcher } from "./eye-tracker";
+import { BootSequence } from "./boot-sequence";
 import { Lander, Ridge, Stars } from "./vector-scene";
 
 /* ══ game hero ════════════════════════════════════════════════
     Pantalla completa: el fondo es el espacio (estrellas, cresta y
-    naves flotando) y el contenido flota a la derecha SIN caja —
-    título, píldora de contador orbitada por la multitud, y CTAs.
-    Solo cambia la disposición — la estética (tokens neón, escena
-    vectorial, tipografía) es la misma de siempre.
+    naves flotando) y encima un manifiesto —tipografía gigante a
+    sangre, menú en filas de terminal que se invierten al pasar, y
+    un marco HUD con telemetría. Nada centrado, nada en caja. La
+    estética (tokens neón, escena vectorial, tipografía) es la misma
+    de siempre. Sin barra arriba: el menú ya trae sus propios
+    caminos.
+
+    Antes de eso, el arranque: `BootSequence` cubre la página hasta
+    contar a cien, y el menú entra al disolverse. Una vez por pestaña
+    —volver aquí dentro de la misma sesión no lo repite— y nunca sin
+    movimiento, donde el menú sale directo.
 
     CTAs: PLAY lleva a `/game` (el selector de modos) si hay sesión
     y a `/signin` si no — tras entrar, `/signin` devuelve a `/game`.
-    Debajo, un enlace para jugar como invitado sin cuenta. */
+    Debajo, jugar como invitado sin cuenta y crear una. */
 
-/* SIMULADO hasta que haya backend: la única fuente real de la app
-   es `leaderboard.ts` (10 pilotos). Cuando haya API, este es el
-   punto a cablear y la multitud de abajo lo seguirá sola. */
-const pilotCount = 100;
+/* La marca de "ya lo vi en esta pestaña": el arranque es de apertura,
+   no de cada vuelta. Envuelto en try/catch porque en navegación
+   privada el almacenamiento puede no estar. */
+const BOOT_SEEN_KEY = "ll.boot.seen";
 
-/* ── la multitud REPRESENTA la cifra, no la sustituye ─────────
-   Un avatar por cada AVATARS_PER_PILOT pilotos, con tope: son
-   20 personajes vivos con su propio loop de animación, así que
-   la página no puede pagarlos todos. La proporción es explícita
-   para que el número y el grupo sean la misma verdad — si la
-   cifra baja a 10, el grupo baja a 2; si sube, el grupo crece
-   hasta el tope y el resto se lee como el resto es: gente que
-   no cabe en la pantalla. */
-const AVATARS_PER_PILOT = 5;
-const MAX_SHOWN = 20;
-
-const shown = Math.min(
-  Math.max(1, Math.round(pilotCount / AVATARS_PER_PILOT)),
-  MAX_SHOWN,
-);
-
-/* Formas y miradas que la propia página ofrece en /settings, sin
-   inventar nada nuevo. La mirada de cada índice se deriva con
-   paso coprimo a la longitud, así no se repite en vecinos y la
-   variedad está garantizada. */
-const SHAPE_LIST = [
-  "Ghost",
-  "Circle",
-  "Star",
-  "Heart",
-  "Cube",
-  "Sun",
-  "Egg",
-  "Flower",
-  "Diamond",
-  "Pill",
-  "Hexagon",
-  "Hex flat",
-];
-const EYE_LIST = [
-  "Dots",
-  "Slant",
-  "Stars",
-  "Hearts",
-  "Squares",
-  "Sparkles",
-  "Almonds",
-  "Rings",
-  "Diamonds",
-];
-
-/* Un color de cuerpo por personajillo, rotando por los acentos
-   seleccionables de /settings (`src/data/themes.ts`, la misma
-   fuente que pinta el panel de temas): la multitud es multicolor
-   aunque el tema activo sea uno solo, y si mañana hay un octavo
-   color la fila lo hereda sin tocar este archivo. Los ojos siguen
-   siendo el vacío, que lee sobre cualquier cuerpo claro. */
-const COLORS = themes.map((theme) => theme.neon);
-
-/* La multitud orbita la píldora del contador: anillos elípticos a
-    su alrededor (12 fuera, 8 dentro) con jitter fijo por índice —
-    determinista para no romper la hidratación. */
-
-const RINGS = [
-  { count: 12, rx: 118, ry: 76, sMin: 24, sVar: 12, offset: 0.3 },
-  { count: 8, rx: 92, ry: 60, sMin: 28, sVar: 12, offset: 0.9 },
-];
-
-function spotFor(i: number): { x: number; y: number; size: number; tilt: number } {
-  let ring = 0;
-  let k = i;
-  for (let r = 0; r < RINGS.length; r++) {
-    if (k < RINGS[r].count) {
-      ring = r;
-      break;
-    }
-    k -= RINGS[r].count;
-    ring = r;
+function bootSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(BOOT_SEEN_KEY) === "1";
+  } catch {
+    return false;
   }
-  const cfg = RINGS[ring];
-  const size = cfg.sMin + ((i * 29) % cfg.sVar);
-  const tilt = ((i * 41) % 17) - 8;
-  const a =
-    (k / cfg.count) * Math.PI * 2 +
-    cfg.offset +
-    (((i * 37) % 11) - 5) * 0.02;
-  const rr = 1 + (((i * 53) % 7) - 3) * 0.02;
-  return {
-    x: Math.cos(a) * cfg.rx * rr,
-    y: Math.sin(a) * cfg.ry * rr,
-    size,
-    tilt,
-  };
 }
 
-/* ── física de la multitud ────────────────────────────────────
-    Un solo cuerpo: el ratón aparta a los personajillos al pasar
-    entre ellos. Solo el CUERPO se mueve — los ojos siguen a lo suyo
-    en `idle`, con sus vistazos asíncronos individuales. */
+function markBootSeen(): void {
+  try {
+    window.sessionStorage.setItem(BOOT_SEEN_KEY, "1");
+  } catch {
+    // Sin almacenamiento: el arranque se verá en cada visita.
+  }
+}
 
-const PUSH_RADIUS = 140;
-const PUSH_SHIFT = 16;
+/* Una fila del menú: índice, orden y flecha. En reposo es texto
+   sobre el vacío; encima —ratón o teclado— se invierte entera a
+   neón, como el cursor de un menú de arranque. La última cierra con
+   borde abajo para que la lista sea una pieza. */
+function MenuRow({
+  index,
+  href,
+  last = false,
+  children,
+}: {
+  index: string;
+  href: string;
+  last?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`group flex items-baseline gap-5 border-t border-vector-line py-4 transition-colors duration-150 hover:bg-neon focus-visible:bg-neon focus-visible:outline-none ${last ? "border-b" : ""}`}
+    >
+      <span className="hud text-vector-mid transition-colors group-hover:text-void group-focus-visible:text-void">
+        {index}
+      </span>
+      <span className="tracking-title text-xl text-vector transition-colors group-hover:text-void group-focus-visible:text-void sm:text-2xl">
+        {children}
+      </span>
+      <span
+        aria-hidden="true"
+        className="hud ml-auto text-neon opacity-0 transition-all group-hover:translate-x-1 group-hover:text-void group-hover:opacity-100 group-focus-visible:translate-x-1 group-focus-visible:text-void group-focus-visible:opacity-100"
+      >
+        →
+      </span>
+    </Link>
+  );
+}
 
 export function GameHero() {
   /* Con sesión, PLAY va directo al selector; sin ella, primero por
      /signin, que a la vuelta deja en /game. */
   const { isSignedIn } = useAuth();
-  /* medición en la capa estática, escritura en la capa física: si
-     se midiera lo que se escribe, el desplazamiento entraría en
-     su propio cálculo y el muelle oscilaría. */
-  const measureRefs = useRef<(HTMLSpanElement | null)[]>([]);
-  const bodyRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  /* El menú espera tapado a que el arranque cuente a cien. Empieza sin
+     arrancar en los dos lados —servidor y cliente— para no romper la
+     hidratación; el efecto de abajo es quien lo salta. */
+  const [booted, setBooted] = useState(false);
 
-  useEffect(() => {
-    if (
-      document.documentElement.dataset.motion === "reduced" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    let mx = -9999;
-    let my = -9999;
-    const onMove = (e: PointerEvent) => {
-      mx = e.clientX;
-      my = e.clientY;
-    };
-    const onLeave = () => {
-      mx = -9999;
-      my = -9999;
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.documentElement.addEventListener("pointerleave", onLeave);
-
-    const at = new Map<number, { x: number; y: number }>();
-    let raf = 0;
-    const step = () => {
-      const measure = measureRefs.current;
-      const bodies = bodyRefs.current;
-      for (let i = 0; i < bodies.length; i++) {
-        const anchor = measure[i];
-        const body = bodies[i];
-        if (!anchor || !body) continue;
-        const r = anchor.getBoundingClientRect();
-        const dx = r.left + r.width / 2 - mx;
-        const dy = r.top + r.height / 2 - my;
-        const d = Math.hypot(dx, dy);
-        let tx = 0;
-        let ty = 0;
-        if (d < PUSH_RADIUS && d > 0.01) {
-          const f = 1 - d / PUSH_RADIUS;
-          const push = f * f * PUSH_SHIFT;
-          tx = (dx / d) * push;
-          ty = (dy / d) * push;
-        }
-        const cur = at.get(i) ?? { x: 0, y: 0 };
-        cur.x += (tx - cur.x) * 0.18;
-        cur.y += (ty - cur.y) * 0.18;
-        if (tx === 0 && ty === 0 && Math.abs(cur.x) < 0.05 && Math.abs(cur.y) < 0.05) {
-          if (body.style.translate) body.style.translate = "";
-          at.delete(i);
-        } else {
-          body.style.translate = `${cur.x.toFixed(2)}px ${cur.y.toFixed(2)}px`;
-          at.set(i, cur);
-        }
-      }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onMove);
-      document.documentElement.removeEventListener("pointerleave", onLeave);
-    };
+  const finishBoot = useCallback(() => {
+    setBooted(true);
   }, []);
 
+  useEffect(() => {
+    /* En el siguiente fotograma y no aquí: decidir el arranque es leer
+       sistemas externos (el ajuste de movimiento, la marca de la
+       pestaña), y el setState que lo sigue no puede ir síncrono en el
+       cuerpo del efecto. */
+    const id = requestAnimationFrame(() => {
+      if (
+        document.documentElement.dataset.motion === "reduced" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        bootSeen()
+      ) {
+        setBooted(true);
+        return;
+      }
+
+      markBootSeen();
+    });
+
+    return () => cancelAnimationFrame(id);
+  }, []);
   return (
     <section
       aria-label="Lunar Lander — Vector Edition"
       className="relative isolate overflow-hidden"
     >
+      {!booted && <BootSequence onDone={finishBoot} />}
       {/* escena vectorial del juego, solo fondo: estrellas, la nave
           cruzando y la cresta abajo */}
       <div
@@ -221,22 +141,56 @@ export function GameHero() {
         <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-void via-void/60 to-transparent" />
       </div>
 
-      {/* contenido flotando a la derecha, sin caja: el vacío de la
-          izquierda es el espacio */}
-      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col items-center justify-center gap-10 px-5 py-10 sm:px-8 lg:flex-row lg:justify-between">
-        {/* titular flotando a la izquierda, sin caja */}
-        <div className="w-full max-w-xl text-center lg:max-w-md lg:text-left">
-          <p className="hud text-vector-dim">LUNAR TRAILS · VECTOR ARCADE</p>
-          <p className="mt-4 text-[clamp(2.5rem,7vw,4.5rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
-            Throttle down,
-            <br />
-            <span className="glow-text text-neon">touch down.</span>
-          </p>
-          <p className="mx-auto mt-5 max-w-md text-[0.95rem] leading-relaxed tracking-[0.08em] text-vector-dim lg:mx-0">
-            A VECTOR-ARCADE LANDING SIMULATOR: ANGLE YOUR DESCENT AND SET
-            DOWN ON FLAT GROUND.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 lg:justify-start">
+      {/* manifiesto, no tarjeta: tipografía a sangre a la izquierda y
+          el menú como filas de terminal. Nada centrado, nada en caja. */}
+      <div className="relative z-10 mx-auto flex min-h-[calc(100svh-7.5rem)] w-full max-w-6xl flex-col justify-center px-5 py-10 sm:px-8">
+        <span aria-hidden="true" className="pointer-events-none absolute left-5 top-4 h-5 w-5 border-l border-t border-vector-line sm:left-8" />
+        <span aria-hidden="true" className="pointer-events-none absolute right-5 top-4 h-5 w-5 border-r border-t border-vector-line sm:right-8" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-5 h-5 w-5 border-b border-l border-vector-line sm:left-8" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-5 h-5 w-5 border-b border-r border-vector-line sm:right-8" />
+        <div className={booted ? "hero-enter" : "hero-wait"}>
+          <div className="flex items-center justify-between gap-4 border-b border-vector-line pb-3">
+            <p className="hud text-vector-dim">LUNAR TRAILS · VECTOR ARCADE</p>
+            <p className="hud flex items-center gap-2 text-vector-mid">
+              <span aria-hidden="true" className="blink inline-block h-1.5 w-1.5 rounded-full bg-neon" />
+              SYS.CHECK OK
+            </p>
+          </div>
+
+          {/* El `aria-label` dice la frase entera: la segunda línea es
+              contorno decorativo (`aria-hidden`) y sin él el titular
+              quedaría cojo para quien no la ve. */}
+          <h1
+            aria-label="Throttle down, touch down."
+            className="mt-6 font-bold uppercase leading-[0.88] tracking-[0.02em]"
+          >
+            <span className="block text-[clamp(3rem,11vw,8.5rem)] text-vector">
+              THROTTLE
+            </span>
+            <span aria-hidden="true" className="hero-outline block text-[clamp(3rem,11vw,8.5rem)]">
+              DOWN,
+            </span>
+            <span className="glow-text block text-[clamp(3rem,11vw,8.5rem)] text-neon">
+              TOUCH
+            </span>
+            <span className="block text-[clamp(3rem,11vw,8.5rem)] text-vector">
+              DOWN.
+            </span>
+          </h1>
+
+          <nav aria-label="Main" className="mt-10 max-w-xl">
+            <MenuRow index="01" href={isSignedIn ? "/game" : "/signin"}>
+              PLAY
+            </MenuRow>
+            <MenuRow index="02" href="/game">
+              PLAY AS GUEST
+            </MenuRow>
+            <MenuRow index="03" href="/signin?mode=register" last>
+              CREATE ACCOUNT
+            </MenuRow>
+          </nav>
+
+          <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3">
             <Link
               href="/leaderboard"
               className="hud text-neon underline-offset-4 transition-colors hover:underline"
@@ -247,95 +201,6 @@ export function GameHero() {
               {String(modes.length).padStart(2, "0")} GAME MODES
             </span>
           </div>
-        </div>
-        <div className="flex w-full flex-col items-center text-center sm:max-w-md lg:w-[380px] lg:shrink-0">
-          <h1 className="text-[clamp(2rem,5vw,3.25rem)] font-bold uppercase leading-[0.95] tracking-[0.06em] text-vector">
-            Lunar <span className="glow-text text-neon">Lander</span>
-          </h1>
-
-          {/* la multitud orbita la píldora: son los mismos watchers
-              de la página, cada uno con su forma, su mirada y su
-              color. Solo el grupo es aria-hidden; la cifra la anuncia
-              la píldora. */}
-          <div className="hero-pilots relative mt-8 h-[230px] w-full max-w-[320px]">
-            <p
-              aria-label={`${pilotCount} pilots have joined`}
-              className="hud absolute left-1/2 top-1/2 z-10 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 whitespace-nowrap border border-vector-line bg-void/70 px-5 py-2 text-vector"
-            >
-              <span
-                aria-hidden="true"
-                className="inline-block h-2 w-2 rounded-full bg-neon shadow-[0_0_8px_var(--glow-strong)]"
-              />
-              {pilotCount} PILOTS
-            </p>
-            <div aria-hidden="true">
-              {Array.from({ length: shown }, (_, i) => {
-                  const spot = spotFor(i);
-                  const shape = SHAPE_LIST[i % SHAPE_LIST.length];
-                  const look = EYE_LIST[(i * 5 + 3) % EYE_LIST.length];
-                  return (
-                    <span
-                      key={`${shape}-${look}-${i}`}
-                      ref={(el) => {
-                        measureRefs.current[i] = el;
-                      }}
-                      className="absolute"
-                      style={
-                        {
-                          "--pilot": `${spot.size}px`,
-                          "--pilot-color": COLORS[i % COLORS.length],
-                          left: `calc(50% + ${spot.x.toFixed(1)}px)`,
-                          top: `calc(50% + ${spot.y.toFixed(1)}px)`,
-                          transform: `translate(-50%, -50%) rotate(${spot.tilt}deg)`,
-                        } as CSSProperties
-                      }
-                    >
-                      <span
-                        ref={(el) => {
-                          bodyRefs.current[i] = el;
-                        }}
-                        className="block"
-                      >
-                        <span
-                          className="hero-lander block"
-                          style={{ animationDelay: `${-(i * 0.45)}s` }}
-                        >
-                          <Watcher
-                            size={spot.size}
-                            shape={shape}
-                            eyes={look}
-                            idle
-                          />
-                        </span>
-                      </span>
-                    </span>
-                  );
-                },
-              )}
-            </div>
-          </div>
-
-          <Link
-            href={isSignedIn ? "/game" : "/signin"}
-            className="hud mt-8 w-full shrink-0 border-2 border-neon bg-neon px-12 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-void shadow-[0_0_26px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon hover:shadow-[0_0_34px_var(--glow-strong)]"
-          >
-            PLAY
-          </Link>
-          <Link
-            href="/game"
-            className="hud mt-4 w-full shrink-0 border border-vector-line bg-transparent px-12 py-4 text-[0.95rem] font-semibold tracking-[0.22em] text-vector transition-colors duration-300 hover:border-neon/70 hover:text-neon"
-          >
-            PLAY AS GUEST
-          </Link>
-          <p className="hud mt-6 text-vector-dim">
-            NO ACCOUNT YET?{" "}
-            <Link
-              href="/signin?mode=register"
-              className="text-neon underline-offset-4 transition-colors hover:underline"
-            >
-              CREATE ONE
-            </Link>
-          </p>
         </div>
       </div>
     </section>
