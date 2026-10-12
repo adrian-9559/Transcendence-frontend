@@ -1,6 +1,7 @@
 export type ThemeId =
   | "cyan"
   | "magenta"
+  | "sky"
   | "lime"
   | "amber"
   | "crimson"
@@ -42,6 +43,17 @@ export const themes: Theme[] = [
     soft: "#ffa8f0",
     deep: "#4a0739",
     line: "#3c0a30",
+  },
+  /* Celeste en tercera posición. OJO: es un `id` nuevo y el backend
+     valida con sus enums escritos a mano —hasta que lo añada allí,
+     guardarlo devuelve 400 y el puente responde 503. */
+  {
+    id: "sky",
+    label: "SKY",
+    neon: "#38bdf8",
+    soft: "#a5e3ff",
+    deep: "#0b354e",
+    line: "#103c59",
   },
   {
     id: "lime",

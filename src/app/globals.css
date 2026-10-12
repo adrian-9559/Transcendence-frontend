@@ -57,6 +57,14 @@ html[data-theme="magenta"] {
   --color-vector-line: #3c0a30;
 }
 
+html[data-theme="sky"] {
+  --shadow-rgb: 56 189 248;
+  --color-neon: #38bdf8;
+  --color-neon-soft: #a5e3ff;
+  --color-neon-deep: #0b354e;
+  --color-vector-line: #103c59;
+}
+
 html[data-theme="lime"] {
   --shadow-rgb: 77 255 77;
   --color-neon: #4dff4d;
