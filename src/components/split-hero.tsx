@@ -272,7 +272,7 @@ export function SplitHero({
                   reference sets none. It stays on the card below,
                   where there is room to read a sentence. */}
               <div className="split-title">
-                <p className="split-kicker glow-text">{mode.title}</p>
+                <p className="split-kicker text-neon">{mode.title}</p>
                 <p className="split-headline">
                   <span>{mode.headline[0]}</span>
                   <span>{mode.headline[1]}</span>
@@ -302,6 +302,9 @@ export function SplitHero({
           it is made of the same numbers the halves are and slides with
           them instead of being redrawn a frame behind. */}
       <div className="split-seam" aria-hidden="true" />
+
+      {/* El cristal de la recreativa, lo último que se pinta. */}
+      <div className="split-crt" aria-hidden="true" />
 
       {/* chevrons on the seam, and the cue that says there is more */}
       {/* They point into the half you are on, so they are a label for

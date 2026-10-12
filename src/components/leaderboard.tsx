@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { Watcher } from "@/components/eye-tracker";
 import { leaderboard } from "@/data/leaderboard";
+import { readPilotAvatar } from "@/data/eye";
+import { isThemeId } from "@/data/themes";
 
 type Filter = "ALL" | "ENDLESS" | "TIME ATTACK";
 
@@ -68,6 +71,14 @@ export function Leaderboard() {
           <tbody>
             {rows.map((entry, index) => {
               const isYou = entry.pilot === "PILOT_001";
+              /* La cara sale de la fila, no de los ajustes de quien mira:
+                 cada piloto pinta la suya. Normalizada aquí porque el
+                 dato viene de fuera (hoy el mock, mañana el backend) y
+                 lo raro enseña el avatar por defecto. Quieta (`idle`):
+                 catorce caras siguiendo al cursor a la vez no se leen. */
+              const mark =
+                readPilotAvatar(entry.avatar) ?? { shape: "Cube", eyes: "Slant" };
+              const accent = isThemeId(entry.hue) ? entry.hue : null;
 
               return (
                 <tr
@@ -83,13 +94,25 @@ export function Leaderboard() {
                   >
                     {String(index + 1).padStart(2, "0")}
                   </td>
-                  <td
-                    className={`hud px-4 py-3 ${
-                      isYou ? "glow-text" : "text-vector"
-                    }`}
-                  >
-                    {entry.pilot}
-                    {isYou ? " (YOU)" : ""}
+                  <td className="hud px-4 py-3">
+                    <span className="flex items-center gap-3">
+                      <span
+                        className="pilot-mark"
+                        data-theme={accent ?? undefined}
+                        style={{ "--pilot": "28px" } as CSSProperties}
+                      >
+                        <Watcher
+                          size={28}
+                          shape={mark.shape}
+                          eyes={mark.eyes}
+                          idle
+                        />
+                      </span>
+                      <span className={isYou ? "glow-text" : "text-vector"}>
+                        {entry.pilot}
+                        {isYou ? " (YOU)" : ""}
+                      </span>
+                    </span>
                   </td>
                   <td className="hud px-4 py-3 text-vector-dim">{entry.mode}</td>
                   <td className="hud px-4 py-3 text-right tabular-nums text-vector">

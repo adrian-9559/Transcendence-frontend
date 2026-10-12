@@ -23,6 +23,11 @@
   --color-alert-soft: #ffb0ba;
   --color-fire: #ff7a1a;
   --color-pickup: #ffd21f;
+  /* Los toques del dock: cada marca enciende el suyo al pasar, al
+     enfocar o al estar en su sección. Verde de "en línea" para los
+     amigos, violeta de sistema para los ajustes. */
+  --color-friend: #4dff4d;
+  --color-cog: #9d4dff;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
   --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
@@ -555,6 +560,11 @@ html[data-motion="reduced"] .mode-play {
   color: var(--color-neon);
 }
 
+/* Los toques por marca los pinta el componente en línea, no esta
+   hoja: el color sigue a la cercanía con la misma caída que la lupa,
+   y eso solo lo sabe el JS que la calcula. Los tokens viven arriba,
+   en `@theme`. */
+
 /* ── the dock in this project's reduced-motion mode ──────────
    The magnification itself is an inline transform the component
    writes from JS, so CSS cannot switch it off; the component
@@ -833,30 +843,38 @@ html[data-motion="reduced"] .gdock-label {
 }
 
 /* the mode's own name, in the accent. It is the loudest thing on the
-   half because it is what you are choosing. */
+   half because it is what you are choosing. Set in pixel like the
+   lines below — the hero speaks arcade now. */
 .split-kicker {
   margin: 0;
-  font-size: clamp(1.1rem, 2.4vw, 1.7rem);
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  font-size: clamp(0.9rem, 1.8vw, 1.25rem);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 /* two lines of white under it — same weight as the name, so the name
    reads as the accent on a headline rather than as a heading above
-   some other text */
+   some other text. Pixel, no blur: the shadow is a hard offset, the
+   way a sprite sits on its background. */
 .split-headline {
   margin: 0;
   display: flex;
   flex-direction: column;
-  font-size: clamp(1.5rem, 4.4vw, 3.1rem);
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  font-size: clamp(1.1rem, 3vw, 2rem);
   font-weight: 700;
   line-height: 0.94;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--color-vector);
-  text-shadow: 0 2px 24px rgb(0 0 0 / 0.7);
+  text-shadow: 0.07em 0.07em 0 rgb(0 0 0 / 0.9);
 }
 
 /* the blurb is not set in the hero — see split-hero.tsx — but the
@@ -1115,8 +1133,30 @@ html[data-motion="reduced"] .gdock-label {
   color: var(--color-neon);
   text-shadow: 0 0 14px var(--glow-mid);
   pointer-events: none;
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
   font-weight: 700;
   line-height: 1;
+}
+
+/* ── the CRT glass ────────────────────────────────────────────
+   La recreativa: scanlines finas y viñeta sobre TODA la escena,
+   titular incluido —el cristal va delante del fósforo—. Estático,
+   sin parpadeo: pasar sin movimiento lo deja igual. No toca el
+   puntero, así que los botones siguen clicándose a su través. */
+.split-crt {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 60%, rgb(0 0 0 / 0.5) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgb(0 0 0 / 0.16) 2px 3px
+    );
 }
 
 .split-chevrons-run {
@@ -1419,6 +1459,26 @@ html[data-motion="reduced"] .blink {
 .pilot-mark .eyt-ball {
   width: var(--pilot, 40px);
   height: var(--pilot, 40px);
+}
+
+/* ── el cristal de la recreativa ────────────────────────────────
+   Scanlines finas y viñeta suave sobre TODA la página —el mismo
+   cristal del selector de modos, extendido—. Estático, sin parpadeo:
+   pasar sin movimiento lo deja igual. Va por encima de todo (también
+   de la cabecera fija) y no toca el puntero. Sutil a propósito: se
+   tiene que notar en los fondos y apenas en el texto. */
+.crt-glass {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 65%, rgb(0 0 0 / 0.4) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgb(0 0 0 / 0.16) 2px 3px
+    );
 }
 
 /* ── arranque y entrada ───────────────────────────────────────

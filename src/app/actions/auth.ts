@@ -269,16 +269,15 @@ export async function registerAction(
 }
 
 /**
- * Cierra sesión y devuelve al piloto al login.
+ * Cierra sesión y devuelve al piloto a la portada.
  *
- * A `/signin` y no a la portada porque el cambio tiene que verse: caer
- * en la portada deja al usuario sin ninguna señal de que su sesión se
- * fue, y lo más probable es que piense que el botón no funcionó.
- * Volver a entrar es una segunda pulsación y ya está en la pantalla
- * adecuada.
+ * A `/` y no a `/signin`: la portada es el menú (jugar, invitado,
+ * crear cuenta) y sin sesión enseña su cara de invitada —dock con
+ * persona, PLAY pidiendo entrada—, que es señal bastante de que la
+ * sesión se fue.
  */
 export async function signOutAction(): Promise<void> {
   await destroySession();
 
-  redirect("/signin");
+  redirect("/");
 }
