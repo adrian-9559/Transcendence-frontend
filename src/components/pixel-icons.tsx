@@ -25,27 +25,26 @@ function Pixel({
   );
 }
 
-/** El juego: un cohete grande de morro, ojo de buey recortado al
-    fondo, aletas anchas y llama con núcleo. Dibujado aquí porque el
-    set no trae cohete: rejilla de 24 y su mismo lenguaje para que no
-    desentone. Todo a una tinta —el naranja llega con el hover, como
-    los demás toques—. */
+/** El juego: un cohete de trazo grueso. Dibujado aquí porque el set
+    no trae cohete, pero con su regla de oro: nada por debajo de dos
+    píxeles —a 20px de muestra, el detalle de uno funde en mancha y
+    por eso la versión anterior se leía como un icono mal hecho—.
+    Todo a una tinta: el naranja llega con la cercanía, como los
+    demás toques. */
 export function RocketIcon({ size = 20 }: { size?: number }) {
   return (
     <Pixel size={size}>
-      <rect x="11" y="1" width="2" height="1" />
-      <rect x="10" y="2" width="4" height="1" />
-      <rect x="9" y="3" width="6" height="2" />
-      <rect x="9" y="5" width="6" height="6" />
-      <rect x="9" y="11" width="6" height="1" />
-      <rect x="5" y="10" width="4" height="5" />
-      <rect x="15" y="10" width="4" height="5" />
-      <rect x="10" y="12" width="4" height="2" />
-      <rect x="10" y="5" width="4" height="4" fill="var(--color-void)" />
-      <rect x="11" y="14" width="2" height="4" />
-      <rect x="11" y="18" width="2" height="1" />
-      <rect x="9" y="15" width="1" height="2" />
-      <rect x="14" y="15" width="1" height="2" />
+      <rect x="10" y="2" width="4" height="2" />
+      <rect x="9" y="4" width="6" height="2" />
+      <rect x="9" y="6" width="6" height="8" />
+      <rect x="9" y="8" width="6" height="2" fill="var(--color-void)" />
+      <rect x="5" y="11" width="4" height="4" />
+      <rect x="15" y="11" width="4" height="4" />
+      <rect x="10" y="13" width="4" height="2" />
+      <rect x="11" y="16" width="2" height="3" />
+      <rect x="11" y="19" width="2" height="1" />
+      <rect x="9" y="17" width="2" height="2" />
+      <rect x="13" y="17" width="2" height="2" />
     </Pixel>
   );
 }
