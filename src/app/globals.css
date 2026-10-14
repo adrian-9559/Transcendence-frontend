@@ -57,6 +57,14 @@ html[data-theme="magenta"] {
   --color-vector-line: #3c0a30;
 }
 
+html[data-theme="sky"] {
+  --shadow-rgb: 34 229 255;
+  --color-neon: #22e5ff;
+  --color-neon-soft: #8df4ff;
+  --color-neon-deep: #06414f;
+  --color-vector-line: #0e333c;
+}
+
 html[data-theme="lime"] {
   --shadow-rgb: 77 255 77;
   --color-neon: #4dff4d;
@@ -201,7 +209,7 @@ body {
 }
 
 /* ── las tarjetas que se eligen ───────────────────────────────
-   Dos usos con la misma cara: los siete acentos de COLOR DE TEMA y
+   Dos usos con la misma cara: los ocho acentos de COLOR DE TEMA y
    cada opción de FORMA y OJOS.
 
    Cada tarjeta se ilumina con `--sw`, que por defecto es el acento

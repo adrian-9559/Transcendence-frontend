@@ -1,6 +1,7 @@
 export type ThemeId =
   | "cyan"
   | "magenta"
+  | "sky"
   | "lime"
   | "amber"
   | "crimson"
@@ -42,6 +43,18 @@ export const themes: Theme[] = [
     soft: "#ffa8f0",
     deep: "#4a0739",
     line: "#3c0a30",
+  },
+  /* Cian en tercera posición. OJO: el `id` sigue siendo "sky" porque
+     el backend valida con sus enums escritos a mano — cambiarlo a
+     "cyan" chocaría con el MONO y devolvería 400 al guardar. La
+     etiqueta y el color sí son cian. */
+  {
+    id: "sky",
+    label: "CYAN",
+    neon: "#22e5ff",
+    soft: "#8df4ff",
+    deep: "#06414f",
+    line: "#0e333c",
   },
   {
     id: "lime",
