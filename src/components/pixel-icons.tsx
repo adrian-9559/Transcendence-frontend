@@ -56,6 +56,19 @@ export function FriendsIcon({ size = 20 }: { size?: number }) {
   );
 }
 
+/** El chat: un bocadillo con la cola abajo a la derecha. Se dibuja a
+    mano y no sale del set porque el del set trae la cola al revés y
+    aquí lo que importa es que se lea junto a los dos bustos de los
+    amigos, que es justo lo que distingue una marca de la otra. */
+export function ChatIcon({ size = 20 }: { size?: number }) {
+  return (
+    <Pixel size={size}>
+      <path d="M4 2h16v2H4zM2 4h2v12H2zM20 4h2v12h-2zM4 14h16v2H4zM4 16h4v2H4zM6 18h2v2H6zM8 20h2v2H8z" />
+      <path d="M6 6h10v2H6zM6 10h6v2H6z" />
+    </Pixel>
+  );
+}
+
 /** El invitado: un busto solo, la cara que aún no sigue al cursor. */
 export function PersonIcon({ size = 20 }: { size?: number }) {
   return (
