@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  ChatIcon,
   FriendsIcon,
   GamepadIcon,
   PersonIcon,
@@ -19,12 +20,13 @@ type Item = { key: string; label: string; href: string; icon: ReactNode };
    encienden al ACERCARSE, no solo encima —con la misma caída que la
    lupa, para que el color llegue con el cursor—. La sección activa
    arde entera. El ojo no toca: sus colores son la cara de la cuenta.
-   Mando naranja fuego, copa oro pickup, amigos verde en línea,
-   ajustes violeta sistema. */
+   Mando naranja fuego, copa oro pickup, amigos verde en línea, chat
+   azul clarity, ajustes violeta sistema. */
 const MARK_TOUCH: Record<string, [number, number, number]> = {
   game: [0xff, 0x7a, 0x1a],
   leaderboard: [0xff, 0xd2, 0x1f],
   friends: [0x4d, 0xff, 0x4d],
+  chat: [0x5c, 0xd2, 0xff],
   settings: [0x9d, 0x4d, 0xff],
 };
 
@@ -97,7 +99,11 @@ function useDockItems(): Item[] {
        el icono no cambia con ella: no hay dos marcas para friends, hay
        una, y quien no tenga sesión es alguien a quien el proxy se lleva
        al login. La cuenta sí cambia —abrirla es una elección—; esto no. */
-    { key: "friends", label: "Friends", href: "/chat", icon: <FriendsIcon size={20} /> },
+    { key: "friends", label: "Friends", href: "/friends", icon: <FriendsIcon size={20} /> },
+    /* El chat era la fila de los amigos: /friends era la gestión —buscar,
+       aceptar, quitar— y detrás de esa fila estaba la conversación. Ahora
+       que son dos rutas, son dos marcas, y cada una lleva a la suya. */
+    { key: "chat", label: "Chat", href: "/chat", icon: <ChatIcon size={20} /> },
     { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
   ];
 }
