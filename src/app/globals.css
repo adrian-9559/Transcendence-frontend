@@ -31,17 +31,7 @@
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
   --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
-  --font-type: var(--font-vt323), ui-monospace, monospace;
-}
-
-/* Contenido en píxel con caja real: lo que se escribe o se lee tal
-   cual (campos, descripciones, contadores). Clase plana a propósito:
-   sin capa, para que gane siempre a la familia del `.hud` cuando van
-   juntos. Con su antialias de serie: el trazo fino del terminal se
-   deshace en píxeles sueltos sin él. */
-.pixel-type {
-  font-family: var(--font-type);
-  letter-spacing: 0.05em;
+  --font-pixel-case: var(--font-press-start-2p), ui-monospace, monospace;
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
@@ -172,6 +162,19 @@ body {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 700;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+/* Pixel con caja real (mayúsculas y minúsculas): para inputs, nombres,
+   chat —donde importa distinguir Test.User de test.user—. Press Start 2P
+   tiene glifos minúsculos propios; Silkscreen no. */
+@utility pixel-case {
+  font-family: var(--font-pixel-case);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
+  font-weight: 400;
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
