@@ -94,7 +94,7 @@ export function Leaderboard() {
                   >
                     {String(index + 1).padStart(2, "0")}
                   </td>
-                  <td className="hud px-4 py-3">
+                  <td className="pixel-case px-4 py-3">
                     <span className="flex items-center gap-3">
                       <span
                         className="pilot-mark"
@@ -108,7 +108,7 @@ export function Leaderboard() {
                           idle
                         />
                       </span>
-                      <span className={isYou ? "glow-text" : "text-vector"}>
+                      <span className={isYou ? "glow-text" : "text-vector"} style={{ fontFamily: 'var(--font-pixel-case)' }}>
                         {entry.pilot}
                         {isYou ? " (YOU)" : ""}
                       </span>

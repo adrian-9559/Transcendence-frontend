@@ -296,7 +296,7 @@ export function Friends() {
                saber cuál de las dos es la equivocada. */
             maxLength={MAX_CHARS}
             aria-busy={searching}
-            className="hud w-full border border-vector-line bg-transparent py-2.5 pr-3 pl-9 text-[0.8125rem] tracking-normal text-vector normal-case outline-none placeholder:text-vector-off focus:border-neon/60"
+            className="pixel-case w-full border border-vector-line bg-transparent py-2.5 pr-3 pl-9 text-vector normal-case outline-none placeholder:text-vector-off focus:border-neon/60"
           />
         </div>
 
@@ -418,7 +418,7 @@ export function Friends() {
           <div className="flex flex-col items-center gap-3 py-10 text-center">
             <UserPlus size={26} className="text-vector-off" aria-hidden />
             <p className="hud text-vector-dim">NO FRIENDS YET</p>
-            <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+            <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
               Search for a pilot above and send them a request. The chat opens up as soon
               as they accept.
             </p>
@@ -510,7 +510,7 @@ function ResultRow({
       <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={38} />
 
       <div className="min-w-0 flex-1">
-        <p className="hud truncate text-vector">{pilot.name}</p>
+        <p className="pixel-case truncate text-vector">{pilot.name}</p>
         {RELATION_LABEL[relation] && (
           <p className="hud mt-0.5 text-[0.625rem] text-vector-mid">
             {RELATION_LABEL[relation]}

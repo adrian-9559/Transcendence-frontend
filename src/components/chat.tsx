@@ -417,8 +417,8 @@ export function Chat() {
   }, []);
 
   const composerClass =
-    "hud w-full resize-none bg-transparent px-3 py-2.5 text-[0.8125rem] " +
-    "leading-relaxed tracking-normal text-vector normal-case outline-none " +
+    "pixel-case w-full resize-none bg-transparent px-3 py-2.5 " +
+    "leading-relaxed text-vector normal-case outline-none " +
     "placeholder:text-vector-off";
 
   /* El contador del compositor. `trim()` y no `length` a propósito: lo
@@ -474,7 +474,7 @@ export function Chat() {
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
               <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
-              <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+<p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
                 The chat is between friends. Add one from the friends screen and the
                 conversation shows up here.
               </p>
@@ -516,7 +516,7 @@ export function Chat() {
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
                           <span
-                            className={`hud truncate ${
+                            className={`pixel-case truncate ${
                               pending > 0 ? "text-vector" : "text-vector-dim"
                             }`}
                           >
@@ -530,7 +530,7 @@ export function Chat() {
                         <span className="mt-1 flex items-center gap-2">
                           {last ? (
                             <span
-                              className={`hud truncate text-[0.8125rem] font-normal normal-case tracking-normal ${
+                              className={`pixel-case font-normal normal-case tracking-normal truncate ${
                                 last.author === me ? "text-vector-mid" : "text-vector-off"
                               }`}
                             >
@@ -538,7 +538,7 @@ export function Chat() {
                               {last.text}
                             </span>
                           ) : (
-                            <span className="hud text-[0.8125rem] font-normal normal-case tracking-normal text-vector-off">
+                            <span className="pixel-case font-normal normal-case tracking-normal text-vector-off truncate">
                               NO MESSAGES YET
                             </span>
                           )}
@@ -593,7 +593,7 @@ export function Chat() {
               />
 
               <div className="min-w-0 flex-1">
-                <h2 className="hud truncate text-vector">{open.peer.name}</h2>
+                <h2 className="pixel-case font-semibold truncate text-vector">{open.peer.name}</h2>
                 <p className="hud mt-0.5 text-[0.625rem] text-vector-mid">
                   {/* El estado del socket y la presencia del otro piloto
                       son dos cosas distintas y no se mezclan: el socket
@@ -631,7 +631,7 @@ export function Chat() {
                   <p className="hud text-vector-dim">
                     NO MESSAGES WITH {open.peer.name} YET
                   </p>
-                  <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+<p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
                     Say something. The first message is the one that opens the channel.
                   </p>
                 </div>

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Rajdhani, Silkscreen } from "next/font/google";
+import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
@@ -22,6 +22,17 @@ const pixel = Silkscreen({
   subsets: ["latin"],
   variable: "--font-silkscreen",
 });
+
+/* Pixel con caja real (mayúsculas y minúsculas): para lo que se
+   escribe y se lee tal cual (campos, nombres, chat). Press Start 2P
+   tiene glifos minúsculos de verdad, a diferencia de Silkscreen. */
+const pixelCase = Press_Start_2P({
+  weight: ["400"],
+  subsets: ["latin"],
+  variable: "--font-press-start-2p",
+});
+
+
 
 export const metadata: Metadata = {
   title: "LUNAR LANDER — VECTOR EDITION",
@@ -48,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // desajuste de atributos en <html>.
     <html
       lang="en"
-      className={`${vector.variable} ${pixel.variable} h-full antialiased`}
+      className={`${vector.variable} ${pixel.variable} ${pixelCase.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
