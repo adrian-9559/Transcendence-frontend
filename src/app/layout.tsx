@@ -3,6 +3,7 @@ import { Rajdhani, Silkscreen } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
+import { ChatWidget } from "@/components/chat-widget";
 import { SiteHeader } from "@/components/site-header";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
@@ -71,6 +72,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SettingsProvider>
             <SiteHeader />
             {children}
+            {/* El círculo va DENTRO del provider de ajustes y no fuera
+                por cambiar una cosa: se lee como que solo necesita la
+                sesión, pero sus filas pintan avatares y un `PilotMark`
+                es un `Watcher`, que lee la forma de ojo y su color del
+                store de ajustes. Fuera de aquí, abrir el panel era un
+                «useSettings debe usarse dentro de <SettingsProvider>». */}
+            <ChatWidget />
           </SettingsProvider>
         </AuthProvider>
       </body>

@@ -16,6 +16,7 @@ import {
   type Message,
   type SocketStatus,
 } from "@/lib/chat";
+import { dayLine, stamp } from "@/lib/chat-time";
 import { useAuth } from "@/components/auth-provider";
 
 /**
@@ -37,45 +38,10 @@ import { useAuth } from "@/components/auth-provider";
  */
 
 /* ── las horas ───────────────────────────────────────────────
-   `Intl` y no `toLocaleTimeString` en la plantilla: el formateador
-   se construye una vez y se reutiliza. Construirlo por mensaje en un
-   hilo de doscientos es trabajo tirado —y con `Intl` el coste de
-   construir uno es de orden de milisegundos—, y aquí la columna de
-   horas es exactamente el sitio donde se nota. */
-const clock = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-const day = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-});
-
-/** Medianoche de hoy, en milisegundos. El origen de «¿es de hoy?». */
-function today(): number {
-  return new Date().setHours(0, 0, 0, 0);
-}
-
-/** `hh:mm`. En la lista, el día en vez de la hora si ya no es de hoy. */
-function stamp(at: number, brief = false): string {
-  if (!at) return "";
-
-  return at >= today() || !brief
-    ? clock.format(at)
-    : day.format(at).toUpperCase();
-}
-
-/** La línea que separa un día de otro dentro del hilo. */
-function dayLine(at: number): string {
-  const start = new Date(at).setHours(0, 0, 0, 0);
-  const diff = Math.round((today() - start) / 86_400_000);
-
-  if (diff <= 0) return "HOY";
-  if (diff === 1) return "AYER";
-
-  return day.format(at).toUpperCase();
-}
+   Los formateadores y las dos reglas que los usan —la hora si el
+   mensaje es de hoy, el día si es de otro— viven en `lib/chat-time`,
+   porque el widget de la esquina los pinta igual y dos respuestas
+   para «¿cuándo fue esto?» en el mismo proyecto es una de más. */
 
 /* ══ ESTILOS ═════════════════════════════════════════════════
    Los tres bloques son clases suyas en vez de utilidades de
