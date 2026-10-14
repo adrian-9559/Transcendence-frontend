@@ -57,8 +57,9 @@ const NONE: ReadonlyMap<string, number> = new Map();
 /** Un mensaje más para quien lo ha mandado.
 
     Lo que llega por el socket son mensajes, no conversaciones, así que
-    la cuenta va por mensajes: cuatro seguidos de la misma persona son
-    un 4 en el globo y no un 1. Mutar el mapa recibido no vale —el
+    la cuenta va por mensajes aunque el globo no los sume: cuatro
+    seguidos de la misma persona son un 4 en la fila de ese chat y UN
+    solo chat nuevo en la insignia. Mutar el mapa recibido no vale —el
     estado de React se compara por referencia—, de ahí la copia. */
 function bump(seen: ReadonlyMap<string, number>, id: string): Map<string, number> {
   const next = new Map(seen);
@@ -123,11 +124,19 @@ function Orb() {
      carga. */
   const [rows, setRows] = useState<Conversation[] | null>(null);
 
-  /* Los mensajes que han llegado de cada chat desde la última vez que se
-     miró. Un mapa y no un conjunto porque la insignia cuenta MENSAJES:
-     lo que enciende el globo es que ha entrado algo, y cuatro seguidos
-     del mismo son cuatro cosas que aún no has visto, no una. */
+  /* Lo que ha llegado de cada chat desde la última vez que se miró la
+     lista. Un mapa y no un conjunto porque lo que se cuenta son
+     mensajes: cinco seguidos del mismo son un 5 en su fila, y un solo
+     chat nuevo para el globo. */
   const [unread, setUnread] = useState<ReadonlyMap<string, number>>(NONE);
+
+  /* El mismo recuento, congelado, para las filas del panel.
+     Sin este segundo mapa, abrir el panel vaciaría el primero —mirar
+     la lista ES ver lo que ha llegado— y el contador de cada
+     conversación no podría enseñar nunca nada. Aquí lo que se congela
+     es lo que había al abrir, y lo que llegue con el panel abierto se
+     le suma en los dos sitios. */
+  const [shown, setShown] = useState<ReadonlyMap<string, number>>(NONE);
 
   /* ── la lista, al abrir ──────────────────────────────────────
      No al montar. El widget está en todas las páginas y la mayoría de
@@ -183,7 +192,13 @@ function Orb() {
           .sort((a, b) => (b.lastMessage?.sentAt ?? 0) - (a.lastMessage?.sentAt ?? 0));
       });
 
+      /* Los dos mapas, y no solo el del globo: si el panel está
+         abierto, lo que acaba de llegar tiene que verse en su fila al
+         instante, y es la fila la que se está leyendo. Lo que se acumule
+         aquí con el panel cerrado no estorba a nadie, porque al abrir
+         `shown` se sobrescribe con lo que hubiera. */
       setUnread((all) => bump(all, message.author));
+      setShown((all) => bump(all, message.author));
     });
   }, []);
 
@@ -207,10 +222,19 @@ function Orb() {
     if (restoreFocus) orb.current?.focus();
   }, []);
 
+  /* Abrir, en cambio, NO borra nada: lo que había sin mirar pasa a ser
+     lo que enseñan las filas. Es el reparto de los dos contadores —el
+     globo cuenta chats y la fila cuenta mensajes—, y es la razón de que
+     sean dos mapas y no uno: si el único se apagara al abrir, la lista
+     llegaría siempre a cero y el contador de cada fila no podría
+     enseñar nunca nada distinto de un 0, que es un contador que no
+     cuenta. `shown` no se vacía al cerrar porque al siguiente abrir lo
+     sobrescribe entero. */
   const show = useCallback(() => {
-    setOpenedOn(pathname);
+    setShown(unread);
     setUnread(NONE);
-  }, [pathname]);
+    setOpenedOn(pathname);
+  }, [pathname, unread]);
 
   useEffect(() => {
     if (!open) return;
@@ -232,16 +256,21 @@ function Orb() {
     };
   }, [open, close]);
 
+  /* Los dos botones del pie también cierran el panel, así que apagan la
+     insignia por el mismo motivo que `close`: la lista se ha visto. */
   const go = (href: string) => {
     setOpenedOn(null);
+    setUnread(NONE);
     router.push(href);
   };
 
-  /* Lo que va en la insignia: la SUMA, y no el número de chats con
-     algo nuevo. La cuenta es de mensajes porque eso es lo que ha
-     entrado; el número de conversaciones era un resumen de más, y
-     además mentía: con cinco mensajes de uno solo el globo decía 1. */
-  const pending = [...unread.values()].reduce((total, count) => total + count, 0);
+  /* Lo que va en la insignia: el número de CHATS que tienen algo sin
+     mirar, no la suma de sus mensajes. Lo que se pregunta al ver un
+     globo en la esquina de cualquier página es «¿hay algo?», y eso lo
+     responde un 1 aunque hayan entrado veinte mensajes del mismo sitio.
+     Cuántos son es ya una pregunta de la lista, y ahí la respuesta
+     está a un clic, en la fila de cada conversación. */
+  const pending = [...unread.values()].reduce((total, count) => total + (count > 0 ? 1 : 0), 0);
 
   return (
     <div className="cw-dock" ref={dock}>
@@ -304,10 +333,14 @@ function Orb() {
               <ul className="divide-y divide-vector-line">
                 {rows.map((conversation) => {
                   const last = conversation.lastMessage;
-                  /* La fila se enciende por tener mensajes, no por la
-                     cantidad: aquí lo que se marca es «esto es nuevo»,
-                     y cuántos son lo dice el globo. */
-                  const isNew = (unread.get(conversation.id) ?? 0) > 0;
+                  /* Lo que la fila dice son MENSAJES, que es lo que aquí
+                     se puede perder: en el globo el número es de chats,
+                     y este es el sitio donde «cuánto se me ha perdido»
+                     tiene sentido. Sale de `shown` y no de `unread`
+                     porque `unread` ya está apagado con el panel
+                     abierto —lo que se mira, se ha mirado—. */
+                  const missed = shown.get(conversation.id) ?? 0;
+                  const isNew = missed > 0;
 
                   return (
                     <li key={conversation.id}>
@@ -318,8 +351,14 @@ function Orb() {
                         /* `aria-label` con lo que hay que oír, no con lo
                            que se ve: la fila enseña un fragmento del
                            mensaje y quien navega con lector de pantalla
-                           necesita saber a QUIÉN lleva. */
-                        aria-label={`Open the conversation with ${conversation.peer.name}`}
+                           necesita saber a QUIÉN lleva —y cuántos
+                           mensajes sin ver se dice aquí, porque el
+                           nombre del botón tapa el contenido. */
+                        aria-label={`Open the conversation with ${conversation.peer.name}${
+                          isNew
+                            ? ` — ${missed} unread ${missed === 1 ? "message" : "messages"}`
+                            : ""
+                        }`}
                       >
                         <PilotMark
                           avatar={conversation.peer.avatar}
@@ -335,31 +374,40 @@ function Orb() {
                           >
                             {conversation.peer.name}
                           </span>
-                          <span className="mt-1 flex items-center gap-2">
-                            <span
-                              className={`hud truncate text-[0.8125rem] font-normal normal-case tracking-normal ${
-                                isNew
-                                  ? "text-vector"
-                                  : last?.author === me
-                                    ? "text-vector-mid"
-                                    : "text-vector-off"
-                              }`}
-                            >
-                              {last ? (
-                                <>
-                                  {last.author === me && "YOU: "}
-                                  {last.text}
-                                </>
-                              ) : (
-                                "NO MESSAGES YET"
-                              )}
-                            </span>
-                            {isNew && <span className="cw-mark ml-auto shrink-0" aria-hidden />}
+                          <span
+                            className={`hud mt-1 block truncate text-[0.8125rem] font-normal normal-case tracking-normal ${
+                              isNew
+                                ? "text-vector"
+                                : last?.author === me
+                                  ? "text-vector-mid"
+                                  : "text-vector-off"
+                            }`}
+                          >
+                            {last ? (
+                              <>
+                                {last.author === me && "YOU: "}
+                                {last.text}
+                              </>
+                            ) : (
+                              "NO MESSAGES YET"
+                            )}
                           </span>
                         </span>
 
-                        <span className="hud shrink-0 text-[0.5625rem] text-vector-off">
-                          {last ? stamp(last.sentAt, true) : ""}
+                        {/* Cuenta y hora apiladas en la derecha: el número
+                            manda, y así no le quita sitio al fragmento
+                            del mensaje, que es lo que se lee de verdad
+                            para decidir si se abre o no. */}
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          {isNew && (
+                            <span className="cw-count" aria-hidden>
+                              {missed > 99 ? "99+" : String(missed)}
+                            </span>
+                          )}
+
+                          <span className="hud text-[0.5625rem] text-vector-off">
+                            {last ? stamp(last.sentAt, true) : ""}
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -405,7 +453,7 @@ function Orb() {
           open
             ? "Close chat"
             : pending > 0
-              ? `Open chat — ${pending} new ${pending === 1 ? "message" : "messages"}`
+              ? `Open chat — ${pending} ${pending === 1 ? "conversation" : "conversations"} with new messages`
               : "Open chat"
         }
         aria-expanded={open}
@@ -426,8 +474,11 @@ function Orb() {
         )}
 
         {pending > 0 && !open && (
+          /* Sin tope de «9+» aquí, que sí lleva la fila: son chats, no
+             mensajes, y una conversación de más sigue siendo una
+             conversación más que se puede abrir. */
           <span className="cw-badge" aria-hidden>
-            {pending > 9 ? "9+" : String(pending)}
+            {String(pending)}
           </span>
         )}
       </button>

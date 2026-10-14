@@ -1889,8 +1889,10 @@ html[data-motion="reduced"] .hero-cross {
   }
 }
 
-/* La insignia: cuántos mensajes sin mirar. En acento sobre el vacío,
-   que es la combinación de más contraste que hay en la página. */
+/* La insignia: cuántos chats tienen algo sin mirar. En acento sobre el
+   vacío, que es la combinación de más contraste que hay en la página.
+   Sin tope de dos cifras, y por el motivo que dice el componente: aquí
+   lo que se cuenta son conversaciones, no mensajes. */
 .cw-badge {
   position: absolute;
   top: -4px;
@@ -1932,15 +1934,24 @@ html[data-motion="reduced"] .hero-cross {
   opacity: 1;
 }
 
-/* El punto de lo no leído dentro de la fila. */
-.cw-mark {
-  display: block;
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
+/* La cuenta de lo no leído DENTRO de la fila: cuántos mensajes de ESTA
+   conversación. Una píldora con el número y no un punto, porque el
+   punto era del globo entero y aquí ya no se trata de «hay algo» sino
+   de cuánto: un mensaje y veinte no se ven igual, y por eso no pueden
+   pintarse igual. */
+.cw-count {
+  display: grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
   background: var(--color-neon);
-  box-shadow: 0 0 8px var(--glow-strong);
+  color: var(--color-void);
+  font-family: var(--font-pixel);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* Sin movimiento no hay halo ni entrada: el círculo sale quieto y el
