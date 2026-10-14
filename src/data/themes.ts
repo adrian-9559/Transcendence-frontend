@@ -44,16 +44,17 @@ export const themes: Theme[] = [
     deep: "#4a0739",
     line: "#3c0a30",
   },
-  /* Celeste en tercera posición. OJO: es un `id` nuevo y el backend
-     valida con sus enums escritos a mano —hasta que lo añada allí,
-     guardarlo devuelve 400 y el puente responde 503. */
+  /* Cian en tercera posición. OJO: el `id` sigue siendo "sky" porque
+     el backend valida con sus enums escritos a mano — cambiarlo a
+     "cyan" chocaría con el MONO y devolvería 400 al guardar. La
+     etiqueta y el color sí son cian. */
   {
     id: "sky",
-    label: "SKY",
-    neon: "#38bdf8",
-    soft: "#a5e3ff",
-    deep: "#0b354e",
-    line: "#103c59",
+    label: "CYAN",
+    neon: "#22e5ff",
+    soft: "#8df4ff",
+    deep: "#06414f",
+    line: "#0e333c",
   },
   {
     id: "lime",
