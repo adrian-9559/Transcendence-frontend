@@ -1889,9 +1889,8 @@ html[data-motion="reduced"] .hero-cross {
   }
 }
 
-/* La insignia: cuántas conversaciones tienen algo nuevo. En acento
-   sobre el vacío, que es la combinación de más contraste que hay en
-   la página. */
+/* La insignia: cuántos mensajes sin mirar. En acento sobre el vacío,
+   que es la combinación de más contraste que hay en la página. */
 .cw-badge {
   position: absolute;
   top: -4px;

@@ -51,8 +51,21 @@ import { stamp } from "@/lib/chat-time";
  */
 
 /** Sin no leídos, con la referencia quieta: `setUnread(NONE)` sobre un
-    conjunto que ya estaba vacío no vuelve a pintar nada. */
-const NONE: ReadonlySet<string> = new Set();
+    mapa que ya estaba vacío no vuelve a pintar nada. */
+const NONE: ReadonlyMap<string, number> = new Map();
+
+/** Un mensaje más para quien lo ha mandado.
+
+    Lo que llega por el socket son mensajes, no conversaciones, así que
+    la cuenta va por mensajes: cuatro seguidos de la misma persona son
+    un 4 en el globo y no un 1. Mutar el mapa recibido no vale —el
+    estado de React se compara por referencia—, de ahí la copia. */
+function bump(seen: ReadonlyMap<string, number>, id: string): Map<string, number> {
+  const next = new Map(seen);
+  next.set(id, (seen.get(id) ?? 0) + 1);
+
+  return next;
+}
 
 /** Rutas donde el widget no se monta. */
 function hiddenOn(pathname: string): boolean {
@@ -110,11 +123,11 @@ function Orb() {
      carga. */
   const [rows, setRows] = useState<Conversation[] | null>(null);
 
-  /* Los chats con algo nuevo desde la última vez que se miró. Un
-     conjunto y no un número porque la insignia cuenta CONVERSACIONES
-     y no mensajes: cuatro mensajes seguidos de golpe son un globo
-     lleno y cuatro burbujas apiladas encima de la página. */
-  const [unread, setUnread] = useState<ReadonlySet<string>>(NONE);
+  /* Los mensajes que han llegado de cada chat desde la última vez que se
+     miró. Un mapa y no un conjunto porque la insignia cuenta MENSAJES:
+     lo que enciende el globo es que ha entrado algo, y cuatro seguidos
+     del mismo son cuatro cosas que aún no has visto, no una. */
+  const [unread, setUnread] = useState<ReadonlyMap<string, number>>(NONE);
 
   /* ── la lista, al abrir ──────────────────────────────────────
      No al montar. El widget está en todas las páginas y la mayoría de
@@ -170,7 +183,7 @@ function Orb() {
           .sort((a, b) => (b.lastMessage?.sentAt ?? 0) - (a.lastMessage?.sentAt ?? 0));
       });
 
-      setUnread((all) => new Set(all).add(message.author));
+      setUnread((all) => bump(all, message.author));
     });
   }, []);
 
@@ -224,7 +237,11 @@ function Orb() {
     router.push(href);
   };
 
-  const pending = unread.size;
+  /* Lo que va en la insignia: la SUMA, y no el número de chats con
+     algo nuevo. La cuenta es de mensajes porque eso es lo que ha
+     entrado; el número de conversaciones era un resumen de más, y
+     además mentía: con cinco mensajes de uno solo el globo decía 1. */
+  const pending = [...unread.values()].reduce((total, count) => total + count, 0);
 
   return (
     <div className="cw-dock" ref={dock}>
@@ -287,7 +304,10 @@ function Orb() {
               <ul className="divide-y divide-vector-line">
                 {rows.map((conversation) => {
                   const last = conversation.lastMessage;
-                  const isNew = unread.has(conversation.id);
+                  /* La fila se enciende por tener mensajes, no por la
+                     cantidad: aquí lo que se marca es «esto es nuevo»,
+                     y cuántos son lo dice el globo. */
+                  const isNew = (unread.get(conversation.id) ?? 0) > 0;
 
                   return (
                     <li key={conversation.id}>
@@ -385,7 +405,7 @@ function Orb() {
           open
             ? "Close chat"
             : pending > 0
-              ? `Open chat — ${pending} new`
+              ? `Open chat — ${pending} new ${pending === 1 ? "message" : "messages"}`
               : "Open chat"
         }
         aria-expanded={open}
