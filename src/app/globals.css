@@ -1766,3 +1766,220 @@ html[data-motion="reduced"] .hero-lander {
 html[data-motion="reduced"] .hero-cross {
   animation: none;
 }
+
+/* ══ el widget de la esquina ═══════════════════════════════════
+   El botón flotante que casi todas las webs llevan abajo a la
+   derecha, aquí con el material del proyecto: pelo de vector sobre
+   el vacío, acento en el borde y un halo que late mientras está
+   cerrado. Va por DEBAJO del cristal (`z-index: 60`) para que las
+   scanlines lo cubran igual que a todo lo demás. */
+.cw-dock {
+  position: fixed;
+  right: 1rem;
+  /* El margen de segurança del móvil entra en la cuenta: en un
+     teléfono con los bordes redondeados, 1rem de hueco se queda a
+     media pantalla del botón de inicio. */
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .cw-dock {
+    right: 1.75rem;
+    bottom: calc(1.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* El panel. A diferencia de los demás paneles del proyecto, este
+   flota SOBRE el contenido, así que necesita un fondo casi opaco:
+   los paneles de dentro de la página pueden ser transparentes porque
+   no hay nada detrás, y aquí sí. */
+.cw-panel {
+  display: flex;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: min(26rem, 58svh);
+  flex-direction: column;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-void) 94%, var(--color-neon));
+  border: 1px solid var(--color-vector-line);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-neon) 14%, transparent),
+    0 22px 50px -24px rgb(0 0 0 / 0.95),
+    0 0 30px -12px var(--glow-soft);
+  animation: cw-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes cw-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* El scroll del panel no se lleva el de la página detrás, por lo
+   mismo que la lista del chat: el dedo que recorre las últimas
+   conversaciones acabaría empujando la pantalla entera. */
+.cw-list {
+  overscroll-behavior: contain;
+}
+
+/* El círculo. Sin `overflow: hidden` a propósito: el halo y el rótulo
+   se salen de su caja, y recortarlos sería justo lo que los
+   escondería. */
+.cw-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--color-neon);
+  background: color-mix(in oklab, var(--color-neon) 10%, var(--color-void));
+  border: 1px solid color-mix(in oklab, var(--color-neon) 45%, transparent);
+  box-shadow:
+    0 0 20px -6px var(--glow-mid),
+    inset 0 0 14px -8px var(--glow-soft);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    transform 160ms ease;
+}
+
+.cw-orb:hover,
+.cw-orb:focus-visible {
+  background: color-mix(in oklab, var(--color-neon) 20%, var(--color-void));
+  border-color: var(--color-neon);
+}
+
+.cw-orb:active {
+  transform: scale(0.94);
+}
+
+/* El anillo que late alrededor. Va por detrás de la insignia, que es
+   la que se lee primero cuando hay algo nuevo. */
+.cw-halo {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--color-neon);
+  opacity: 0;
+  pointer-events: none;
+  animation: cw-pulse 2.8s ease-out infinite;
+}
+
+@keyframes cw-pulse {
+  0% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* La insignia: cuántas conversaciones tienen algo nuevo. En acento
+   sobre el vacío, que es la combinación de más contraste que hay en
+   la página. */
+.cw-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-neon);
+  color: var(--color-void);
+  font-family: var(--font-pixel);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 12px -2px var(--glow-strong);
+}
+
+/* El rótulo, como los del dock: el nombre de la marca aparece al
+   pasar por encima o al enfocarla, y solo entonces. */
+.cw-tip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--color-vector);
+  text-shadow:
+    0 0 5px var(--glow-mid),
+    0 0 18px var(--glow-soft);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.cw-orb:hover .cw-tip,
+.cw-orb:focus-visible .cw-tip {
+  opacity: 1;
+}
+
+/* El punto de lo no leído dentro de la fila. */
+.cw-mark {
+  display: block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-neon);
+  box-shadow: 0 0 8px var(--glow-strong);
+}
+
+/* Sin movimiento no hay halo ni entrada: el círculo sale quieto y el
+   anillo se queda como un aro fijo, que dice lo mismo sin latir. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-panel {
+    animation: none;
+  }
+
+  .cw-halo {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .cw-orb,
+  .cw-tip {
+    transition: none;
+  }
+
+  .cw-orb:active {
+    transform: none;
+  }
+}
+
+html[data-motion="reduced"] .cw-panel {
+  animation: none;
+}
+
+html[data-motion="reduced"] .cw-halo {
+  animation: none;
+  opacity: 0.45;
+}
+
+html[data-motion="reduced"] .cw-orb,
+html[data-motion="reduced"] .cw-tip {
+  transition: none;
+}
+
+html[data-motion="reduced"] .cw-orb:active {
+  transform: none;
+}
