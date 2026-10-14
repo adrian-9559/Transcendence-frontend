@@ -11,6 +11,7 @@ import {
   loadCircle,
   searchPilots,
   type Circle,
+  type SearchResult,
 } from "@/lib/friends";
 import type { Pilot } from "@/lib/social-wire";
 
@@ -32,11 +33,18 @@ import type { Pilot } from "@/lib/social-wire";
  * retardo es de 300 ms, que es lo que tarda una mano en dejar de
  * escribir una palabra, no lo que tarda una máquina.
  *
- * ── Y POR QUÉ DICE QUE NO ESTÁ DISPONIBLE ───────────────────────
- * Porque el backend no tiene ruta de búsqueda todavía —el contrato que
- * se le ha pedido está en `docs/BACKEND-PEDIDO.md`—, y un error genérico
- * haría pensar que se ha escrito mal el nombre de alguien que existe.
- * Lo que dice es la verdad: eso todavía no funciona.
+ * ── Y POR QUÉ UN FALLO NO ES UNA LISTA VACÍA ───────────────────
+ * Porque son cosas distintas y confundirlas miente sobre el mundo. Una
+ * lista vacía dice «no hay nadie con ese nombre», y eso solo lo puede
+ * decir una búsqueda que ha funcionado. Si el backend devuelve un 500 o
+ * no hay red, lo que se sabe es que no se ha buscado, y decir «no hay
+ * nadie» es afirmar que tu amigo no está registrado cuando sí lo está.
+ *
+ * Pasó de verdad: `GET /api/users` daba 500 y la pantalla enseñaba
+ * «NOBODY WITH THAT NAME». El backend sigue roto —su ruta de búsqueda
+ * está cableada al handler de borrado de cuenta—, así que ahora lo que
+ * se ve es el fallo y un botón para reintentarlo. Cuando lo arreglen,
+ * esto ni se nota.
  */
 
 const EMPTY: Circle = { friends: [], incoming: [], outgoing: [] };
@@ -72,12 +80,22 @@ export function Friends() {
    * «estoy escribiendo otra cosa» de «esto ya no vale». Sin ella, un
    * resultado viejo se quedaría pintado debajo de un texto distinto,
    * que es la forma más confusa de tener un buscador roto.
+   *
+   * Lo que se guarda es el resultado COMPLETO —con su motivo si lo
+   * tuvo— y no solo la lista. Con la lista sola, un fallo y un «no hay
+   * nadie» son la misma cosa, y quien pinte no tiene manera de saber
+   * cuál de las dos acaba de pasar.
    */
   const [found, setFound] = useState<{
     query: string;
-    available: boolean;
-    users: Pilot[];
+    result: SearchResult;
   } | null>(null);
+
+  /* Cuántas veces se ha reintentado a mano, para que el botón de
+     reintentar pueda volver a lanzar la búsqueda. Va en el estado
+     porque la búsqueda es un efecto, y un efecto solo se relanza si
+     cambia algo de lo que depende. */
+  const [retries, setRetries] = useState(0);
 
   /* ── los amigos ─────────────────────────────────────────────
      Una vez al montar, con el mismo `live` del resto del proyecto: dos
@@ -138,32 +156,19 @@ export function Friends() {
     const run = ++pass.current;
 
     pending.current = setTimeout(() => {
-      void searchPilots(wanted).then(
-        (answer) => {
-          if (run !== pass.current) return;
+      /* `searchPilots` no rechaza: devuelve `failed` con su motivo, y
+         se guarda tal cual. Antes, el fallo se convertía aquí en una
+         lista vacía y la pantalla affirmaba «NOBODY WITH THAT NAME» sin
+         haber buscado. */
+      void searchPilots(wanted).then((result) => {
+        if (run !== pass.current) return;
 
-          setFound({
-            query: wanted,
-            available: answer.available,
-            users: answer.available ? answer.users : [],
-          });
-        },
-        () => {
-          if (run !== pass.current) return;
-
-          /* Un fallo de red se enseña como una lista vacía con su
-             «NOBODY WITH THAT NAME» de arriba. No es la mejor verdad —
-             lo honesto sería decir que no se pudo buscar— pero es la
-             única que no obliga a mantener un estado de error para una
-             pantalla cuyo único error posible es que la búsqueda entera
-             no se haya podido hacer. */
-          setFound({ query: wanted, available: true, users: [] });
-        },
-      );
+        setFound({ query: wanted, result });
+      });
     }, SEARCH_DELAY);
 
     return () => clearTimeout(pending.current);
-  }, [term]);
+  }, [term, retries]);
 
   const query = term.trim();
 
@@ -172,6 +177,12 @@ export function Friends() {
      una sola comparación, y es la que hace que el rótulo de «buscando»
      aparezca mientras se escribe en vez de un rato después. */
   const searching = query.length >= MIN_CHARS && found?.query !== query;
+
+  /* Lo que se sabe de la consulta ACTUAL. El `query` se compara otra vez
+     aquí y no solo para `searching`: mientras hay una búsqueda en vuelo
+     esto es `null`, y así el error de la búsqueda anterior no sigue
+     puesto debajo de un texto que todavía no ha producido nada. */
+  const result = !searching && found?.query === query ? found.result : null;
 
   /* ── las acciones ─────────────────────────────────────────────
      Todas hacen lo mismo en el mejor caso: cambian la lista y la vuelven
@@ -224,8 +235,12 @@ export function Friends() {
   );
 
   /* Un piloto no puede buscarse a sí mismo —el backend lo rechaza con
-     un 400, pero la fila no tiene por qué llegar a ofrecerlo—. */
-  const listed = (found?.users ?? []).filter((pilot) => pilot.id !== me);
+     un 400, pero la fila no tiene por qué llegar a ofrecerlo—. Y solo
+     hay filas cuando la búsqueda ha DICHO que sí: de un fallo o de una
+     ruta que no existe no sale ninguna, y por eso `listed` sale de
+     `result.status === "ok"` y no de un `?? []` que mentiría igual. */
+  const listed =
+    result?.status === "ok" ? result.users.filter((pilot) => pilot.id !== me) : [];
   const known = new Set(
     [...(circle?.friends ?? []), ...(circle?.incoming ?? []), ...(circle?.outgoing ?? [])].map(
       (pilot) => pilot.id,
@@ -296,17 +311,38 @@ export function Friends() {
             <p className="hud mt-3 text-[0.625rem] text-vector-mid">SEARCHING…</p>
           )}
 
-          {/* El aviso de que la ruta todavía no existe va antes que
-              cualquier lista porque es lo que hay que saber antes de
-              mirar: sin él, una lista vacía debajo parecería «no hay
-              nadie con ese nombre», y eso no se puede afirmar. */}
-          {!searching && found?.available === false && (
+          {/* Los tres finales de una búsqueda, y solo uno de ellos puede
+              decir que no hay nadie con ese nombre: el que ha devuelto
+              filas de verdad. Los otros dos son fallos, y un fallo que
+              se enseña como una lista vacía hace que quien busca piense
+              que su amigo no está registrado —que era exactamente lo que
+              pasaba aquí—. */}
+          {!searching && result?.status === "missing" && (
             <p className="hud mt-3 text-[0.625rem] text-alert">
-              SEARCH IS NOT AVAILABLE ON THE BACKEND YET
+              THE BACKEND HAS NO SEARCH ROUTE YET
             </p>
           )}
 
-          {!searching && found?.available === true && listed.length === 0 && (
+          {!searching && result?.status === "failed" && (
+            <p
+              role="alert"
+              className="hud mt-3 flex items-baseline justify-between gap-3 text-[0.625rem] text-alert"
+            >
+              <span>{result.message.toUpperCase()}</span>
+              {/* «Try again» solo es una frase si hay forma de intentarlo
+                  otra vez. Bajar el contador relanza el efecto, que es lo
+                  único que sabe buscar. */}
+              <button
+                type="button"
+                onClick={() => setRetries((n) => n + 1)}
+                className="shrink-0 underline underline-offset-2 hover:text-vector"
+              >
+                RETRY
+              </button>
+            </p>
+          )}
+
+          {!searching && result?.status === "ok" && listed.length === 0 && (
             <p className="hud mt-3 text-[0.625rem] text-vector-mid">NOBODY WITH THAT NAME</p>
           )}
 

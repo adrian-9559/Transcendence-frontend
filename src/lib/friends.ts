@@ -29,16 +29,34 @@ export interface Circle {
 }
 
 /**
- * El resultado de una búsqueda.
+ * El resultado de una búsqueda, y por qué son tres y no dos.
  *
- * `available: false` no es una lista vacía: es «el backend todavía no
- * tiene ruta de búsqueda». La diferencia importa porque una lista
- * vacía afirma que no hay nadie con ese nombre —una afirmación sobre
- * el mundo— y aquí lo que no hay es la búsqueda.
+ * Lo que NO puede ser esto es un resultado vacío: una lista sin filas
+ * afirma que no hay nadie con ese nombre —una afirmación sobre el
+ * mundo— y hay tres caminos muy distintos que llegan a ella sin que esa
+ * afirmación sea cierta:
+ *
+ *   ok      → la búsqueda funcionó. Si no hay filas, es que de verdad no
+ *              hay nadie con ese nombre. Esto es lo único que autoriza a
+ *              decirlo.
+ *   missing → el backend no tiene ruta de búsqueda. Se le pidió una y no
+ *              existe todavía.
+ *   failed  → la ruta existe y la petición se ha roto: el backend ha
+ *              caído, ha devuelto un 500, no hay red. Aquí NADIE puede
+ *              afirmar que el nombre no existe, porque no se ha
+ *              buscado. Es un fallo, y se enseña como un fallo.
+ *
+ * `failed` existe porque esto se confundió antes: la ruta del navegador
+ * devolvía un 503 y el componente, para no guardar un estado de error,
+ * pintaba la lista vacía con su «NOBODY WITH THAT NAME». Traducía «no
+ * he podido buscar» por «no he encontrado a nadie», que es justo la
+ * clase de mentira que hace dudar de la base de datos entera cuando lo
+ * que está roto es un endpoint.
  */
 export type SearchResult =
-  | { available: true; users: Pilot[] }
-  | { available: false };
+  | { status: "ok"; users: Pilot[] }
+  | { status: "missing" }
+  | { status: "failed"; message: string };
 
 interface RawCircle {
   friends?: unknown;
@@ -57,15 +75,33 @@ export async function loadCircle(): Promise<Circle> {
   };
 }
 
-/** `GET /api/users?search=` — los pilotos que se pueden añadir. */
+/**
+ * `GET /api/users?search=` — los pilotos que se pueden añadir.
+ *
+ * Nunca rechaza. Un fallo llega como `{ status: "failed" }` con el texto
+ * que la ruta del navegador ya tradujo, porque quien decide cómo se
+ * enseña un fallo es la pantalla y no quien lo pidió: este módulo
+ * habla de «falló», no de «no hay nadie», y quien lo pinte decide si
+ * eso es un aviso o una lista.
+ */
 export async function searchPilots(term: string): Promise<SearchResult> {
-  const payload = await ask<{ available: boolean; users?: unknown }>(
-    `/api/users?search=${encodeURIComponent(term)}`,
-  );
+  try {
+    const payload = await ask<{ available: boolean; users?: unknown }>(
+      `/api/users?search=${encodeURIComponent(term)}`,
+    );
 
-  if (!payload?.available) return { available: false };
+    /* La ruta del navegador traduce el 404 del backend a `available:
+       false`, así que esto no es un error: es la verdad de que el
+       endpoint no existe. Cualquier otro fallo sí llega como excepción. */
+    if (!payload?.available) return { status: "missing" };
 
-  return { available: true, users: toPilots(payload.users) };
+    return { status: "ok", users: toPilots(payload.users) };
+  } catch (error) {
+    return {
+      status: "failed",
+      message: error instanceof Error && error.message ? error.message : "Search failed",
+    };
+  }
 }
 
 /**
