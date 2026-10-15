@@ -1,6 +1,16 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import { MagnifyingDock } from "@/components/magnifying-dock";
 
+/* En el menú principal no hay barra: ni logo ni dock. El menú ya
+   trae sus propios caminos (PLAY, RANKING, CREATE ONE) y la
+   barra solo duplicaba el título que el héroe pone en grande. */
 export function SiteHeader() {
+  const pathname = usePathname();
+
+  if (pathname === "/") return null;
+
   return (
     <header className="sticky top-0 z-30 py-4">
       <div className="mx-auto flex w-full max-w-6xl justify-center px-5 sm:px-8">

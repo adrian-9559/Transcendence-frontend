@@ -10,31 +10,44 @@
      como un azul sucio, que es justo lo que un rótulo en reposo no
      debería parecer. */
   --color-vector-off: #4a4f52;
-  --color-vector-line: #0e333c;
-  --color-neon: #22e5ff;
-  --color-neon-soft: #8df4ff;
-  --color-neon-deep: #06414f;
+  --color-vector-line: #23282b;
+  --color-neon: #f2feff;
+  --color-neon-soft: #ffffff;
+  --color-neon-deep: #1d2123;
 
-  /* El único color que no sigue al tema. Los siete acentos son legibles
-     como «esto se ha conectado» y ninguno de ellos puede querer decir
-     «tu contraseña no es correcta»: un error que cambia de color según
-     la paleta parece un elemento más de la interfaz, y tiene que leerse
-     como un error en los siete. */
+  /* Colores fijos con significado, fuera del tema. La página es blanca
+     y negra; esto es lo único que puede tener otro color, y cada uno
+     dice siempre lo mismo: el fuego quema, el punto puntúa, el error
+     es un error. Ninguno cambia al elegir acento en ajustes. */
   --color-alert: #ff3b52;
   --color-alert-soft: #ffb0ba;
+  --color-fire: #ff7a1a;
+  --color-pickup: #ffd21f;
+  /* Los toques del dock: cada marca enciende el suyo al pasar, al
+     enfocar o al estar en su sección. Verde de "en línea" para los
+     amigos, violeta de sistema para los ajustes. */
+  --color-friend: #4dff4d;
+  --color-cog: #9d4dff;
 
   --font-vector: var(--font-rajdhani), ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: var(--font-silkscreen), ui-monospace, monospace;
+  --font-pixel-case: var(--font-press-start-2p), ui-monospace, monospace;
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
    `html`, que gana especificidad sobre el bloque `@theme` de arriba. La
-   cookie de ajustes fija `data-theme` antes del primer pintado. */
-html[data-theme="cyan"] {
-  --shadow-rgb: 34 229 255;
-  --color-neon: #22e5ff;
-  --color-neon-soft: #8df4ff;
-  --color-neon-deep: #06414f;
-  --color-vector-line: #0e333c;
+   cookie de ajustes fija `data-theme` antes del primer pintado.
+
+   El acento es el TOQUE, no el tinte: la estructura (textos, líneas,
+   titulares) va en blanco fijo y solo selecciones, focos y activos leen
+   estas variables. Por eso "cyan" es MONO —blanco— y el resto añade un
+   toque de su color sobre la misma base blanca y negra. */
+html[data-theme="mono"] {
+  --shadow-rgb: 242 254 255;
+  --color-neon: #f2feff;
+  --color-neon-soft: #ffffff;
+  --color-neon-deep: #1d2123;
+  --color-vector-line: #23282b;
 }
 
 html[data-theme="magenta"] {
@@ -43,6 +56,14 @@ html[data-theme="magenta"] {
   --color-neon-soft: #ffa8f0;
   --color-neon-deep: #4a0739;
   --color-vector-line: #3c0a30;
+}
+
+html[data-theme="cyan"] {
+  --shadow-rgb: 34 229 255;
+  --color-neon: #22e5ff;
+  --color-neon-soft: #8df4ff;
+  --color-neon-deep: #06414f;
+  --color-vector-line: #0e333c;
 }
 
 html[data-theme="lime"] {
@@ -86,7 +107,8 @@ html[data-theme="acid"] {
 }
 
 /* Derivadas del acento activo: se resuelven en el punto de uso, así que
-   basta con redefinir `--color-neon` para que toda la interfaz siga al tema. */
+   basta con redefinir `--color-neon` para que los toques sigan al tema.
+   La estructura no las lee: va en blanco fijo. */
 html {
   --glow-faint: color-mix(in oklab, var(--color-neon) 12%, transparent);
   --glow-soft: color-mix(in oklab, var(--color-neon) 30%, transparent);
@@ -95,7 +117,7 @@ html {
 
   /* El color con el que la luna proyecta su sombra. Las paletas de arriba lo
      redefinen por tema; este es el valor previo a que `data-theme` exista. */
-  --shadow-rgb: 34 229 255;
+  --shadow-rgb: 242 254 255;
 
   background: var(--color-void);
   color-scheme: dark;
@@ -121,11 +143,16 @@ body {
 }
 
 @utility hud {
+  font-family: var(--font-pixel);
   font-size: 0.8125rem;
   line-height: 1.5;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  font-weight: 500;
+  font-weight: 700;
+  /* El píxel se lee nítido o no se lee: el antialiasing del sistema
+     lo emborrona en gris. Solo aquí —los titulares siguen con el suyo. */
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 @utility hud-label {
@@ -137,11 +164,27 @@ body {
    cabe bajo cada una. El de arriba está pensado para una línea de texto
    suelta, no para catorce botones en paralelo. */
 @utility hud-chip {
+  font-family: var(--font-pixel);
   font-size: 0.625rem;
   line-height: 1.2;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  font-weight: 500;
+  font-weight: 700;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+/* Pixel con caja real (mayúsculas y minúsculas): para inputs, nombres,
+   chat —donde importa distinguir Test.User de test.user—. Press Start 2P
+   tiene glifos minúsculos propios; Silkscreen no. */
+@utility pixel-case {
+  font-family: var(--font-pixel-case);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  letter-spacing: 0.05em;
+  font-weight: 400;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 @utility hud-value {
@@ -180,7 +223,7 @@ body {
 }
 
 /* ── las tarjetas que se eligen ───────────────────────────────
-   Dos usos con la misma cara: los siete acentos de COLOR DE TEMA y
+   Dos usos con la misma cara: los ocho acentos de COLOR DE TEMA y
    cada opción de FORMA y OJOS.
 
    Cada tarjeta se ilumina con `--sw`, que por defecto es el acento
@@ -421,15 +464,18 @@ html[data-motion="reduced"] .mode-play {
    and SVG scales cleanly at any size. */
 .gdock-item {
   position: relative;
-  /* as wide as its own name. Fixed-width boxes are how the labels
-     ended up printed on top of each other — a 48px item cannot
-     hold "ACHIEVEMENTS`, and the glyph does not care how wide the
-     box is as long as the centre stays put, which is the point
-     the nearest-centre hit test in the component relies on. */
+  /* every item the same width, so the middle one sits on the middle
+     of the screen. Auto widths put the centre wherever the longest
+     name ("LEADERBOARD") pushes it — measured 14px off on desktop,
+     9px on a phone. 60px holds that name at the small size (55px
+     measured); the wide size is set below. The glyph does not care
+     how wide the box is as long as the centre stays put, which is
+     the point the nearest-centre hit test in the component relies
+     on. */
   gap: 6;
-  width: auto;
-  min-width: 44px;
-  padding: 0 4px 12px;
+  width: 60px;
+  min-width: 0;
+  padding: 0 2px 12px;
   border: 0;
   background: none;
   color: inherit;
@@ -511,6 +557,10 @@ html[data-motion="reduced"] .mode-play {
    swells and rises with the mark, so the pair comes forward as
    one thing rather than the icon leaving its name behind. */
 .gdock-label {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
   font-size: 8px;
   line-height: 1;
   letter-spacing: 0.1em;
@@ -532,6 +582,11 @@ html[data-motion="reduced"] .mode-play {
   color: var(--color-neon);
 }
 
+/* Los toques por marca los pinta el componente en línea, no esta
+   hoja: el color sigue a la cercanía con la misma caída que la lupa,
+   y eso solo lo sabe el JS que la calcula. Los tokens viven arriba,
+   en `@theme`. */
+
 /* ── the dock in this project's reduced-motion mode ──────────
    The magnification itself is an inline transform the component
    writes from JS, so CSS cannot switch it off; the component
@@ -551,7 +606,11 @@ html[data-motion="reduced"] .gdock-label {
   }
 
   .gdock-item {
-    padding: 0 10px 12px;
+    /* 75px of name measured, 84px of room: the word fits with
+       daylight to spare, and the five equal boxes keep "YOU" on
+       the centre of the bar at any width. */
+    width: 96px;
+    padding: 0 6px 12px;
   }
 
   .gdock-label {
@@ -715,9 +774,6 @@ html[data-motion="reduced"] .gdock-label {
   justify-content: space-between;
   padding: clamp(1rem, 3vw, 2.5rem);
   overflow: hidden;
-  /* written by the magnifier, which is why the transform on the
-     layers below reads a variable rather than a class */
-  --z: 1;
   transition:
     opacity 0.4s ease,
     filter 0.4s ease;
@@ -809,30 +865,38 @@ html[data-motion="reduced"] .gdock-label {
 }
 
 /* the mode's own name, in the accent. It is the loudest thing on the
-   half because it is what you are choosing. */
+   half because it is what you are choosing. Set in pixel like the
+   lines below — the hero speaks arcade now. */
 .split-kicker {
   margin: 0;
-  font-size: clamp(1.1rem, 2.4vw, 1.7rem);
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  font-size: clamp(0.9rem, 1.8vw, 1.25rem);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 /* two lines of white under it — same weight as the name, so the name
    reads as the accent on a headline rather than as a heading above
-   some other text */
+   some other text. Pixel, no blur: the shadow is a hard offset, the
+   way a sprite sits on its background. */
 .split-headline {
   margin: 0;
   display: flex;
   flex-direction: column;
-  font-size: clamp(1.5rem, 4.4vw, 3.1rem);
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  font-size: clamp(1.1rem, 3vw, 2rem);
   font-weight: 700;
   line-height: 0.94;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--color-vector);
-  text-shadow: 0 2px 24px rgb(0 0 0 / 0.7);
+  text-shadow: 0.07em 0.07em 0 rgb(0 0 0 / 0.9);
 }
 
 /* the blurb is not set in the hero — see split-hero.tsx — but the
@@ -842,27 +906,10 @@ html[data-motion="reduced"] .gdock-label {
 }
 
 /* ── the magnifier ────────────────────────────────────────────
-   Two effects on one state. The CUT slides — the clip-paths above
+   One effect on one state. The CUT slides — the clip-paths above
    re-cut a few percent over, so the half under the pointer widens
-   into the room its neighbour gives up. And the CONTENTS scale, the
-   dock's trick, with the same raised cosine so the scale falls off
-   with distance instead of snapping on.
-
-   Both scale the layers inside a half, never the half: the clip-path
-   IS the seam, so a scaled half would take its edge with it and tear
-   the two apart. The cut moves by re-cutting, not by moving, which
-   is why the two effects can share a half without fighting.
-
-   Scaled about the centre rather than the outer edge: the headline
-   is a block of text, and growing it from its own middle keeps the
-   words where the eye already found them. */
-.split-face,
-.split-scene,
-.split-play {
-  transform: scale(var(--z, 1));
-  transform-origin: center;
-  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
+   into the room its neighbour gives up. The contents ride along at
+   their own size: no scale, the seam does the talking. */
 
 .split-half[data-near="0"] {
   filter: brightness(1.12);
@@ -1108,8 +1155,30 @@ html[data-motion="reduced"] .gdock-label {
   color: var(--color-neon);
   text-shadow: 0 0 14px var(--glow-mid);
   pointer-events: none;
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
   font-weight: 700;
   line-height: 1;
+}
+
+/* ── the CRT glass ────────────────────────────────────────────
+   La recreativa: scanlines finas y viñeta sobre TODA la escena,
+   titular incluido —el cristal va delante del fósforo—. Estático,
+   sin parpadeo: pasar sin movimiento lo deja igual. No toca el
+   puntero, así que los botones siguen clicándose a su través. */
+.split-crt {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 60%, rgb(0 0 0 / 0.5) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgb(0 0 0 / 0.16) 2px 3px
+    );
 }
 
 .split-chevrons-run {
@@ -1384,6 +1453,278 @@ html[data-motion="reduced"] .blink {
   animation: none;
 }
 
+/* ══ el avatar de un piloto cualquiera ════════════════════════
+   La fila de cabezas del chat: cada piloto con SU forma y SU color,
+   no con los ajustes de quien está mirando. El marco se dimensiona
+   aquí porque `.eyt` está pensado para los 200px del ajuste, que son
+   dos órdenes de magnitud más grandes que cualquier cabeza en una
+   lista.
+
+   El color NO se escribe en ninguna parte: el componente le pone su
+   `data-theme` al marco y hereda `--color-neon` de la paleta, así que
+   estas cabezas se repintan solas el día que se retoque un acento. */
+.pilot-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.pilot-mark .eyt {
+  width: var(--pilot, 40px);
+  height: var(--pilot, 40px);
+}
+
+/* Un ojo a 34px tiene las pupilas de un pixel y medio. Sin esto la
+   cabeza se lee como una mancha de color sin cara, que es
+   exactamente lo que el avatar tiene que evitar. */
+.pilot-mark .eyt-ball {
+  width: var(--pilot, 40px);
+  height: var(--pilot, 40px);
+}
+
+/* ── el cristal de la recreativa ────────────────────────────────
+   Scanlines finas y viñeta suave sobre TODA la página —el mismo
+   cristal del selector de modos, extendido—. Estático, sin parpadeo:
+   pasar sin movimiento lo deja igual. Va por encima de todo (también
+   de la cabecera fija) y no toca el puntero. Sutil a propósito: se
+   tiene que notar en los fondos y apenas en el texto. */
+.crt-glass {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 50%, transparent 65%, rgb(0 0 0 / 0.4) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 2px,
+      rgb(0 0 0 / 0.16) 2px 3px
+    );
+}
+
+/* ── arranque y entrada ───────────────────────────────────────
+   El módulo desciende mientras el contador sube; la barra se llena
+   de izquierda a derecha. El menú espera invisible hasta que el
+   arranque se disuelve, y entonces sube. Sin movimiento no hay
+   entrada animada: el menú sale directo. */
+.boot-lander {
+  animation: boot-descend 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes boot-descend {
+  from {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.boot-bar {
+  transform-origin: left;
+  animation: boot-fill 1.6s linear both;
+}
+
+@keyframes boot-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.boot-leaving {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.hero-wait {
+  opacity: 0;
+}
+
+/* ── el mueble ──────────────────────────────────────────────────
+   Marquesina con bombillas fijas (amarillo pickup: luz, no acento)
+   y botonera redonda que se hunde al pulsarla. Los botones son
+   enlaces con aspecto de pulsador: borde gordo, sombra dura abajo
+   y al pulsar bajan y pierden la sombra, como los de verdad. En
+   pequeño se apilan; en grande el PLAY va en medio. */
+.cab-marquee {
+  border: 2px solid var(--color-vector-line);
+  background: rgb(0 0 0 / 0.55);
+  box-shadow:
+    0 0 0 1px var(--color-void),
+    0 0 26px var(--glow-soft);
+}
+
+.cab-bulbs {
+  height: 8px;
+  background-image: radial-gradient(
+    circle,
+    var(--color-pickup) 2px,
+    transparent 2.5px
+  );
+  background-size: 18px 8px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+.cab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 999px;
+  border: 3px solid var(--color-vector);
+  color: var(--color-vector);
+  background: var(--color-void);
+  box-shadow:
+    0 6px 0 0 var(--color-vector-line),
+    0 0 18px var(--glow-soft);
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.cab-btn:hover {
+  border-color: var(--color-neon);
+  color: var(--color-neon);
+}
+
+.cab-btn:active {
+  transform: translateY(5px);
+  box-shadow:
+    0 1px 0 0 var(--color-vector-line),
+    0 0 10px var(--glow-soft);
+}
+
+.cab-btn-big {
+  width: 168px;
+  height: 168px;
+  font-size: 1.1rem;
+  background: var(--color-neon);
+  border-color: var(--color-neon);
+  color: var(--color-void);
+  box-shadow:
+    0 6px 0 0 var(--color-neon-deep),
+    0 0 30px var(--glow-mid);
+}
+
+.cab-btn-big:hover {
+  color: var(--color-void);
+  border-color: var(--color-neon-soft);
+}
+
+.cab-btn-big:active {
+  box-shadow:
+    0 1px 0 0 var(--color-neon-deep),
+    0 0 12px var(--glow-soft);
+}
+
+/* ── manifiesto de la portada ───────────────────────────────────
+   La segunda línea va en contorno: rellena, contorno, neón,
+   rellena — cuatro líneas que no podrían ser más distintas con el
+   mismo peso. El contorno es vector puro, así que es este proyecto
+   y no otro. */
+.hero-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--color-vector-dim);
+}
+
+.hero-enter {
+  animation: hero-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html[data-motion="reduced"] .hero-enter {
+  animation: none;
+}
+
+/* ── la ficha en modo edición ──────────────────────────────────
+   Editar la identidad necesita la tarjeta entera: encajada en su
+   columna, el formulario con sus dos rejillas quedaba apretado en
+   media tarjeta mientras RANK y SESSION se estiraban en dos raíles
+   vacíos. Con EDIT abierto, los laterales se apartan y el editor
+   respira a todo lo ancho. Solo en escritorio: apilados no molestan. */
+@media (min-width: 1024px) {
+  .profile-card:has([data-editing="true"]) > .profile-side {
+    display: none;
+  }
+}
+
+/* Los esqueletos de carga. Un bloque que parpadea a la misma altura
+   que el contenido que va a sustituir, para que la lista no dé un
+   salto al llegar. */
+.pilot-mark-skeleton {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-vector-line);
+}
+
+.chat-line-skeleton {
+  display: block;
+  height: 8px;
+  background: var(--color-vector-line);
+}
+
+/* La lista no se lleva el scroll de la página cuando se llega al
+   final. Sin esto, el dedo que recorre los últimos mensajes acaba
+   empujando la página entera detrás, que es el salto más
+   desconcertante que hay en un panel de altura fija. */
+.chat-list,
+.chat-thread [role="log"] {
+  overscroll-behavior: contain;
+}
+
+/* ── un panel o dos ───────────────────────────────────────────
+   En una pantalla estrecha no caben los dos: la lista se lleva la
+   mitad de arriba y el hilo se queda con el resto, y un hilo de
+   cuatro mensajes con su campo de escritura apretados en 200px es
+   un panel inútil. Así que por debajo del breakpoint se ve UNO —
+   `data-pane` dice cuál— y la vuelta vive en la cabecera del hilo.
+
+   Por encima los dos se ven siempre, y `data-pane` deja de
+   importar: es por eso que el selector de abajo está dentro de la
+   media query y no al revés. El estado existe igual y en el
+   escritorio no cuesta nada, porque no hay nada que leer de él. */
+@media (max-width: 1023px) {
+  .chat-shell[data-pane="list"] .chat-thread {
+    display: none;
+  }
+
+  .chat-shell[data-pane="thread"] .chat-list {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .chat-back {
+    display: none;
+  }
+}
+
 /* ══ game hero ═══════════════════════════════════════════════
    El lander flota sobre la cresta: deriva suave de 8px en 5s.
    Se detiene con la preferencia del sistema o con el ajuste de
@@ -1414,12 +1755,263 @@ html[data-motion="reduced"] .blink {
   }
 }
 
+/* La nave que cruza la pantalla: traslación lineal de lado a lado
+   en el envoltorio y balanceo en la nave interior (las dos
+   animaciones se anidan, no se pisan). Distinta de `hero-drift`
+   (8px solo vertical), que es para la multitud. */
+.hero-cross {
+  animation: ship-cross 22s linear infinite;
+}
+
+@keyframes ship-cross {
+  from {
+    transform: translateX(-12vw);
+  }
+  to {
+    transform: translateX(112vw);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hero-lander {
+    animation: none;
+  }
+  .hero-cross {
     animation: none;
   }
 }
 
 html[data-motion="reduced"] .hero-lander {
   animation: none;
+}
+
+html[data-motion="reduced"] .hero-cross {
+  animation: none;
+}
+
+/* ══ el widget de la esquina ═══════════════════════════════════
+   El botón flotante que casi todas las webs llevan abajo a la
+   derecha, aquí con el material del proyecto: pelo de vector sobre
+   el vacío, acento en el borde y un halo que late mientras está
+   cerrado. Va por DEBAJO del cristal (`z-index: 60`) para que las
+   scanlines lo cubran igual que a todo lo demás. */
+.cw-dock {
+  position: fixed;
+  right: 1rem;
+  /* El margen de segurança del móvil entra en la cuenta: en un
+     teléfono con los bordes redondeados, 1rem de hueco se queda a
+     media pantalla del botón de inicio. */
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .cw-dock {
+    right: 1.75rem;
+    bottom: calc(1.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* El panel. A diferencia de los demás paneles del proyecto, este
+   flota SOBRE el contenido, así que necesita un fondo casi opaco:
+   los paneles de dentro de la página pueden ser transparentes porque
+   no hay nada detrás, y aquí sí. */
+.cw-panel {
+  display: flex;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: min(26rem, 58svh);
+  flex-direction: column;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-void) 94%, var(--color-neon));
+  border: 1px solid var(--color-vector-line);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-neon) 14%, transparent),
+    0 22px 50px -24px rgb(0 0 0 / 0.95),
+    0 0 30px -12px var(--glow-soft);
+  animation: cw-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes cw-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* El scroll del panel no se lleva el de la página detrás, por lo
+   mismo que la lista del chat: el dedo que recorre las últimas
+   conversaciones acabaría empujando la pantalla entera. */
+.cw-list {
+  overscroll-behavior: contain;
+}
+
+/* El círculo. Sin `overflow: hidden` a propósito: el halo y el rótulo
+   se salen de su caja, y recortarlos sería justo lo que los
+   escondería. */
+.cw-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--color-neon);
+  background: color-mix(in oklab, var(--color-neon) 10%, var(--color-void));
+  border: 1px solid color-mix(in oklab, var(--color-neon) 45%, transparent);
+  box-shadow:
+    0 0 20px -6px var(--glow-mid),
+    inset 0 0 14px -8px var(--glow-soft);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    transform 160ms ease;
+}
+
+.cw-orb:hover,
+.cw-orb:focus-visible {
+  background: color-mix(in oklab, var(--color-neon) 20%, var(--color-void));
+  border-color: var(--color-neon);
+}
+
+.cw-orb:active {
+  transform: scale(0.94);
+}
+
+/* El anillo que late alrededor. Va por detrás de la insignia, que es
+   la que se lee primero cuando hay algo nuevo. */
+.cw-halo {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--color-neon);
+  opacity: 0;
+  pointer-events: none;
+  animation: cw-pulse 2.8s ease-out infinite;
+}
+
+@keyframes cw-pulse {
+  0% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+/* La insignia: cuántos chats tienen algo sin mirar. En acento sobre el
+   vacío, que es la combinación de más contraste que hay en la página.
+   Sin tope de dos cifras, y por el motivo que dice el componente: aquí
+   lo que se cuenta son conversaciones, no mensajes. */
+.cw-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-neon);
+  color: var(--color-void);
+  font-family: var(--font-pixel);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 12px -2px var(--glow-strong);
+}
+
+/* El rótulo, como los del dock: el nombre de la marca aparece al
+   pasar por encima o al enfocarla, y solo entonces. */
+.cw-tip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--color-vector);
+  text-shadow:
+    0 0 5px var(--glow-mid),
+    0 0 18px var(--glow-soft);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.cw-orb:hover .cw-tip,
+.cw-orb:focus-visible .cw-tip {
+  opacity: 1;
+}
+
+/* La cuenta de lo no leído DENTRO de la fila: cuántos mensajes de ESTA
+   conversación. Una píldora con el número y no un punto, porque el
+   punto era del globo entero y aquí ya no se trata de «hay algo» sino
+   de cuánto: un mensaje y veinte no se ven igual, y por eso no pueden
+   pintarse igual. */
+.cw-count {
+  display: grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-neon);
+  color: var(--color-void);
+  font-family: var(--font-pixel);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Sin movimiento no hay halo ni entrada: el círculo sale quieto y el
+   anillo se queda como un aro fijo, que dice lo mismo sin latir. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-panel {
+    animation: none;
+  }
+
+  .cw-halo {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  .cw-orb,
+  .cw-tip {
+    transition: none;
+  }
+
+  .cw-orb:active {
+    transform: none;
+  }
+}
+
+html[data-motion="reduced"] .cw-panel {
+  animation: none;
+}
+
+html[data-motion="reduced"] .cw-halo {
+  animation: none;
+  opacity: 0.45;
+}
+
+html[data-motion="reduced"] .cw-orb,
+html[data-motion="reduced"] .cw-tip {
+  transition: none;
+}
+
+html[data-motion="reduced"] .cw-orb:active {
+  transform: none;
 }

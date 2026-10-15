@@ -100,14 +100,10 @@ export function SplitHero({
      JS, so no stylesheet rule can switch it off — it has to read the
      same setting the rest of the page does and stand still instead.
 
-     Two effects, one state. The cut slides and the contents scale,
-     and they are read off the same `hover`, so they cannot disagree
-     about which half you are on. The scale is the smaller of the two:
-     the cut is what says the half has been given room, and if the
-     contents jumped as hard the geometry would be the second thing
-     you noticed instead of the first. */
+     One effect on one state. The cut slides and nothing scales: the
+     half under the pointer widens into the room its neighbour gives
+     up, and the contents ride along at their own size. */
   const slide = reduceMotion ? 0 : 7;
-  const zoom = reduceMotion ? 0 : 0.04;
 
   const near = (clientX: number, clientY: number) => {
     const el = hero.current;
@@ -200,17 +196,6 @@ export function SplitHero({
     "--seam-bottom": `${SEAM_BOTTOM + shift}%`,
   } as CSSProperties;
 
-  /* the dock's raised cosine over the reach, so the scale falls off
-     with distance rather than snapping on the hovered half only —
-     with two halves that is just the near one up and the far one
-     down, eased rather than stepped */
-  const zoomOf = (i: number) => {
-    if (hover === null) return 1;
-    const d = Math.abs(i - hover);
-    const f = d > 1 ? 0 : (1 + Math.cos((Math.PI * d) / 2)) / 2;
-    return 1 + (i === hover ? zoom : -zoom) * f;
-  };
-
   /* Which way the chevrons point: at the half under the pointer, or —
      once the pointer is in the dead band or has left — at the one that
      is locked. Hover first because it is the live gesture; the lock is
@@ -242,7 +227,6 @@ export function SplitHero({
             data-state={state}
             data-near={d !== null && d <= 1 ? d : undefined}
             className="split-half"
-            style={{ "--z": zoomOf(i) } as CSSProperties}
           >
             {/* the whole half, for choosing. PLAY sits on top of it
                 and stops the press from reaching here. */}
@@ -288,7 +272,7 @@ export function SplitHero({
                   reference sets none. It stays on the card below,
                   where there is room to read a sentence. */}
               <div className="split-title">
-                <p className="split-kicker glow-text">{mode.title}</p>
+                <p className="split-kicker text-neon">{mode.title}</p>
                 <p className="split-headline">
                   <span>{mode.headline[0]}</span>
                   <span>{mode.headline[1]}</span>
@@ -319,6 +303,9 @@ export function SplitHero({
           them instead of being redrawn a frame behind. */}
       <div className="split-seam" aria-hidden="true" />
 
+      {/* El cristal de la recreativa, lo último que se pinta. */}
+      <div className="split-crt" aria-hidden="true" />
+
       {/* chevrons on the seam, and the cue that says there is more */}
       {/* They point into the half you are on, so they are a label for
           the cut rather than decoration: `>>> `towards TIME ATTACK reads
@@ -340,18 +327,6 @@ export function SplitHero({
           <span>&gt;</span>
         </span>
       </div>
-
-      {/* The cue sits below the cut, and the hairline stops above it,
-          so the two never meet — see the note on `.split-cue`.
-
-          The mark is an EMPTY span drawn as a chevron in CSS. It was
-          a `▾` glyph, and Rajdhani has no U+25BE in its subset, so
-          what arrived was a dot about four pixels across with a glow
-          around it — not an arrow, and with nothing to watch move. */}
-      <a className="split-cue" href="#game">
-        <span className="split-cue-mark" aria-hidden="true" />
-        <span className="hud split-cue-label">SCROLL</span>
-      </a>
 
       {/* the four corner marks. Purely a frame: they say "this is a
           viewport", which is what the reference is selling. */}

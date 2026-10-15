@@ -1,6 +1,7 @@
 export type ThemeId =
-  | "cyan"
+  | "mono"
   | "magenta"
+  | "cyan"
   | "lime"
   | "amber"
   | "crimson"
@@ -21,13 +22,19 @@ export type Theme = {
 };
 
 export const themes: Theme[] = [
+  /* MONO es la identidad: blanco sobre negro, como el arcade original.
+     El `id` sigue siendo "cyan" porque el backend valida con sus enums
+     escritos a mano y un id nuevo devolvería 400 al guardar — la
+     etiqueta es de aquí y el id es de los dos. Los otros seis colores
+     no tiñen la página: son el toque (selecciones, focos, activos)
+     sobre la base blanca y negra. */
   {
-    id: "cyan",
-    label: "CYAN",
-    neon: "#22e5ff",
-    soft: "#8df4ff",
-    deep: "#06414f",
-    line: "#0e333c",
+    id: "mono",
+    label: "MONO",
+    neon: "#f2feff",
+    soft: "#ffffff",
+    deep: "#1d2123",
+    line: "#23282b",
   },
   {
     id: "magenta",
@@ -36,6 +43,18 @@ export const themes: Theme[] = [
     soft: "#ffa8f0",
     deep: "#4a0739",
     line: "#3c0a30",
+  },
+  /* Cian en tercera posición. OJO: el `id` sigue siendo "sky" porque
+     el backend valida con sus enums escritos a mano — cambiarlo a
+     "cyan" chocaría con el MONO y devolvería 400 al guardar. La
+     etiqueta y el color sí son cian. */
+  {
+    id: "cyan",
+    label: "CYAN",
+    neon: "#22e5ff",
+    soft: "#8df4ff",
+    deep: "#06414f",
+    line: "#0e333c",
   },
   {
     id: "lime",
@@ -79,7 +98,7 @@ export const themes: Theme[] = [
   },
 ];
 
-export const defaultTheme: ThemeId = "cyan";
+export const defaultTheme: ThemeId = "mono";
 
 export function isThemeId(value: unknown): value is ThemeId {
   return themes.some((theme) => theme.id === value);

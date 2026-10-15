@@ -7,7 +7,7 @@ import { ModeCards } from "./mode-cards";
 
 /* The board reads the same selection the split hero writes, so both
    take it as props rather than each keeping a copy — see
-   home-screen.tsx for why it lives one level up. */
+   mode-select-screen.tsx for why it lives one level up. */
 type GameBoardProps = {
   selected: string | null;
   launched: string | null;

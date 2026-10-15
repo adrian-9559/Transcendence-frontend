@@ -21,7 +21,7 @@ import { hasSessionCookie, SESSION_COOKIE } from "@/lib/session";
  */
 
 /** Rutas que exigen sesión. Anterior a una subruta: `/profile/x` también. */
-const PRIVATE = ["/profile"];
+const PRIVATE = ["/profile", "/chat", "/friends"];
 
 /** Rutas sin sentido con sesión abierta: el login ya está hecho. */
 const GUEST_ONLY = ["/signin"];

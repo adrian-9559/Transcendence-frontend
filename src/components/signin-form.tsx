@@ -33,8 +33,21 @@ import {
  * prerenderizado, y no compensa por un parámetro.
  */
 
+/* La cara de `hud` —tamaño, interletraje, peso— pero NO su mayúscula
+   forzada. `hud` lleva `text-transform: uppercase`, y dentro de un campo
+   eso no decora: borra la caja. Se escribe `Luna` y se ve `LUNA`, se
+   escribe `luna` y se ve exactamente lo mismo, así que la mayúscula de la
+   contraseña deja de poder comprobarse justo donde hay que comprobarla.
+   El `text-transform` no altera el valor que se envía —solo lo pintado—,
+   pero lo que se ve es lo único que tiene quien está escribiendo para
+   saber qué ha escrito.
+
+   Es el mismo waiver que ya se concede al compositor del chat
+   (`composerClass`, en chat.tsx): allí el mensaje son palabras de otro,
+   y aquí son las tuyas. Un correo escrito en minúscula tiene que seguir
+   pareciendo escrito en minúscula. */
 const inputClass =
-  "hud w-full border border-vector-line bg-transparent px-3 py-2.5 text-vector outline-none transition-colors focus:border-neon/70 disabled:opacity-50";
+  "pixel-case w-full normal-case border border-vector-line bg-transparent px-3 py-2.5 text-vector outline-none transition-colors focus:border-neon/70 disabled:opacity-50";
 
 /* El estado inicial de `useActionState`. Va aquí y no en el archivo de
    la Action porque ese archivo es "use server", y un "use server" solo

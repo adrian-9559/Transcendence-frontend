@@ -1,16 +1,17 @@
 "use client";
 
-import { invalidateHint, useSessionHint } from "@/lib/session-hint";
-import { toSessionUser, type SessionUser } from "@/lib/session-keys";
 import { usePathname } from "next/navigation";
 import {
-	createContext,
-	useContext,
-	useEffect,
-	useMemo,
-	useState,
-	type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
 } from "react";
+import { invalidateHint, useSessionHint } from "@/lib/session-hint";
+import { toSessionUser, type SessionUser } from "@/lib/session-keys";
+import { stopChat } from "@/lib/chat";
 
 /**
  * Quién está volando ahora mismo, para el navegador.
@@ -131,6 +132,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [user, status, hint],
   );
+
+  /* El socket del chat se para aquí y no en el botón de cerrar sesión,
+     porque cerrar sesión no es lo único que la deshace: es también el
+     enlace del dock, y es también que la cookie caduque sola. Este
+     provider es el único sitio del navegador que sabe si hay sesión o
+     no, así que es el único que puede reaccionar a las tres.
+
+     Sin esto, un logout dejaría un WebSocket reconectando con un token
+     que ya no vale —el gateway lo cierra con 4401 y `chat-socket`
+     para, pero solo después de haber gastado la conexión—. Y una
+     sesión caducada por el tiempo dejaría el chat reconectando en
+     segundo plano hasta que se recargara la página. */
+  useEffect(() => {
+    if (status === "unauthenticated") stopChat();
+  }, [status]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

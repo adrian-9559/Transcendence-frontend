@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Rajdhani } from "next/font/google";
+import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
-import { SiteFooter } from "@/components/site-footer";
+import { ChatWidget } from "@/components/chat-widget";
 import { SiteHeader } from "@/components/site-header";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
@@ -13,6 +13,26 @@ const vector = Rajdhani({
   subsets: ["latin"],
   variable: "--font-rajdhani",
 });
+
+/* La voz píxel del arcade: etiquetas, botones y lecturas del HUD.
+   Grueso y legible en pequeño —el VT323 anterior era tan fino que de
+   lejos fundía en letra normal—. Dos pesos para jerarquía. */
+const pixel = Silkscreen({
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  variable: "--font-silkscreen",
+});
+
+/* Pixel con caja real (mayúsculas y minúsculas): para lo que se
+   escribe y se lee tal cual (campos, nombres, chat). Press Start 2P
+   tiene glifos minúsculos de verdad, a diferencia de Silkscreen. */
+const pixelCase = Press_Start_2P({
+  weight: ["400"],
+  subsets: ["latin"],
+  variable: "--font-press-start-2p",
+});
+
+
 
 export const metadata: Metadata = {
   title: "LUNAR LANDER — VECTOR EDITION",
@@ -39,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // desajuste de atributos en <html>.
     <html
       lang="en"
-      className={`${vector.variable} h-full antialiased`}
+      className={`${vector.variable} ${pixel.variable} ${pixelCase.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -50,6 +70,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="flex min-h-full flex-col bg-void text-vector">
+        {/* El cristal de la recreativa, lo primero que se pinta y lo
+            último que se ve: cubre cabecera y contenido con las
+            scanlines. No toca el puntero, así que todo sigue clicándose
+            a su través. */}
+        <div aria-hidden="true" className="crt-glass" />
         {/* El orden es el inverso al que se lee: los ajustes necesitan
             saber quién es para ir a preguntar al backend qué tiene
             guardado ese piloto, y la autenticación no necesita ningún
@@ -58,9 +83,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SettingsProvider>
             <SiteHeader />
             {children}
+            {/* El círculo va DENTRO del provider de ajustes y no fuera
+                por cambiar una cosa: se lee como que solo necesita la
+                sesión, pero sus filas pintan avatares y un `PilotMark`
+                es un `Watcher`, que lee la forma de ojo y su color del
+                store de ajustes. Fuera de aquí, abrir el panel era un
+                «useSettings debe usarse dentro de <SettingsProvider>». */}
+            <ChatWidget />
           </SettingsProvider>
         </AuthProvider>
-        <SiteFooter />
       </body>
     </html>
   );
