@@ -42,7 +42,7 @@
    titulares) va en blanco fijo y solo selecciones, focos y activos leen
    estas variables. Por eso "cyan" es MONO —blanco— y el resto añade un
    toque de su color sobre la misma base blanca y negra. */
-html[data-theme="cyan"] {
+html[data-theme="mono"] {
   --shadow-rgb: 242 254 255;
   --color-neon: #f2feff;
   --color-neon-soft: #ffffff;
@@ -58,7 +58,7 @@ html[data-theme="magenta"] {
   --color-vector-line: #3c0a30;
 }
 
-html[data-theme="sky"] {
+html[data-theme="cyan"] {
   --shadow-rgb: 34 229 255;
   --color-neon: #22e5ff;
   --color-neon-soft: #8df4ff;

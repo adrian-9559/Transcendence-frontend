@@ -1,7 +1,7 @@
 export type ThemeId =
-  | "cyan"
+  | "mono"
   | "magenta"
-  | "sky"
+  | "cyan"
   | "lime"
   | "amber"
   | "crimson"
@@ -29,7 +29,7 @@ export const themes: Theme[] = [
      no tiñen la página: son el toque (selecciones, focos, activos)
      sobre la base blanca y negra. */
   {
-    id: "cyan",
+    id: "mono",
     label: "MONO",
     neon: "#f2feff",
     soft: "#ffffff",
@@ -49,7 +49,7 @@ export const themes: Theme[] = [
      "cyan" chocaría con el MONO y devolvería 400 al guardar. La
      etiqueta y el color sí son cian. */
   {
-    id: "sky",
+    id: "cyan",
     label: "CYAN",
     neon: "#22e5ff",
     soft: "#8df4ff",
@@ -98,7 +98,7 @@ export const themes: Theme[] = [
   },
 ];
 
-export const defaultTheme: ThemeId = "cyan";
+export const defaultTheme: ThemeId = "mono";
 
 export function isThemeId(value: unknown): value is ThemeId {
   return themes.some((theme) => theme.id === value);
