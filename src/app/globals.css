@@ -35,14 +35,23 @@
 }
 
 /* Paletas de tema. Cada selector re-declara las variables del acento sobre
-   `html`, que gana especificidad sobre el bloque `@theme` de arriba. La
-   cookie de ajustes fija `data-theme` antes del primer pintado.
+   CUALQUIER elemento con ese `data-theme`, que gana especificidad sobre el
+   bloque `@theme` de arriba. La cookie de ajustes fija el del `<html>`
+   antes del primer pintado.
+
+   Y a propósito no es `html[data-theme=…]`: un `div` con su propio
+   `data-theme` es lo que hace que el avatar de cada piloto se pinte con SU
+   acento y no con el de quien está mirando —`PilotMark` en el chat y en
+   amigos, la tabla de récords—. Con el selector atado a `html` ese marco
+   no casaba con nada y todas las cabezas salían con el color de la
+   página: la forma venía del perfil y el color no, que es exactamente la
+   mitad que faltaba.
 
    El acento es el TOQUE, no el tinte: la estructura (textos, líneas,
    titulares) va en blanco fijo y solo selecciones, focos y activos leen
    estas variables. Por eso "cyan" es MONO —blanco— y el resto añade un
    toque de su color sobre la misma base blanca y negra. */
-html[data-theme="mono"] {
+[data-theme="mono"] {
   --shadow-rgb: 242 254 255;
   --color-neon: #f2feff;
   --color-neon-soft: #ffffff;
@@ -50,7 +59,7 @@ html[data-theme="mono"] {
   --color-vector-line: #23282b;
 }
 
-html[data-theme="magenta"] {
+[data-theme="magenta"] {
   --shadow-rgb: 255 43 214;
   --color-neon: #ff2bd6;
   --color-neon-soft: #ffa8f0;
@@ -58,7 +67,7 @@ html[data-theme="magenta"] {
   --color-vector-line: #3c0a30;
 }
 
-html[data-theme="cyan"] {
+[data-theme="cyan"] {
   --shadow-rgb: 34 229 255;
   --color-neon: #22e5ff;
   --color-neon-soft: #8df4ff;
@@ -66,7 +75,7 @@ html[data-theme="cyan"] {
   --color-vector-line: #0e333c;
 }
 
-html[data-theme="lime"] {
+[data-theme="lime"] {
   --shadow-rgb: 77 255 77;
   --color-neon: #4dff4d;
   --color-neon-soft: #bdffbd;
@@ -74,7 +83,7 @@ html[data-theme="lime"] {
   --color-vector-line: #0c2c0c;
 }
 
-html[data-theme="amber"] {
+[data-theme="amber"] {
   --shadow-rgb: 255 166 43;
   --color-neon: #ffa62b;
   --color-neon-soft: #ffd9a8;
@@ -82,7 +91,7 @@ html[data-theme="amber"] {
   --color-vector-line: #331c05;
 }
 
-html[data-theme="crimson"] {
+[data-theme="crimson"] {
   --shadow-rgb: 255 45 61;
   --color-neon: #ff2d3d;
   --color-neon-soft: #ffa0a8;
@@ -90,7 +99,7 @@ html[data-theme="crimson"] {
   --color-vector-line: #33060b;
 }
 
-html[data-theme="violet"] {
+[data-theme="violet"] {
   --shadow-rgb: 157 77 255;
   --color-neon: #9d4dff;
   --color-neon-soft: #d9bcff;
@@ -98,7 +107,7 @@ html[data-theme="violet"] {
   --color-vector-line: #21093b;
 }
 
-html[data-theme="acid"] {
+[data-theme="acid"] {
   --shadow-rgb: 234 255 46;
   --color-neon: #eaff2e;
   --color-neon-soft: #f8ff9c;
