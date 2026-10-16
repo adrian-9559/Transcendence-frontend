@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, MessageSquare, Users, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
-import { PilotMark } from "@/components/pilot-mark";
+import { ConversationMark } from "@/components/conversation-mark";
 import { ChatIcon } from "@/components/pixel-icons";
-import { listConversations, listenChat, type Conversation } from "@/lib/chat";
+import { listConversations, listenChat, threadIdFor, type Conversation } from "@/lib/chat";
 import { stamp } from "@/lib/chat-time";
 
 /**
@@ -167,27 +167,35 @@ function Orb() {
 
   /* ── lo que llega mientras tanto ──────────────────────────────
      Un solo sitio donde entra lo que llega del socket, con dos
-     caminos: actualizar la fila de quien lo ha mandado —aunque el
-     panel esté cerrado, para que al abrirlo esté al día— y encender
-     la insignia. Lo que NO se hace es decidir aquí si es amigo: el
-     servidor ya lo ha comprobado antes de entregarlo. */
+     caminos: actualizar la fila a la que pertenece —aunque el panel
+     esté cerrado, para que al abrirlo esté al día— y encender la
+     insignia. Lo que NO se hace es decidir si es de un amigo o de un
+     grupo: el servidor ya lo ha comprobado antes de entregarlo.
+
+     Y lo que este efecto SÍ decide es la columna, con `threadIdFor`, y
+     no el autor del mensaje. En un 1:1 coinciden —el hilo de GRACE es
+     el hilo de quien escribió—, pero en un grupo no: usar el autor
+     metería todos los mensajes del grupo en el hilo de la primera
+     persona que escribió. Es la misma función que usa la pantalla del
+     chat, y a propósito: si el widget y el chat pusieran cada uno su
+     regla, lo que se ve en el globo y lo que se ve al abrir no serían
+     el mismo hilo. */
   useEffect(() => {
     return listenChat((event) => {
       if (event.type !== "received") return;
 
       const { message } = event;
+      const thread = threadIdFor(message, me);
 
       setRows((all) => {
         if (!all) return all;
 
-        const known = all.some((conversation) => conversation.id === message.author);
+        const known = all.some((conversation) => conversation.id === thread);
         if (!known) return all;
 
         return all
           .map((conversation) =>
-            conversation.id === message.author
-              ? { ...conversation, lastMessage: message }
-              : conversation,
+            conversation.id === thread ? { ...conversation, lastMessage: message } : conversation,
           )
           .sort((a, b) => (b.lastMessage?.sentAt ?? 0) - (a.lastMessage?.sentAt ?? 0));
       });
@@ -197,10 +205,10 @@ function Orb() {
          instante, y es la fila la que se está leyendo. Lo que se acumule
          aquí con el panel cerrado no estorba a nadie, porque al abrir
          `shown` se sobrescribe con lo que hubiera. */
-      setUnread((all) => bump(all, message.author));
-      setShown((all) => bump(all, message.author));
+      setUnread((all) => bump(all, thread));
+      setShown((all) => bump(all, thread));
     });
-  }, []);
+  }, [me]);
 
   const orb = useRef<HTMLButtonElement | null>(null);
   const dock = useRef<HTMLDivElement | null>(null);
@@ -326,7 +334,7 @@ function Orb() {
                 <MessageSquare size={26} className="text-vector-off" aria-hidden />
                 <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
                 <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                  The chat is between friends. Add one and it shows up here.
+                  The chat is between friends and groups. Add one and it shows up here.
                 </p>
               </div>
             ) : (
@@ -341,6 +349,15 @@ function Orb() {
                      abierto —lo que se mira, se ha mirado—. */
                   const missed = shown.get(conversation.id) ?? 0;
                   const isNew = missed > 0;
+                  /* Un grupo no se abre «con» alguien: se abre «en» un
+                     sitio. La frase cambia porque el nombre del grupo
+                     no es el de una persona, y un lector de pantalla
+                     que oiga «with Squad» entiende que hay alguien
+                     llamado Squad. */
+                  const where =
+                    conversation.kind === "group"
+                      ? `Open the group ${conversation.title}`
+                      : `Open the conversation with ${conversation.title}`;
 
                   return (
                     <li key={conversation.id}>
@@ -354,17 +371,13 @@ function Orb() {
                            necesita saber a QUIÉN lleva —y cuántos
                            mensajes sin ver se dice aquí, porque el
                            nombre del botón tapa el contenido. */
-                        aria-label={`Open the conversation with ${conversation.peer.name}${
+                        aria-label={`${where}${
                           isNew
                             ? ` — ${missed} unread ${missed === 1 ? "message" : "messages"}`
                             : ""
                         }`}
                       >
-                        <PilotMark
-                          avatar={conversation.peer.avatar}
-                          hue={conversation.peer.hue}
-                          size={30}
-                        />
+                        <ConversationMark conversation={conversation} size={30} />
 
                         <span className="min-w-0 flex-1">
                           <span
@@ -372,7 +385,7 @@ function Orb() {
                               isNew ? "glow-text" : "text-vector-dim"
                             }`}
                           >
-                            {conversation.peer.name}
+                            {conversation.title}
                           </span>
                           <span
                             className={`hud mt-1 block truncate text-[0.8125rem] font-normal normal-case tracking-normal ${

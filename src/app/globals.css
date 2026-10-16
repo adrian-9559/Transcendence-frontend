@@ -1492,6 +1492,25 @@ html[data-motion="reduced"] .blink {
   height: var(--pilot, 40px);
 }
 
+/* La marca de un GRUPO: donde un amigo tiene una cabeza, un grupo tiene
+   una multitud. Es el mismo marco y la misma medida —`--pilot` lo
+   dimensiona igual— para que la lista no dé un salto de alto al pasar
+   de una fila a otra, que es lo que se nota en el lado izquierdo de la
+   columna. Sin `--pilot` el `.pilot-mark` no lo necesita porque lo mide
+   el `.eyt` de dentro; aquí, sin nada dentro que lo mida, el marco
+   tiene que saber de sí mismo. */
+.group-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--pilot, 40px);
+  height: var(--pilot, 40px);
+  border: 1px solid var(--color-vector-line);
+  border-radius: 50%;
+  color: var(--color-vector-mid);
+  line-height: 0;
+}
+
 /* ── el cristal de la recreativa ────────────────────────────────
    Scanlines finas y viñeta suave sobre TODA la página —el mismo
    cristal del selector de modos, extendido—. Estático, sin parpadeo:
