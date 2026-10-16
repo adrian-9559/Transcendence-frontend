@@ -1,5 +1,5 @@
 import { ApiError, apiBase, bearer, call, jsonBearer } from "@/lib/api-client";
-import type { WireMessage, WireUser } from "@/lib/social-wire";
+import type { WireGroup, WireMessage, WireUser } from "@/lib/social-wire";
 
 /**
  * El cliente de amigos y chat contra el backend, desde el servidor.
@@ -17,13 +17,18 @@ import type { WireMessage, WireUser } from "@/lib/social-wire";
  *   POST   /api/friends/:userId/accept      → { friendship, friend }
  *   DELETE /api/friends/:userId             → { removed: true }
  *   GET    /api/chat/:userId/messages       → { messages: [...] }
+ *   POST   /api/groups                      → ChatGroup
+ *   GET    /api/groups                      → { groups: [...] }
+ *   POST   /api/groups/:groupId/members     → ChatGroup
+ *   DELETE /api/groups/:groupId/members/:userId → { removed: true }
  *   GET    /api/users?search=               → { users: [...] }   ← aún no existe
+ *   GET    /api/groups/:groupId/messages    → { messages: [...] } ← aún no existe
  *
- * La búsqueda es la única que no está en el backend. Se pide con el
- * nombre que tendría y el 404 se traduce a un estado de interfaz —"la
- * búsqueda todavía no está disponible"— en vez de fallar, para que la
- * pantalla se pueda dejar terminada sin que aparezca como un error.
- * Ver `docs/BACKEND-PEDIDO.md`.
+ * Las dos últimas son las que el backend todavía no tiene, y las dos se
+ * traducen igual: un 404 se devuelve como `null` —no se lanza— para
+ * quien lo llama lo pinte como «todavía no está disponible» en vez de
+ * como un fallo. Ningún otro fallo se traduce así: un 503 es un 503 y
+ * tiene que verse como un 503. Ver `docs/BACKEND-PEDIDO.md`.
  */
 
 /** Un UUID, o `null`. Lo que el backend acepta en `:userId` y `friendId`. */
@@ -52,18 +57,24 @@ export interface RawFriends {
  * Una lista de filas, o `[]`.
  *
  * Todo lo que devuelve `GET` viene en lista: `friends`, `incoming`,
- * `users`, `messages`. Lo que viene en POST —`friend`— es UN objeto,
- * y por eso tiene su propio lector: pasar un objeto por aquí devolvía
- * una lista vacía sin avisar, que es como un `POST` que funcionaba
- * acababa en un 502 en la ruta sin que nadie supiera por qué.
+ * `users`, `messages`, `groups`. Lo que viene en POST —`friend`, un
+ * grupo— es UN objeto, y por eso tiene su propio lector: pasar un
+ * objeto por aquí devolvía una lista vacía sin avisar, que es como un
+ * `POST` que funcionaba acababa en un 502 en la ruta sin que nadie
+ * supiera por qué.
+ *
+ * El tipo se pone en cada llamada en vez de deducirse: no hay nada en
+ * el argumento de donde sacarlo, y un `unknown[]` que se cuela en una
+ * respuesta del backend acaba en un `.map` de más abajo con un
+ * `any` debajo.
  */
-function rows(value: unknown): WireUser[] {
-  return Array.isArray(value) ? (value as WireUser[]) : [];
+function rows<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
 }
 
 /** Una fila suelta, o `null`. Para los `POST`, que devuelven un objeto. */
-function one(value: unknown): WireUser | null {
-  return typeof value === "object" && value !== null ? (value as WireUser) : null;
+function one<T>(value: unknown): T | null {
+  return typeof value === "object" && value !== null ? (value as T) : null;
 }
 
 export async function apiListFriends(accessToken: string): Promise<RawFriends> {
@@ -72,9 +83,9 @@ export async function apiListFriends(accessToken: string): Promise<RawFriends> {
   });
 
   return {
-    friends: rows(data?.friends),
-    incoming: rows(data?.incoming),
-    outgoing: rows(data?.outgoing),
+    friends: rows<WireUser>(data?.friends),
+    incoming: rows<WireUser>(data?.incoming),
+    outgoing: rows<WireUser>(data?.outgoing),
   };
 }
 
@@ -98,7 +109,7 @@ export async function apiSearchUsers(
       { headers: bearer(accessToken) },
     );
 
-    return rows(data?.users);
+    return rows<WireUser>(data?.users);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return null;
@@ -130,7 +141,7 @@ export async function apiAddFriend(
     body: JSON.stringify({ friendId }),
   });
 
-  return one(data?.friend);
+  return one<WireUser>(data?.friend);
 }
 
 /** `POST /api/friends/:userId/accept`. Crudo, por lo mismo que arriba. */
@@ -143,7 +154,7 @@ export async function apiAcceptFriend(
     { method: "POST", headers: bearer(accessToken) },
   );
 
-  return one(data?.friend);
+  return one<WireUser>(data?.friend);
 }
 
 /** `DELETE /api/friends/:userId` — rechaza, cancela o deshace. */
@@ -174,7 +185,140 @@ export async function apiChatHistory(
     { headers: bearer(accessToken) },
   );
 
-  return rows(data?.messages) as unknown as WireMessage[];
+  return rows<WireMessage>(data?.messages);
+}
+
+/* ══ LOS GRUPOS ═════════════════════════════════════════════════
+   Los grupos llegan ya montados —con sus miembros enriquecidos— en las
+   cuatro rutas de `groups.routes.ts`. No hay ninguna regla de este
+   lado: el backend decide quién está dentro de qué, y aquí solo se
+   pide y se devuelve. Lo único que hay que validar es lo de siempre:
+   que lo que llega se parece a lo que se esperaba. */
+
+/**
+ * Un id de grupo válido.
+ *
+ * Es un UUID como el de un piloto, así que la comprobación es la misma
+ * —y por eso la delega en lugar de tener una segunda copia de la
+ * expresión regular—. Existe con otro nombre para que quien valida un
+ * `:groupId` no tenga que escribir `isUserId(groupId)`, que se lee
+ * como si se estuviera preguntando por una persona.
+ */
+export function isGroupId(value: unknown): value is string {
+  return isUserId(value);
+}
+
+/** `GET /api/groups` — los grupos donde participa este piloto. */
+export async function apiListGroups(accessToken: string): Promise<WireGroup[]> {
+  const data = await call<Record<string, unknown>>("/api/groups", {
+    headers: bearer(accessToken),
+  });
+
+  return rows<WireGroup>(data?.groups);
+}
+
+/**
+ * `POST /api/groups` — `{ name, memberIds }`.
+ *
+ * Devuelve el `ChatGroup` DEL BACKEND, crudo, por el mismo motivo que
+ * `apiAddFriend`: la normalización es de quien recibe, y quien recibe
+ * es el navegador.
+ *
+ * El creador entra solo y el backend lo añade siempre, así que no hace
+ * falta mandarlo en `memberIds` —y mandarlo no rompe nada, porque allí
+ * se descarta—.
+ */
+export async function apiCreateGroup(
+  accessToken: string,
+  name: string,
+  memberIds: string[],
+): Promise<WireGroup | null> {
+  const data = await call<Record<string, unknown>>("/api/groups", {
+    method: "POST",
+    headers: jsonBearer(accessToken),
+    body: JSON.stringify({ name, memberIds }),
+  });
+
+  return one<WireGroup>(data);
+}
+
+/** `POST /api/groups/:groupId/members` con `{ userId }`. Idempotente. */
+export async function apiAddGroupMember(
+  accessToken: string,
+  groupId: string,
+  userId: string,
+): Promise<WireGroup | null> {
+  const data = await call<Record<string, unknown>>(`/api/groups/${groupId}/members`, {
+    method: "POST",
+    headers: jsonBearer(accessToken),
+    body: JSON.stringify({ userId }),
+  });
+
+  return one<WireGroup>(data);
+}
+
+/**
+ * `DELETE /api/groups/:groupId/members/:userId` — sacar a alguien o
+ * salir uno mismo.
+ *
+ * Es la misma ruta para las dos cosas y por eso no hay dos funciones:
+ * salir es llamar con el UUID propio, y quien la llama está haciendo
+ * una sola cosa —quitar a alguien de un grupo— de las dos formas
+ * posibles. El backend responde 200 aunque el usuario no estuviera
+ * dentro, así que un doble clic no produce un error de mentira.
+ */
+export async function apiRemoveGroupMember(
+  accessToken: string,
+  groupId: string,
+  userId: string,
+): Promise<void> {
+  await call<Record<string, unknown>>(`/api/groups/${groupId}/members/${userId}`, {
+    method: "DELETE",
+    headers: bearer(accessToken),
+  });
+}
+
+/**
+ * `GET /api/groups/:groupId/messages` — el historial de un grupo.
+ *
+ * ESTA RUTA TODAVÍA NO ESTÁ EN EL BACKEND. Devuelve `null` cuando el
+ * backend responde 404, y ese `null` es la diferencia entre «este
+ * grupo no tiene mensajes» y «no hay forma de saberlo todavía»: lo
+ * segundo no se puede pintar como un hilo vacío, porque un hilo vacío
+ * afirma algo sobre el mundo que nadie ha comprobado.
+ *
+ * Ojo con lo que significa el 404 aquí, porque es ambiguo: la misma
+ * respuesta la daría «no eres miembro de este grupo». Se traduce igual
+ * en los dos casos, y está bien —un grupo del que no se es miembro no
+ * tiene historial legible tampoco—, pero no se puede usar para
+ * distinguir una cosa de la otra.
+ */
+export async function apiGroupHistory(
+  accessToken: string,
+  groupId: string,
+  query: { before?: string; limit?: number } = {},
+): Promise<WireMessage[] | null> {
+  const params = new URLSearchParams();
+
+  if (query.before) params.set("before", query.before);
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+
+  const suffix = params.size > 0 ? `?${params}` : "";
+
+  try {
+    const data = await call<Record<string, unknown>>(
+      `/api/groups/${groupId}/messages${suffix}`,
+      { headers: bearer(accessToken) },
+    );
+
+    return rows<WireMessage>(data?.messages);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 /**

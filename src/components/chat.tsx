@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, MessageSquare, Send, Users } from "lucide-react";
-import { PilotMark } from "@/components/pilot-mark";
+import { ArrowLeft, MessageSquare, Send } from "lucide-react";
+import { ConversationMark } from "@/components/conversation-mark";
 import {
+  authorIn,
   listConversations,
+  listGroupMessages,
   listMessages,
   listenChat,
   listenStatus,
   mergeThread,
   sendMessage,
+  threadIdFor,
   MESSAGE_LIMIT,
   type Conversation,
   type Message,
@@ -23,11 +26,20 @@ import { useAuth } from "@/components/auth-provider";
  * El chat: la lista de conversaciones a un lado, el hilo al otro.
  *
  * Todo el estado vive aquí dentro. Lo que llega por red entra por las
- * cuatro funciones de `lib/chat.ts` —que son las mismas de cuando esto
- * era de mentira— y lo que llega en vivo, por el WebSocket. Lo que
- * este archivo NO hace es normalizar, ordenar ni decidir de dónde sale
- * un mensaje: eso es de la capa de abajo, y el motivo de que siga
+ * funciones de `lib/chat.ts` —que son las mismas de cuando esto era
+ * de mentira— y lo que llega en vivo, por el WebSocket. Lo que este
+ * archivo NO hace es normalizar, ordenar ni decidir de dónde sale un
+ * mensaje: eso es de la capa de abajo, y el motivo de que siga
  * siendo así es que se pueda cambiar de sitio sin mover ni un JSX.
+ *
+ * ── Y AHORA TAMBIÉN GRUPOS ─────────────────────────────────────
+ * Una fila de la lista es un amigo o un grupo, y la diferencia está en
+ * tres sitios y en ninguno más: en la marca —`ConversationMark`—, en
+ * el nombre que pone `title`, y en que un hilo de grupo tiene que
+ * NOMBRAR a quien escribe porque no hay un solo «otro». El resto —el
+ * compositor, el socket, los contadores— es exactamente el mismo
+ * código, porque en el backend el hilo de un grupo y el de un amigo se
+ * abren y se escriben con la misma llamada: un id y un texto.
  *
  * ── POR QUÉ ES TODO CLIENTE ───────────────────────────────────
  * Porque la página es privada y ya pasa por `requireUser` en el
@@ -117,6 +129,20 @@ export function Chat() {
   const [draft, setDraft] = useState("");
 
   /**
+   * Los grupos cuyo historial NO se puede leer todavía.
+   *
+   * Es un `Set` y no un `boolean` porque la respuesta es por grupo, y
+   * porque un grupo que sí tiene historial no puede ensuciar al que no
+   * lo tiene: en una lista de diez grupos, que uno nuevo salga con el
+   * aviso puesto sería mentir sobre los otros nueve.
+   *
+   * Solo lo rellena un 404 de `/api/groups/:id/messages`, que hoy es
+   * siempre —la ruta no está en el backend, `BACKEND-PEDIDO.md` §4— y
+   * que deja de serlo sola en cuanto exista, sin tocar este archivo.
+   */
+  const [blind, setBlind] = useState<ReadonlySet<string>>(() => new Set());
+
+  /**
    * Hasta dónde se ha leído cada hilo, en ms. De ahí sale el contador
    * de no leídos y no de un `setState` por mensaje: lo que se quiere
    * saber es «cuántos de los que hay en pantalla no había visto la
@@ -155,14 +181,19 @@ export function Chat() {
      RESUELVE, no se guarda. Derivar es lo correcto porque el `?with=`
      es de una sola vez —llegas desde la pantalla de amigos y ya no
      tiene sentido— y guardarlo en un estado necesitaría un efecto que
-     lopusiera al llegar la lista, y ese efecto repinta una segunda vez
-     con un hilo que se abre solo.
+     lo persiguiera al llegar la lista, y ese efecto repinta una segunda
+     vez con un hilo que se abre solo.
 
      Y si el `?with=` no está en la lista —un id escrito a mano, o
      alguien que dejó de ser amigo entre medias— la condición es falsa
      y se cae al primer hilo de siempre, sin haber gastado una
      petición. Es el mismo 404 que diría el backend, pero sin la ida y
-     vuelta. */
+     vuelta.
+
+     Funciona igual con un grupo que con un amigo, y no por casualidad:
+     los dos son `id` de la lista, y un UUID de grupo no puede
+     colisionar con un UUID de piloto. Es la misma razón por la que el
+     enlace `/chat?with=` no necesita un parámetro aparte. */
   const wantedOpen =
     wanted !== null && conversations?.some((conversation) => conversation.id === wanted)
       ? wanted
@@ -171,6 +202,11 @@ export function Chat() {
   const openId = chosenId ?? wantedOpen ?? conversations?.[0]?.id ?? null;
   const open = conversations?.find((c) => c.id === openId) ?? null;
   const messages = openId ? (threads[openId] ?? null) : null;
+
+  /* Un grupo tiene a varias personas escribiendo y solo una se pone a
+     la derecha: el resto necesita su nombre al lado de la burbuja, y
+     sin saber que el hilo es de grupo eso se pinta en todas partes. */
+  const isGroup = open?.kind === "group";
 
   /* Que un hilo esté cargando es exactamente «lo he pedido y todavía no
      me ha llegado». Guardarlo en un estado aparte sería guardarlo dos
@@ -240,14 +276,39 @@ export function Chat() {
      mensaje en vivo también va a estar en la respuesta del servidor
      —es el mismo mensaje, guardado— y hay un caso más: el que se
      mandó optimista y que el servidor quizá no ha confirmado todavía.
-     Sustituir el array entero sería tirar los dos. */
+     Sustituir el array entero sería tirar los dos.
+
+     Y el historial se pide por la puerta que corresponde al `kind`.
+     No es una comparación por el `id` —«¿esto es un grupo?» se
+     contesta con el tipo de la fila y no adivinando por la forma del
+     UUID—: la fila de la lista ya sabe qué es, y volver a preguntarle
+     al backend sería una petición por abrir un hilo. */
   useEffect(() => {
     if (!openId || loaded.has(openId)) return;
 
     let live = true;
 
-    void listMessages(openId).then(
-      (history) => {
+    /* Un mismo cierre para los dos caminos: los dos marcan el hilo como
+       cargado, los dos ponen la marca de leído y los dos fusionan.
+       Lo que los distingue es de dónde sale la lista y si viene con
+       un aviso, así que se resuelve a una promesa con la misma forma
+       y no con un `if` en los dos lados del `then`. */
+    const history = isGroup
+      ? listGroupMessages(openId).then((result) => {
+          /* El aviso se guarda solo si el hilo terminó de llegar: si
+             la petición falla del todo, esto no es «no hay historial»,
+             es «no se ha podido mirar», y la pantalla ya enseña lo
+             que hay sin decir ninguna de las dos cosas. */
+          if (live && !result.available) {
+            setBlind((all) => new Set(all).add(openId));
+          }
+
+          return result.messages;
+        })
+      : listMessages(openId);
+
+    void history.then(
+      (messages) => {
         if (!live) return;
 
         /* El hilo termina de llegar: en este momento empieza a contar
@@ -259,7 +320,7 @@ export function Chat() {
         setLoaded((all) => new Set(all).add(openId));
         setThreads((all) => ({
           ...all,
-          [openId]: mergeThread(history, all[openId] ?? []),
+          [openId]: mergeThread(messages, all[openId] ?? []),
         }));
       },
       () => {
@@ -278,7 +339,7 @@ export function Chat() {
     return () => {
       live = false;
     };
-  }, [openId, loaded]);
+  }, [openId, loaded, isGroup]);
 
   /* ── el estado de la conexión ────────────────────────────────
      Se escucha aparte de los mensajes porque cambia mucho más a
@@ -291,24 +352,32 @@ export function Chat() {
      Un solo sitio donde entra lo que llega del socket, con dos
      caminos: al hilo abierto, que lo añade, y a la lista, que lo
      apunta. Lo que NO se hace es decidir aquí si es de un amigo o no:
-     el servidor ya ha comprobado la amistad antes de entregarlo, así
-     que un mensaje que llega es de alguien con quien se puede hablar.
-     Volver a comprobarlo sería un segundo criterio de quién es amigo,
-     y dos criterios divergen. */
+     el servidor ya ha comprobado la amistad —o la membresía del
+     grupo— antes de entregarlo, así que un mensaje que llega es de
+     alguien con quien se puede hablar. Volver a comprobarlo sería un
+     segundo criterio de quién es amigo, y dos criterios divergen.
+
+     Y lo que SÍ decide este efecto es en qué columna va el mensaje,
+     porque de eso hay que decirlo una vez. `threadIdFor` lo tiene
+     claro: si el destino no es yo, es un grupo, y el hilo es el del
+     grupo. Con un amigo, el destino soy yo y el hilo es el del autor.
+     Sin esa decisión, todos los mensajes de un grupo —los escribe
+     cualquiera— acabarían apilados en el hilo de quien lo escribió. */
   useEffect(() => {
     return listenChat((event) => {
       if (event.type === "received") {
         const { message } = event;
+        const thread = threadIdFor(message, me);
 
         setThreads((all) => {
-          const current = all[message.author];
+          const current = all[thread];
 
           /* Deduplicar por id: un mensaje enviado justo al recargar
              puede venir por el historial y por el socket, y sin esto
              aparecería dos veces seguidas en el hilo. */
           if (current?.some((existing) => existing.id === message.id)) return all;
 
-          return { ...all, [message.author]: [...(current ?? []), message] };
+          return { ...all, [thread]: [...(current ?? []), message] };
         });
 
         /* La conversación puede no estar cargada todavía —es una que
@@ -318,15 +387,13 @@ export function Chat() {
         setConversations((all) => {
           if (!all) return all;
 
-          const known = all.some((conversation) => conversation.id === message.author);
+          const known = all.some((conversation) => conversation.id === thread);
 
           if (!known) return all;
 
           return all
             .map((conversation) =>
-              conversation.id === message.author
-                ? { ...conversation, lastMessage: message }
-                : conversation,
+              conversation.id === thread ? { ...conversation, lastMessage: message } : conversation,
             )
             .sort((a, b) => (b.lastMessage?.sentAt ?? 0) - (a.lastMessage?.sentAt ?? 0));
         });
@@ -337,7 +404,7 @@ export function Chat() {
            llevar las dos cuentas a la vez sería llevar una de más. */
       }
     });
-  }, [openId]);
+  }, [openId, me]);
 
   /* ── mandar ─────────────────────────────────────────────────
      Dos pasos y en este orden: el mensaje entra ya en pantalla con
@@ -358,6 +425,12 @@ export function Chat() {
     const optimistic: Message = {
       id: `local:${Date.now()}`,
       author: me ?? "me",
+      /* El hilo en el que se pinta es su destino, y por eso aquí no es
+         el autor: en un grupo el destino es el grupo, y un mensaje que
+         se pinta con el destino equivocado —o sin destino— aparecería
+         en la columna de otra persona en cuanto el servidor lo
+         confirmara con el `to` bueno. */
+      to: openId,
       text: body,
       sentAt: Date.now(),
       state: "pending",
@@ -474,9 +547,9 @@ export function Chat() {
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
               <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
-<p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                The chat is between friends. Add one from the friends screen and the
-                conversation shows up here.
+              <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+                The chat is between friends and groups. Add one from the friends screen and
+                the conversation shows up here.
               </p>
             </div>
           ) : (
@@ -507,11 +580,7 @@ export function Chat() {
                         active ? "border-l-neon bg-neon/10" : ""
                       }`}
                     >
-                      <PilotMark
-                        avatar={conversation.peer.avatar}
-                        hue={conversation.peer.hue}
-                        size={34}
-                      />
+                      <ConversationMark conversation={conversation} size={34} />
 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
@@ -520,7 +589,7 @@ export function Chat() {
                               pending > 0 ? "text-vector" : "text-vector-dim"
                             }`}
                           >
-                            {conversation.peer.name}
+                            {conversation.title}
                           </span>
                           <span className="hud shrink-0 text-[0.625rem] text-vector-mid">
                             {last ? stamp(last.sentAt, true) : ""}
@@ -543,6 +612,18 @@ export function Chat() {
                             </span>
                           )}
 
+                          {/* El grupo enseña su cuenta al lado de la
+                              previa, porque una fila de grupo con el
+                              mismo aspecto que una de piloto no dice
+                              cuántas personas están escribiendo ahí— y
+                              eso es justo lo que hace que un grupo se
+                              use de otra manera. */}
+                          {conversation.kind === "group" && (
+                            <span className="hud shrink-0 text-[0.5625rem] text-vector-off">
+                              {conversation.members.length} IN
+                            </span>
+                          )}
+
                           {pending > 0 && (
                             <span className="glow-text hud ml-auto shrink-0 text-[0.625rem] tabular-nums">
                               {String(pending).padStart(2, "0")}
@@ -562,7 +643,13 @@ export function Chat() {
       {/* ── el hilo ─────────────────────────────────────────── */}
       <section
         className="chat-thread flex min-h-0 min-w-0 flex-1 flex-col"
-        aria-label={open ? `Conversation with ${open.peer.name}` : "Conversation"}
+        aria-label={
+          open
+            ? open.kind === "group"
+              ? `Conversation in the group ${open.title}`
+              : `Conversation with ${open.title}`
+            : "Conversation"
+        }
       >
         {open ? (
           <>
@@ -584,16 +671,13 @@ export function Chat() {
               {/* Aquí sí el avatar se mueve. Es el único sitio de la
                   pantalla donde hay UNA persona y no una lista: el
                   criterio de dejar la multitud quieta es justo el que
-                  aquí se invierte. */}
-              <PilotMark
-                avatar={open.peer.avatar}
-                hue={open.peer.hue}
-                size={38}
-                live
-              />
+                  aquí se invierte. En un grupo no hay una sola persona
+                  —y su marca es un glifo quieto, que para eso existe—:
+                  la cabecera enseña cuántos son. */}
+              <ConversationMark conversation={open} size={38} live />
 
               <div className="min-w-0 flex-1">
-                <h2 className="pixel-case font-semibold truncate text-vector">{open.peer.name}</h2>
+                <h2 className="pixel-case font-semibold truncate text-vector">{open.title}</h2>
                 <p className="hud mt-0.5 text-[0.625rem] text-vector-mid">
                   {/* El estado del socket y la presencia del otro piloto
                       son dos cosas distintas y no se mezclan: el socket
@@ -604,9 +688,17 @@ export function Chat() {
                     {STATUS_LABEL[status]}
                   </span>
                   <span className="mx-1.5">·</span>
-                  {open.peer.presence === "online" && <span className="glow-text">ONLINE</span>}
-                  {open.peer.presence === "recently" && "LAST SEEN RECENTLY"}
-                  {open.peer.presence === "offline" && "OFFLINE"}
+                  {/* Y en un grupo la presencia no existe: lo que hay
+                      son miembros, y son una cuenta, no un estado. */}
+                  {isGroup ? (
+                    `${open.members.length} ${open.members.length === 1 ? "PILOT" : "PILOTS"}`
+                  ) : (
+                    <>
+                      {open.presence === "online" && <span className="glow-text">ONLINE</span>}
+                      {open.presence === "recently" && "LAST SEEN RECENTLY"}
+                      {open.presence === "offline" && "OFFLINE"}
+                    </>
+                  )}
                 </p>
               </div>
             </header>
@@ -627,13 +719,38 @@ export function Chat() {
                 <p className="hud py-6 text-center text-vector-mid">LOADING…</p>
               ) : messages !== null && messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 py-10 text-center">
-                  <PilotMark avatar={open.peer.avatar} hue={open.peer.hue} size={52} />
-                  <p className="hud text-vector-dim">
-                    NO MESSAGES WITH {open.peer.name} YET
-                  </p>
-<p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                    Say something. The first message is the one that opens the channel.
-                  </p>
+                  <ConversationMark conversation={open} size={52} />
+
+                  {/* El caso más caro de esta pantalla es el que NO se
+                      puede pintar como si no pasara nada: un grupo sin
+                      historial legible. La ruta que lo lee no está en el
+                      backend todavía —`BACKEND-PEDIDO.md` §4—, así que
+                      lo que se ve es un hilo vacío con un aviso debajo.
+                      Sin el aviso, «no hay mensajes» y «no hay forma de
+                      mirar» son la misma pantalla, y quien está en ella
+                      no tiene manera de saber que hay mensajes que no se
+                      le enseñan. */}
+                  {isGroup && blind.has(open.id) ? (
+                    <>
+                      <p className="hud text-vector-dim">THE CHANNEL IS QUIET SO FAR</p>
+                      <p className="pixel-case max-w-md font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+                        The backend has no group history yet, so only what arrives while you
+                        are here can be shown. Everything said before this moment is still
+                        saved.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="hud text-vector-dim">
+                        {isGroup
+                          ? `NO MESSAGES IN ${open.title} YET`
+                          : `NO MESSAGES WITH ${open.title} YET`}
+                      </p>
+                      <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+                        Say something. The first message is the one that opens the channel.
+                      </p>
+                    </>
+                  )}
                 </div>
               ) : (
                 <ul className="space-y-1">
@@ -648,6 +765,15 @@ export function Chat() {
                        de arriba. Un salto de día o un cambio de manos
                        rompe el grupo. */
                     const grouped = !newDay && previous?.author === message.author;
+                    /* En un grupo hay que poner NOMBRE en cada burbuja:
+                       dos mensajes seguidos de personas distintas se
+                       parecen muchísimo, y en un 1:1 no hace falta porque
+                       la cabecera ya dice con quién se está hablando. El
+                       autor sale de los miembros que el backend manda
+                       con cada fila del grupo, y se queda en `null` si
+                       no está —en vez de inventarse un nombre—. */
+                    const author = isGroup && !mine ? authorIn(open, message.author) : null;
+                    const byline = grouped ? null : mine ? "YOU" : (author?.name ?? null);
 
                     return (
                       <li key={message.id}>
@@ -670,7 +796,27 @@ export function Chat() {
                                 ? "border-neon/50 bg-neon/10"
                                 : "border-vector-line bg-transparent"
                             }`}
+                            /* `data-theme` en el marco, por lo mismo que
+                               en `PilotMark`: el color del autor sale de
+                               la paleta del proyecto y no de un
+                               hexadecimal escrito aquí. Un piloto sin
+                               acento —`hue` a `null`, que pasa— saldría
+                               con el color por defecto del navegador,
+                               que no es ninguno de los del proyecto. */
+                            data-theme={author?.hue ?? undefined}
                           >
+                            {byline && (
+                              <p
+                                className="hud mb-1 text-[0.5625rem]"
+                                style={
+                                  author?.hue
+                                    ? { color: "var(--color-neon)" }
+                                    : undefined
+                                }
+                              >
+                                {byline}
+                              </p>
+                            )}
                             <p className="text-[0.875rem] leading-relaxed break-words whitespace-pre-wrap text-vector">
                               {message.text}
                             </p>
@@ -729,7 +875,7 @@ export function Chat() {
                       send();
                     }
                   }}
-                  placeholder={`Message ${open.peer.name}`}
+                  placeholder={`Message ${open.title}`}
                   aria-describedby={nearing ? "chat-draft-count" : undefined}
                   className={`${composerClass} max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
                 />
@@ -768,7 +914,7 @@ export function Chat() {
              para cuando se llegue —un filtro que no encuentra a nadie,
              una cuenta nueva— y no para rellenar un hueco. */
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-            <Users size={30} className="text-vector-off" aria-hidden />
+            <MessageSquare size={30} className="text-vector-off" aria-hidden />
             <p className="hud text-vector-dim">NO CONVERSATION OPEN</p>
           </div>
         )}

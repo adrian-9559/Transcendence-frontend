@@ -31,7 +31,13 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env
+# `.env*` y no solo `.env`: Next crea `.env.local`, `.env.development.local`
+# y compañía, y todas llevan el mismo SESSION_SECRET. Un patrón por nombre
+# exacto deja pasar la mitad de ellas.
+.env*
+# La plantilla SI se versiona: es lo que dice qué variables hacen falta y no
+# tiene ningún secreto (las dos están vacías).
+!.env.example
 
 # vercel
 .vercel

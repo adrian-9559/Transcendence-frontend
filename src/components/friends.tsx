@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, UserPlus, UserX, X } from "lucide-react";
+import { GroupsPanel } from "@/components/groups-panel";
 import { PilotMark } from "@/components/pilot-mark";
 import { useAuth } from "@/components/auth-provider";
 import {
@@ -45,6 +46,15 @@ import type { Pilot } from "@/lib/social-wire";
  * está cableada al handler de borrado de cuenta—, así que ahora lo que
  * se ve es el fallo y un botón para reintentarlo. Cuando lo arreglen,
  * esto ni se nota.
+ *
+ * ── Y DÓNDE ESTÁN LOS GRUPOS ───────────────────────────────────
+ * Abajo, en su propia sección y en su propio componente. Los grupos se
+ * crean con amigos y se gestionan con amigos, así que viven con los
+ * amigos; pero no se mezclan con ellos: una amistad es de dos y un
+ * grupo de cinco, y meter las dos listas en un mismo panel haría que
+ * cada fila hubiera que mirarla para saber qué es. Lo que comparten es
+ * el sitio —esta pantalla— y la lista de amigos de la que se invita,
+ * y nada más.
  */
 
 const EMPTY: Circle = { friends: [], incoming: [], outgoing: [] };
@@ -437,6 +447,16 @@ export function Friends() {
           </ul>
         )}
       </section>
+
+      {/* ── los grupos ──────────────────────────────────────── */}
+      {/* Espera a que la lista de amigos llegue antes de montarse, y
+          no por pereza: sin amigos cargados el panel no puede más que
+          decir «necesitas un amigo», y eso que es verdad durante medio
+          segundo se lee como una verdad sobre quien está en la
+          pantalla. Montado después, el aviso solo aparece cuando la
+          respuesta ha dicho de verdad que no hay nadie —y entonces sí
+          es accionable—. */}
+      {circle !== null && <GroupsPanel friends={circle.friends} me={me} />}
     </div>
   );
 }
