@@ -35,7 +35,61 @@ unreadable response" — un fallo que no parece de autenticación.
 login falla con "SESSION_SECRET is not set". Se genera con
 `openssl rand -base64 32`.
 
-## 2. Alcance: qué va aquí y qué no
+## 2. Cuando el login falla
+
+### "The service is unavailable" (API_UNREACHABLE)
+
+Ese mensaje **no viene del backend**: lo pone el propio frontend, en
+`lib/api-client.ts`, cuando el `fetch` no recibe respuesta. Dice que el
+frontend no ha podido hablar con el backend — no que las credenciales
+sean malas. El código `API_UNREACHABLE` es la forma de decirlo sin
+enseñar la excepción de red.
+
+En local casi siempre es una de estas dos:
+
+1. **El backend local no está en marcha.** Sin `npm run start:dev` en
+   `Transcendence-backend` no hay nadie escuchando en el 3000 y la
+   `NEXT_PUBLIC_API_URL` no tiene a quién llamar.
+
+2. **`NEXT_PUBLIC_API_URL` apunta al backend desplegado en Render.** El
+   plan gratuito se apaga a los 15 minutos sin tráfico y tarda cerca de
+   un minuto en despertar, así que el primer login tras una pausa falla
+   aunque el backend esté perfectamente sano. La señal es que la
+   *primera* petición tarda medio minuto y las siguientes van
+   instantáneas.
+
+   En local, la URL es la del backend de la máquina:
+
+   ```bash
+   # frontend/.env.local
+   NEXT_PUBLIC_API_URL=http://localhost:3000
+   ```
+
+   `.env.local` gana sobre `.env` (Next.js fusiona los dos) y los dos
+   están en `.gitignore`: la configuración de cada máquina no se
+   versiona. Por eso este arreglo **no aparece en ningún `git diff`** —
+   es local, y tiene que serlo.
+
+Para saber cuál de las dos es, el log del backend es la verdad: si al
+intentar entrar **no aparece ninguna línea**, el problema es de red (la
+petición no llegó). Si aparece un `WARN Login rejected by Supabase`, la
+petición llegó y lo que falla es la contraseña.
+
+### "The resource ... was preloaded using link preload but not used"
+
+Aviso de Chrome, no un error. En `next dev` el CSS del layout raíz se
+sirve como un chunk aparte y Next mete en el payload RSC una pista de
+precarga (`:HL[...,"style"]`) que a veces se queda sin usar. En
+producción (`next build` + `next start`) no aparece, y los estilos se
+aplican igual en dev: se puede ignorar.
+
+### El navegador dice que el origen no está permitido (CORS)
+
+El backend solo acepta los orígenes de su `CORS_ORIGIN`. El frontend en
+desarrollo va al **3001** (`next dev -p 3001`), así que la lista tiene
+que incluir `http://localhost:3001` y no solo el 3000.
+
+## 3. Alcance: qué va aquí y qué no
 
 **Sí:** código frontend, estilos, assets, tests del frontend, su
 `package.json`/`Dockerfile`, docs propias del frontend.
@@ -43,7 +97,7 @@ login falla con "SESSION_SECRET is not set". Se genera con
 **No:** código de backend (va en `Transcendence-backend`), SQL suelto
 (va en `database/` del padre), secretos (`.env` nunca se commitea).
 
-## 3. Flujo de trabajo
+## 4. Flujo de trabajo
 
 Se trabaja siempre desde la copia integrada en el padre
 (`Transcendence/frontend`), nunca clonando este repo por separado,
@@ -74,12 +128,12 @@ cd .. && git add frontend && git commit -m "chore: update frontend pointer" && g
 > Sin ese último paso el equipo sigue viendo el frontend antiguo aunque tu
 > código ya esté en `main`.
 
-## 4. Convención de commits
+## 5. Convención de commits
 
 `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` en minúsculas
 e imperativo ("add", no "added").
 
-## 5. Ramas
+## 6. Ramas
 
 `main` protegida (solo vía PR). Ramas de trabajo: `feat/*`, `fix/*`.
 Borra la rama tras el merge para mantener el repo limpio.
