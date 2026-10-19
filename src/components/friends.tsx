@@ -45,6 +45,13 @@ import type { Pilot } from "@/lib/social-wire";
  * está cableada al handler de borrado de cuenta—, así que ahora lo que
  * se ve es el fallo y un botón para reintentarlo. Cuando lo arreglen,
  * esto ni se nota.
+ *
+ * ── Y DÓNDE ESTÁN LOS GRUPOS ───────────────────────────────────
+ * En el chat. Un grupo es una conversación y no una fila más de esta
+ * pantalla: la lista de conversaciones es donde se empieza una, y el
+ * botón de crear grupo vive ahí. Aquí no hay nada de grupos, y es
+ * deliberado: esta pantalla es de amistades de dos, y un grupo de
+ * cinco no se parece a ninguna de sus filas.
  */
 
 const EMPTY: Circle = { friends: [], incoming: [], outgoing: [] };

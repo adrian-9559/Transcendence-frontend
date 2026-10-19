@@ -6,11 +6,14 @@ import {
   type Confirmation,
 } from "@/lib/chat-socket";
 import {
+  toGroup,
   toMessages,
   toPilot,
   type Message,
   type Pilot,
 } from "@/lib/social-wire";
+import type { PilotAvatar } from "@/data/eye";
+import type { ThemeId } from "@/data/themes";
 
 /**
  * El contrato del chat, y ahora sí su implementación real.
@@ -35,13 +38,28 @@ import {
  * pinte es, por tanto, de esta sesión y no del servidor. Se explica en
  * `unread.ts`, que es donde vive, y no aquí.
  *
- * ── POR QUÉ `Conversation.id` ES EL ID DEL AMIGO ───────────────
+ * ── POR QUÉ `Conversation.id` ES EL OTRO PILOTO, O EL GRUPO ────
  * El backend no tiene conversaciones como objetos: una conversación es
  * un amigo, y su hilo es `GET /api/chat/:friendId/messages`. Antes el
  * id era inventado (`conv-void-walker`), y con el backend ya no tiene
  * sitio: el id que manda es el del otro piloto, porque es el único que
  * significan las dos cosas a la vez —abrir el hilo y mandarle un
  * mensaje—.
+ *
+ * Y con los grupos pasa lo mismo, y por eso no hay un id aparte: el
+ * hilo de un grupo se abre con `/api/groups/:groupId/messages` y se
+ * escribe mandando `to` con el UUID del grupo por el MISMO socket. El
+ * backend decide cuál de las dos cosas es cada id —`isGroupMember`
+ * primero, amistad después—, así que aquí no hay que decidirlo
+ * tampoco: el id es el id y el servidor lo resuelve.
+ *
+ * ── POR QUÉ HAY DOS HISTORALES Y NO UNO ───────────────────────
+ * Porque el backend solo tiene uno de los dos. El de un amigo está
+ * (`GET /api/chat/:id/messages`); el de un grupo no existe todavía, y
+ * su 404 se traduce a `available: false` en vez de a una lista vacía
+ * —que sería afirmar que nadie ha escrito nada—. Está pedido en
+ * `docs/BACKEND-PEDIDO.md` §4, y es el único punto por el que esta
+ * pantalla se queda corta.
  */
 
 /* ══ LOS TIPOS ═══════════════════════════════════════════════ */
@@ -66,12 +84,54 @@ export interface Peer extends Pilot {
   presence: Presence;
 }
 
-/** Una conversación: el piloto y lo último que hay en el hilo. */
+/**
+ * Una fila de la lista de conversaciones: un amigo o un grupo.
+ *
+ * Antes esto era solo un amigo, y el motivo está escrito más abajo:
+ * una conversación ERA un amigo. Con los grupos hay dos cosas que se
+ * parecen mucho y no son lo mismo, así que la fila lleva un `kind` y
+ * lo que hace falta para PINTARLA —`title`, `hue`, `avatar`— ya
+ * suelto, en vez de un `peer` que en un grupo no existe.
+ *
+ * Los dos campos que no aplican a un caso se rellenan con su valor
+ * vacío en vez de borrarse, para que quien pinta no tenga que
+ * comprobar nada antes de usarlos:
+ *
+ *   · `presence` sale `offline` en un grupo porque un grupo no está ni
+ *     conectado ni desconectado —lo que está o no lo están sus
+ *     miembros—, y quien lo pinte enseña el número de miembros en su
+ *     lugar.
+ *   · `members` sale vacío en un 1:1 porque ahí el otro piloto ya es
+ *     `title`, y no hay dos nombres que poner.
+ */
 export interface Conversation {
-  /** El id del otro piloto. Es lo que se manda y lo que se consulta. */
+  /** El id del otro piloto, o el del grupo. Es lo que se manda y lo que se consulta. */
   id: string;
-  peer: Peer;
+  kind: "direct" | "group";
+  /** Lo que dice la fila: el nombre del piloto, o el del grupo. */
+  title: string;
+  hue: ThemeId | null;
+  avatar: PilotAvatar | null;
+  presence: Presence;
+  /** Solo en grupos: quién está dentro, para nombrar y colorear cada mensaje. */
+  members: Pilot[];
   lastMessage: Message | null;
+}
+
+/**
+ * Un hilo de grupo, y si se puede leer lo que había antes.
+ *
+ * `available` es `false` cuando el backend todavía no tiene
+ * `GET /api/groups/:id/messages` —`docs/BACKEND-PEDIDO.md` §4—, y esa
+ * es la razón de que el tipo exista en vez de devolver directamente
+ * la lista: `available: false` con la lista vacía es una afirmación
+ * falsa —«no hay mensajes»—, mientras que `false` con los mensajes que
+ * han llegado por el socket en esta sesión es exactamente lo que sabe
+ * el navegador.
+ */
+export interface GroupHistory {
+  available: boolean;
+  messages: Message[];
 }
 
 /**
@@ -138,11 +198,66 @@ function toPeer(value: unknown): Peer | null {
   return { ...pilot, presence: presenceFrom(pilot.lastSeenAt) };
 }
 
-/* ══ LAS CUATRO LLAMADAS ════════════════════════════════════ */
+/** La última previa de una fila, o `null` si no la hay. */
+function lastOf(value: unknown): Message | null {
+  return value === null || value === undefined ? null : (toMessages([value])[0] ?? null);
+}
 
-/** Lo que `/api/chat/conversations` contesta. */
+/** La fila de un amigo. `null` si lo que llegó no es un piloto. */
+function toDirect(peer: unknown, lastMessage: unknown): Conversation | null {
+  const other = toPeer(peer);
+
+  if (!other) return null;
+
+  return {
+    id: other.id,
+    kind: "direct",
+    title: other.name,
+    hue: other.hue,
+    avatar: other.avatar,
+    presence: other.presence,
+    members: [],
+    lastMessage: lastOf(lastMessage),
+  };
+}
+
+/** La fila de un grupo. `null` si lo que llegó no es un grupo. */
+function toGroupRow(group: unknown, lastMessage: unknown): Conversation | null {
+  const found = toGroup(group);
+
+  if (!found) return null;
+
+  /* Sin color y sin avatar, y no por pereza: un grupo no tiene un
+     piloto que lo represente. Podría heredarse del primer miembro, y
+     entonces el grupo cambiaría de color cada vez que cambiase la
+     lista de miembros —que es justo cuando se está mirando—. La
+     multitud tiene su propio icono y no necesita un acento. */
+  return {
+    id: found.id,
+    kind: "group",
+    title: found.name,
+    hue: null,
+    avatar: null,
+    presence: "offline",
+    members: found.members,
+    lastMessage: lastOf(lastMessage),
+  };
+}
+
+/* ══ LAS LLAMADAS ════════════════════════════════════════════ */
+
+/**
+ * Lo que `/api/chat/conversations` contesta.
+ *
+ * Dos listas y no una, porque las dos cosas no son la misma: una fila
+ * trae un `peer` —un piloto— y la otra un `group`. Meter las dos en la
+ * misma lista obligaría a preguntar en cada fila qué es esto, y una
+ * lista en la que hay que preguntar qué es cada fila es una lista mal
+ * hecha.
+ */
 interface ConversationsPayload {
-  conversations: { peer: unknown; lastMessage: unknown }[];
+  conversations?: { peer: unknown; lastMessage: unknown }[];
+  groups?: { group: unknown; lastMessage: unknown }[];
 }
 
 /**
@@ -153,23 +268,24 @@ interface ConversationsPayload {
  * haya un sitio donde el orden y la última hora se contradigan.
  *
  * Un amigo sin hilo legible sale igualmente, con la previa a `null`: es
- * un amigo, y la lista es de amigos. La ruta de servidor ya se come los
- * 404 por amigo justamente para que esto no tenga que decidir nada.
+ * un amigo, y la lista es de amigos. Lo mismo con un grupo. La ruta de
+ * servidor ya se come los 404 por fila justamente para que esto no tenga
+ * que decidir nada.
  */
 export async function listConversations(): Promise<Conversation[]> {
   const payload = await ask<ConversationsPayload>("/api/chat/conversations");
-  const rows = Array.isArray(payload?.conversations) ? payload.conversations : [];
 
-  const conversations = rows
-    .map((row) => {
-      const peer = toPeer(row?.peer);
-      if (!peer) return null;
+  const direct = (Array.isArray(payload?.conversations) ? payload.conversations : []).map((row) =>
+    toDirect(row?.peer, row?.lastMessage),
+  );
 
-      const last = row?.lastMessage === null ? null : toMessages([row?.lastMessage])[0];
+  const groups = (Array.isArray(payload?.groups) ? payload.groups : []).map((row) =>
+    toGroupRow(row?.group, row?.lastMessage),
+  );
 
-      return { id: peer.id, peer, lastMessage: last ?? null };
-    })
-    .filter((row): row is Conversation => row !== null);
+  const conversations = [...direct, ...groups].filter(
+    (row): row is Conversation => row !== null,
+  );
 
   conversations.sort((a, b) => (b.lastMessage?.sentAt ?? 0) - (a.lastMessage?.sentAt ?? 0));
 
@@ -202,6 +318,36 @@ export async function listMessages(conversationId: string): Promise<Message[]> {
 
     throw error;
   }
+}
+
+/**
+ * El historial de un grupo, y si se puede llegar a leerlo.
+ *
+ * No lanza un 404 como la de arriba porque aquí el 404 no es «no hay
+ * mensajes» ni «no eres miembro»: es, sobre todo, «el backend todavía
+ * no tiene esta ruta». Se devuelve dentro del resultado en vez de
+ * dejar que sea una excepción, para que quien pinte pueda distinguir un
+ * hilo que se puede leer de uno que no —y enseñar en los dos casos lo
+ * que ha llegado.
+ *
+ * Y lo que ha llegado de verdad son los mensajes del socket, que no
+ * están aquí: se fusionan igual que en el 1:1, con `mergeThread`. Eso
+ * es lo que hace que un grupo se vea en vivo desde su primer mensaje
+ * aunque el historial todavía no exista.
+ */
+export async function listGroupMessages(groupId: string): Promise<GroupHistory> {
+  const payload = await ask<{ available?: unknown; messages?: unknown }>(
+    `/api/groups/${encodeURIComponent(groupId)}/messages`,
+  );
+
+  return {
+    /* Se lee como «no disponible» solo si el backend lo ha dicho. Sin
+       el campo —una respuesta de otro sitio, un caso raro— se asume
+       disponible: enseñar un aviso de que falta la ruta cuando la hay
+       es peor que enseñarlo cuando falta. */
+    available: payload?.available !== false,
+    messages: toMessages(payload?.messages),
+  };
 }
 
 /**
@@ -274,4 +420,45 @@ export function mergeThread(history: Message[], arrived: Message[]): Message[] {
   if (extra.length === 0) return history;
 
   return [...history, ...extra].sort((a, b) => a.sentAt - b.sentAt);
+}
+
+/* ══ DÓNDE VA UN MENSAJE QUE LLEGA ═════════════════════════════
+   Lo que entra por el socket no dice a qué columna pertenece, y hay
+   dos hilos posibles. Estas dos funciones son las que lo dicen, y son
+   las únicas: el `chat.tsx` y el widget no deciden nada, porque dos
+   sitios decidiendo dónde va un mensaje son dos sitios donde uno de
+   los dos acabará equivocado —y el síntoma es un mensaje que aparece
+   en el hilo de otro, que es de las cosas más difíciles de ver sin
+   saber que están mirando. */
+
+/**
+ * El hilo al que pertenece un mensaje que acaba de llegar.
+ *
+ * El backend manda `to` con el destinatario real, y ahí está la
+ * respuesta: es el propio piloto cuando el mensaje es de un amigo, y
+ * el UUID del GRUPO cuando es de un grupo. `from` no sirve —en un
+ * grupo escribe cualquiera y todos los mensajes acabarían apilados en
+ * el hilo de ese piloto—.
+ *
+ * Sin sesión conocida (`me === null`) no hay con qué comparar y se cae
+ * al autor. Es lo que hacía todo el mundo antes de los grupos, y para
+ * un mensaje de un amigo es la respuesta correcta: mientras se está
+ * firmando la sesión, un mensaje de grupo simplemente no se sabe
+ * colocar, y ese es un problema mucho menor que colocarlo donde no es.
+ */
+export function threadIdFor(message: Message, me: string | null): string {
+  return me !== null && message.to !== me ? message.to : message.author;
+}
+
+/**
+ * El piloto que escribió un mensaje del hilo abierto, o `null`.
+ *
+ * Solo hay algo que preguntar en un grupo: en un 1:1 el autor es la
+ * persona de la cabecera y su nombre ya está escrito veinte píxeles
+ * más arriba. Por eso en un hilo directo esto devuelve `null` en vez
+ * de inventar un nombre —y quien lo pinte tiene que poder decir «no
+ * hay nombre que poner», no «GRACE» en un mensaje de otra persona—.
+ */
+export function authorIn(conversation: Conversation, id: string): Pilot | null {
+  return conversation.members.find((member) => member.id === id) ?? null;
 }

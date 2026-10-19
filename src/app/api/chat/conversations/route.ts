@@ -1,10 +1,16 @@
 import { fail, ok } from "@/lib/bridge";
 import { refuse, tokenOrNull } from "@/lib/route-guard";
-import { apiChatHistory, apiListFriends } from "@/lib/social";
-import type { WireMessage } from "@/lib/social-wire";
+import {
+  apiChatHistory,
+  apiGroupHistory,
+  apiListFriends,
+  apiListGroups,
+} from "@/lib/social";
+import type { WireGroup, WireMessage } from "@/lib/social-wire";
 
 /**
- * `GET /api/chat/conversations` — una conversación por amigo.
+ * `GET /api/chat/conversations` — una conversación por amigo, y una
+ * más por grupo.
  *
  * ── POR QUÉ HACE UN FAN-OUT EN VEZ DE UNA LLAMADA ───────────────
  * El backend no tiene una lista de conversaciones: `GET /api/friends`
@@ -37,6 +43,26 @@ import type { WireMessage } from "@/lib/social-wire";
  * conversación de más de 100 mensajes la previa puede quedarse atrás
  * hasta que ese hilo se abra o llegue algo nuevo por el socket, y se
  * arregla solo con la ruta de la que se habla arriba.
+ *
+ * ── Y LOS GRUPOS ───────────────────────────────────────────────
+ * Los grupos no salen de esta llamada: salen de `GET /api/groups`, que
+ * el backend sí tiene, y van en SU PROPIA lista. No se meten en
+ * `conversations` porque no son la misma cosa —elnormalizador de una
+ * fila de amigo y el de un grupo no se parecen, y una lista con las
+ * dos mezcladas obliga a preguntar «¿qué es esto?» en cada fila—.
+ * El navegador las junta y las ordena por su cuenta.
+ *
+ * Su previa tiene el mismo problema que la de los amigos y además uno
+ * peor: `GET /api/groups/:id/messages` NO EXISTE TODAVÍA, así que hoy
+ * `preview()` se come el 404 y todos los grupos salen con la previa
+ * vacía. Es un andamio que se arregla solo en cuanto la ruta exista —
+ * este archivo no cambia— y mientras tanto lo dice la pantalla, que
+ * es donde tiene que oírse.
+ *
+ * Y si `GET /api/groups` falla —un despliegue viejo del backend, sin
+ * ruta de grupos todavía— los chats de amigo siguen saliendo. Un
+ * grupo que no se puede listar no puede ser motivo para que el chat
+ * entero se quede en blanco.
  */
 export const dynamic = "force-dynamic";
 
@@ -49,16 +75,31 @@ export async function GET(): Promise<Response> {
   if (!accessToken) return refuse();
 
   try {
-    const { friends } = await apiListFriends(accessToken);
+    const [{ friends }, groups] = await Promise.all([
+      apiListFriends(accessToken),
+      /* Los grupos son un extra: si la ruta no está, se sigue sin ellos
+         en vez de perder los chats que sí funcionan. */
+      apiListGroups(accessToken).catch(() => [] as WireGroup[]),
+    ]);
 
     /* Un amigo con el que el hilo ya no se puede leer no puede dejar la
        lista entera sin pintar: el 404 se come y esa fila sale sin previa.
        Un hilo ilegible es un hilo sin previa. */
-    const rows = await Promise.all(
+    const conversations = await Promise.all(
       friends.map(async (peer) => ({ peer, lastMessage: await preview(accessToken, peer.id) })),
     );
 
-    return ok({ conversations: rows });
+    /* Lo mismo con los grupos, y con la misma regla: un 404 por grupo
+       —que es lo que hay hoy, siempre— sale como una fila sin previa y
+       no como un fallo de la lista entera. */
+    const listed = await Promise.all(
+      groups.map(async (group) => ({
+        group,
+        lastMessage: await groupPreview(accessToken, group.id),
+      })),
+    );
+
+    return ok({ conversations, groups: listed });
   } catch {
     return fail(503, "Conversations are unavailable right now");
   }
@@ -70,6 +111,29 @@ async function preview(accessToken: string, userId: string): Promise<WireMessage
     const messages = await apiChatHistory(accessToken, userId, { limit: PREVIEW_LIMIT });
 
     return messages.at(-1) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lo último que hay en el grupo, o `null`.
+ *
+ * Se diferencia de `preview` solo en qué ruta pregunta, y con el mismo
+ * criterio: cualquier fallo es una fila sin previa. El 404 —que es lo
+ * que devuelve hoy el backend, porque la ruta no existe— y un 503 se
+ * ven igual desde aquí, y está bien: quien pinte tiene una fila de
+ * grupo, y el aviso de que el historial todavía no está lo pone la
+ * pantalla al abrir el hilo, que es donde se puede hacer algo con él.
+ */
+async function groupPreview(
+  accessToken: string,
+  groupId: string,
+): Promise<WireMessage | null> {
+  try {
+    const messages = await apiGroupHistory(accessToken, groupId, { limit: PREVIEW_LIMIT });
+
+    return messages?.at(-1) ?? null;
   } catch {
     return null;
   }

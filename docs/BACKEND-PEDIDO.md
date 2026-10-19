@@ -1,39 +1,69 @@
-# Lo que el chat y los amigos necesitan del backend
+# Lo que el chat, los amigos y los grupos necesitan del backend
 
-Todo lo que hay aquí está **pendiente** en `Transcendence-backend`. El
-frontend ya está construido contra lo que hay ahora mismo, así que
-nada de esto bloquea nada: es la lista de lo que hace falta para
-terminar el módulo. Cada punto dice qué se pide, por qué y qué se ve
-en pantalla cuando falte.
+Esto se comprobó **contra el backend desplegado el 16 de octubre de
+2026**, no leyendo el código. El resultado es que quedan **dos cosas**:
+el historial de los grupos y el admin de grupo con su borrado.
 
-Hay tres cosas. Una es una ruta nueva, otra es una ruta nueva que
-además quita un trabajo caro, y la tercera es un fallo.
+Las tres que pedía la versión anterior de este documento ya están
+resueltas y no hay que volver a pedirlas. Están al final, con la
+prueba de cada una, para que quien lea una versión vieja del documento
+no se lleve a hacer trabajo que ya está hecho.
 
 ---
 
-## 1. `GET /api/users` — buscar pilotos a los que añadir
+## 1. `GET /api/groups/:groupId/messages` — el historial de un grupo
 
-**Estado:** no existe. El frontend ya pide `GET /api/users?search=…`
-y, mientras no haya respuesta, la pantalla de amigos dice
-`SEARCH IS NOT AVAILABLE ON THE BACKEND YET`. En cuanto exista, la
-búsqueda funciona sin tocar el frontend.
+**Estado:** no existe. Es el único punto pendiente, y es el más corto
+de los cuatro que llegaron a estar aquí.
 
-Es la única forma de descubrir a alguien: `POST /api/friends` acepta un
-UUID, y no hay ninguna forma de convertir un nombre en ese UUID.
+Los grupos están enteros: se crean (`POST /api/groups`), se listan
+(`GET /api/groups`), se añade y se quita gente, y el WebSocket ya
+entrega en directo a todos los miembros (`handleGroupSend` en
+`chat.gateway.ts`). Lo que no hay es **leer lo que se dijo antes de
+abrir la pantalla**.
+
+Es la única petición de este documento, y no es urgente: mientras no
+exista, el chat de grupo funciona entero salvo por esto.
+
+### Por qué la pide
+
+`GET /api/chat/:userId/messages` no sirve: `getHistory` sale con un 404
+en cuanto no hay amistad aceptada, y `listMessages` en
+`chat.repository.ts` filtra por el par `sender_id`/`recipient_id`, que
+un mensaje de grupo no tiene —su destino está en `group_id`. El propio
+`API.md` §25 lo dice al final: «No hay endpoint de historial de grupo
+todavía».
+
+### Qué se ve ahora mismo
+
+El hilo de un grupo está **vacío al abrirlo**, y solo se llena con lo
+que llega mientras estás mirando. El aviso que sale en el centro del
+hilo es `THE CHANNEL IS QUIET SO FAR` con la explicación debajo, y es
+deliberado: sin él, «no hay mensajes» y «no hay forma de mirar» serían
+la misma pantalla. Un grupo con un mes de conversación se abre vacío y
+eso hay que decirlo, no disimularlo.
+
+En cuanto la ruta exista, el frontend se arregla solo: el puente ya
+está escrito y ya trata el 404 como «todavía no». No hay nada que
+cambiar en el chat.
 
 ### Contrato
 
 ```
-GET /api/users?search=<texto>&limit=<1-50>
+GET /api/groups/:groupId/messages?before=<iso>&limit=<1-100>
 Authorization: Bearer <accessToken>
 ```
+
+Es **el mismo contrato que el de los mensajes entre amigos**, y a
+propósito: el frontend tiene una ruta de mensajes por piloto y otra por
+grupo, y las dos se leen igual.
 
 **Query**
 
 | Parámetro | Tipo | Obligatorio | Notas |
 | --------- | ---- | ----------- | ----- |
-| `search`  | string | Sí | Recortado, 2–40 caracteres. Por debajo de 2 → `400`. |
-| `limit`   | entero 1–50 | No | Defecto `20`. |
+| `before`  | ISO 8601 | No | Devuelve los **anteriores** al instante. Sin él, los **últimos** `limit`. |
+| `limit`   | entero 1–100 | No | Defecto `50`. |
 
 **200**
 
@@ -41,15 +71,14 @@ Authorization: Bearer <accessToken>
 {
 	"success": true,
 	"data": {
-		"users": [
+		"messages": [
 			{
 				"id": "…",
-				"email": "grace@example.com",
-				"name": "Grace",
-				"theme": "violet",
-				"avatar": { "shape": "Cube", "eyes": "Slant" },
-				"createdAt": "…",
-				"lastSignInAt": "…"
+				"sender_id": "…",
+				"recipient_id": null,
+				"group_id": "…",
+				"body": "hola",
+				"created_at": "…"
 			}
 		]
 	},
@@ -57,155 +86,210 @@ Authorization: Bearer <accessToken>
 }
 ```
 
-Es la misma forma que `GET /api/friends` —la de `User`— para que el
-frontend no tenga dos normalizadores de usuario.
+Cada mensaje sale con `group_id` relleno y `recipient_id` a `null`, y
+el frontend lee el destino con la misma regla que ya usa para los de
+amigo: `recipient_id ?? group_id`. Es lo que hace `toChatMessage`.
 
-### Reglas que ya se cumplen en el frontend
+**Sin mensajes** → `200` con `messages: []`. Nunca un 404: eso
+significaría para el frontend «no hay forma de leer este hilo», que es
+una afirmación distinta y solo sería cierta si la ruta no existiera.
 
-Estas no se negocian; están escritas en `/api/users/route.ts` y el
-frontend las aplica antes de gastar una petición:
+### La implementación, que ya está escrita
 
-- Sin sesión → `401`.
-- `search` con menos de 2 caracteres → `400`. Dos letras son casi
-  todos los usuarios del sistema: eso no es una búsqueda, es un volcado
-  de la tabla.
-- Sin resultados → `200` con `users: []`. **Un 404 aquí no vale**: el
-  frontend lo lee como «la ruta no existe» y enseñaría un error donde
-  lo correcto es «nadie con ese nombre».
-
-### Lo que el backend tiene que decidir (y son decisiones suyas)
-
-- **¿Qué se busca?** Nombre visible, correo o los dos. Lo natural es
-  los dos, porque quien busca a alguien suele acordarse del nombre y
-  quien se registra se acuerda del correo.
-- **`name` vive en `user_metadata` de Supabase Auth**, no en una tabla
-  de este proyecto —igual que en `toPublicUser` (`friends.service.ts`
-  ya lo hace por `getUserById`). Buscar por nombre implica o bien
-  `auth.admin.listUsers` con filtro, o bien un índice de búsqueda en
-  una tabla propia. Lo segundo es lo correcto si vais a crecer.
-- **¿Se excluye a quien pregunta?** El frontend filtra su propio id
-  antes de pintar, así que no hace falta —pero excluidlo en el servidor
-  es más barato y más difícil de saltarse.
-- **RLS.** Esta ruta no puede filtrar por `profiles`/`friendships` con
-  un cliente de usuario: no es una fila suya. Va con el cliente admin,
-  como `enrichUsers`, y devuelve solo campos que ya son públicos.
-
----
-
-## 2. `GET /api/chat/conversations` — la lista, sin N+1
-
-**Estado:** no existe. Funciona sin ella, pero cuesta una petición por
-amigo y con veinte amigos eso ya se nota.
-
-### Por qué la pide
-
-La lista de conversaciones necesita, para cada amigo, **el último
-mensaje**. Hoy:
-
-- `GET /api/friends` → los amigos, sin mensajes.
-- `GET /api/chat/:userId/messages` → UN hilo.
-
-Así que el frontend cruza las dos: **una llamada al historial por
-amigo**, en paralelo, en `src/app/api/chat/conversations/route.ts`. Con
-20 amigos son 20 llamadas al backend y, cada una, una validación
-nueva del token contra Supabase Auth. Es caro y se nota.
-
-El navegador solo hace **una** petición —el cruce está en el servidor
-para que el token no salga de la cookie—, así que el coste es todo
-vuestro.
-
-### Contrato
-
-```
-GET /api/chat/conversations
-Authorization: Bearer <accessToken>
-```
-
-**200**
-
-```json
-{
-	"success": true,
-	"data": {
-		"conversations": [
-			{
-				"peer": { "id": "…", "name": "Grace", "theme": null, "avatar": null, "…": "User" },
-				"lastMessage": { "id": "…", "from": "…", "to": "…", "body": "hola", "at": "…" }
-			}
-		]
-	}
-}
-```
-
-- `peer` es `User` entero, igual que en `GET /api/friends`.
-- `lastMessage` es `ChatMessage` o `null` si ese hilo no tiene
-  mensajes. **Nunca omitir la fila**: un amigo sin hilo sigue siendo
-  una fila de la lista.
-- Solo amigos **aceptados**, igual que `getHistory`.
-- El orden lo pone el frontend, así que da igual, pero por si acaso:
-  de más reciente a más antigua.
-
-`401` si no hay token; `404` solo si la petición está mal.
-
-### El cambio en el frontend
-
-Está aislado: borrar la función `preview()` de
-`src/app/api/chat/conversations/route.ts` y usar `data.conversations`
-tal cual. No hay nada más que tocar.
-
----
-
-## 3. Un fallo: el historial devuelve los mensajes más ANTIGUOS
-
-**Estado:** es un fallo, no una ruta que falte. Y este punto es el más
-importante de los tres, porque afecta a lo que ya funciona hoy.
-
-En `src/chat/chat.repository.ts`, `listMessages`:
-
-```ts
-.lt('created_at', query.before ?? new Date().toISOString())
-.order('created_at', { ascending: true })
-.limit(query.limit)
-```
-
-Ordena ascendente y corta con `limit`, así que sin `before` devuelve
-los **`limit` mensajes más antiguos** de la conversación. `CHAT.md` §5
-dice lo contrario —«Sin `before` devuelve los últimos»— y con eso se
-ha construido la paginación de «cargar anteriores» sobre una premisa
-que el código no cumple.
-
-### Qué se ve ahora mismo
-
-Al abrir un hilo largo se ve **el principio de la conversación** en vez
-de su final. Es el peor de los dos: parece que la conversación empieza
-ahí, cuando en realidad estás viendo un trozo arbitrario del principio.
-Con 50 mensajes o menos no se nota, y por eso pasa desapercibido.
-
-### La arreglo
+Es `listMessages` con otra columna. Y el punto importante es que
+**aprovecháis el arreglo de orden que ya hicisteis**, en vez de
+caer en el bug que tuvo la versión anterior:
 
 ```ts
 const ascending = query.before !== undefined;
 const { data, error } = await client
 	.from('messages')
-	.select('id, sender_id, recipient_id, body, created_at')
-	.or(...)
+	.select('id, sender_id, recipient_id, group_id, body, created_at')
+	.eq('group_id', groupId)
 	.lt('created_at', query.before ?? new Date().toISOString())
 	.order('created_at', { ascending })
 	.limit(query.limit);
 ```
 
-- Sin `before` → **descendente**, así que `limit` corta por el final y
-  el `at(-1)` del array es el más reciente. Si queréis devolverlo
-  ascendente para pintar, invertidlo antes de salir; al frontend le da
-  igual el sentido porque ordena por `at`.
-- Con `before` → ascendente, como ahora: son los anteriores al cursor.
+Con `ascending` variable y sin invertir nada al salir, como ahora:
+sin `before` corta por el final (`at(-1)` es el más reciente) y con
+`before` corta por el principio de la página. Si se hiciera
+`.order(ascending: true).limit()`, un grupo con más de `limit` mensajes
+abriría mostrando **su principio**, que es el bug que ya tuvisteis en
+los chats de amigo.
 
-### Y el aviso que dispara
+Ojo al `.reverse()`: si copiáis el `listMessages` actual tal cual,
+devuelve los mensajes en ascendente, y el frontend los espera en ese
+sentido. El `.reverse()` que tiene hoy es justo lo que hay que
+mantener.
 
-`src/app/api/chat/conversations/route.ts` pide `limit=100` y se queda
-con el último por el motivo que acabo de describir. **En cuanto se
-arregle, esa línea puede bajar a `limit=50`** y, mejor todavía,
-desaparecer en cuanto exista `GET /api/chat/conversations` del punto 2.
+### Reglas que ya se cumplen en el frontend
+
+Estas no se negocian; están escritas en
+`/api/groups/[groupId]/messages/route.ts` y el frontend las aplica antes
+de gastar una petición:
+
+- Sin sesión → `401`.
+- `:groupId` que no es un UUID → `400` (comprobado en la ruta, sin
+  ida y vuelta).
+- `limit` fuera de 1–100 → `400`.
+- `before` que no parsea como fecha → `400`.
+
+### Lo que llega desde aquí
+
+`?limit=100` sin `before`, **una vez por grupo y cada vez que se abre
+el chat**: es la previa de la fila («lo último que se dijo en Squad»)
+que ahora sale vacía. Con la ruta viva, las previews empiezan a salir
+sin tocar el frontend.
+
+Y `?before` **no llega todavía**: la paginación de «cargar anteriores»
+que tiene el chat de amigo no la usa. La ruta la acepta para que exista
+cuando alguien la use.
+
+---
+
+## 2. El creador de un grupo y borrarlo — admin real
+
+**Estado:** no existe. Hoy `groups.created_by` está en la base de datos,
+pero el backend no lo devuelve y no hay forma de borrar un grupo.
+
+El frontend quiere que **solo quien creó un grupo** pueda expulsar a
+alguien y borrarlo. Para eso necesita tres cosas, y las tres son del
+backend: el navegador no guarda nada de eso.
+
+### 2.1. Devolver `created_by` en `ChatGroup`
+
+`GET /api/groups` y `POST /api/groups/:groupId/members` ya devuelven el
+grupo entero, y el `GroupRow` que leen ya trae `created_by`. Solo hay
+que pasarlo en `toChatGroup`:
+
+```ts
+return {
+	id: row.id,
+	name: row.name,
+	createdBy: row.created_by,
+	members,
+	createdAt: row.created_at,
+};
+```
+
+**Contrato:** añadir `createdBy: string | null` a `ChatGroup`. Es `null`
+en los grupos anteriores a que la columna existiera (la FK es `NULL`).
+
+### 2.2. `DELETE /api/groups/:groupId` — borrar el grupo
+
+Hoy no hay ruta para borrar un grupo: la única forma de vaciarlo es ir
+sacando miembros uno a uno, y el backend lo borra solo cuando se queda
+vacío. Eso sirve para salir, no para borrar: el creador quiere
+borrarlo entero de una vez y sin depender de que salgan todos.
+
+```
+DELETE /api/groups/:groupId
+Authorization: Bearer <accessToken>
+```
+
+**200** → `{ deleted: true }`. Los mensajes caen en cascada, igual que
+ya hacen cuando el grupo se queda vacío.
+
+**Reglas:** solo el creador puede borrar. Si no lo es, 403. Si el
+grupo no existe o no se es miembro, 404 —la misma ambigüedad que usan
+ya todas las rutas de grupo, para no revelar si un grupo existe—.
+
+### 2.3. Solo el creador puede expulsar
+
+Hoy `DELETE /api/groups/:groupId/members/:userId` lo puede llamar
+cualquier miembro. El frontend va a ocultar el botón de expulsar salvo
+que seas el creador, pero eso es solo la pantalla: la regla tiene que
+estar en el servidor, o cualquiera puede seguir expulsando por la API.
+
+**Reglas nuevas:** expulsar a OTRO miembro exige ser el creador (403 si
+no). Salir uno mismo —`userId` igual al propio— sigue abierto a
+cualquier miembro, porque es la forma de dejar el grupo.
+
+### Lo que el frontend ya tiene
+
+Todo el cableado está escrito y no cambia cuando esto exista:
+
+- `Group` ya lee `createdBy` (`toGroup` en `src/lib/social-wire.ts`), y
+  los controles de admin salen solos en cuanto el backend lo mande.
+- `deleteGroup` (`src/lib/groups.ts`) ya llama a
+  `DELETE /api/groups/:groupId` a través de
+  `src/app/api/groups/[groupId]/route.ts`.
+- `apiDeleteGroup` (`src/lib/social.ts`) ya hace la llamada al backend.
+
+Mientras el backend no exista, la ruta responde 404 y la pantalla lo
+enseña como lo que es: no se puede fingir que un grupo se ha borrado
+cuando no se ha borrado.
+
+---
+
+## Comprobado y ya resuelto — no lo volváis a pedir
+
+Las tres cosas de este documento que siguen las escribí en su momento
+contra el backend, y **a día de hoy ya están hechas**. Lo comprobé
+contra el desplegado, no leyendo el código:
+
+### `GET /api/users?search=` — YA EXISTE Y FUNCIONA
+
+Escribía que su ruta estaba «cableada al handler de borrado de cuenta»
+y daba un 500. Ya no: devuelve `200` y busca bien. Probado con cuentas
+reales:
+
+| Se busca | Resultado |
+| -------- | --------- |
+| `Grace` | encuentra «Grace Hopper» y las demás Grace |
+| `grace` | igual — **no distingue mayúsculas** |
+| `Hopper` | encuentra a «Grace Hopper» |
+| `buscable` | encuentra por **correo** también |
+| el nombre de uno mismo | **no se devuelve a sí mismo** |
+
+La pantalla de amigos, por tanto, ya enseña los resultados. El
+frontend todavía tiene el mensaje de «el backend no tiene ruta de
+búsqueda» porque se escribió antes de que existiera; lo quito yo, no
+hace falta que hagáis nada.
+
+### `GET /api/chat/conversations` — YA EXISTE
+
+Escribía que no existía y que el frontend cruzaba los datos a mano con
+una llamada al historial **por amigo**. Con veinte amigos eran veinte
+llamadas, cada una validando el token otra vez contra Supabase Auth.
+
+Ya está la ruta. El frontend va a dejar de hacer el cruce y a preguntar
+directo — es un cambio mío, y es la deuda más grande que dejaba esta
+integración.
+
+### El orden del historial — YA ARREGLADO
+
+Era el punto más importante de la versión anterior, porque afectaba a
+lo que **ya funcionaba**: `listMessages` ordenaba ascendente y cortaba
+con `limit`, así que sin `before` devolvía los mensajes más ANTIGUOS y
+al abrir un hilo largo se veía el principio de la conversación.
+
+Ahora es `.order('created_at', { ascending: false })` con `.reverse()`
+al salir. Arreglado.
+
+---
+
+## Una corrección en vuestra documentación
+
+`docs/CHAT.md`, en el ejemplo del frame `message`:
+
+```ts
+// En grupo, `to` llega como array de miembros.
+```
+
+**No es así.** En un mensaje de grupo `to` lleva el **UUID del grupo**,
+no un array. Es lo que hace `handleGroupSend` en `chat.gateway.ts` y lo
+que se comprobó en el despliegue: el frame entrante trae `to` con el id
+del grupo, y el `sent` de confirmación también.
+
+No romple nada hoy —el frontend decide la columna con ese id, y por eso
+funciona—, pero si alguien lee esa línea y monta algo sobre un array se
+equivoca. Conviene cambiarla por:
+
+```ts
+// En grupo, `to` es el UUID del grupo (no un array de miembros).
+```
 
 ---
 
@@ -220,11 +304,22 @@ el frontend y no se van a pedir:
 - **Presencia real.** No hay quién está conectado. Lo que se pinta sale
   de `lastSignInAt` de Supabase —que es el último inicio de sesión o
   refresco de token, no la última actividad— con cortes generosos a
-  propósito. Está en `presenceFrom()` de `src/lib/chat.ts`.
+  propósito. Está en `presenceFrom()` de `src/lib/chat.ts`. En un grupo
+  no se usa: la cabecera enseña cuántos son, porque un grupo no está ni
+  conectado ni desconectado.
 - **Editar o borrar mensajes.** `CHAT.md` §1 ya lo deja fuera de
   alcance, y el frontend lo respeta.
 - **Push.** Sin destinatario conectado, el mensaje queda guardado y se
   lee al abrir. Es lo que ya hace el gateway.
+- **Roles de grupo más allá del creador.** El creador es admin y solo
+  él expulsa y borra (§2). No hay moderadores, no hay roles por
+  miembro y no hay forma de transferir la propiedad: lo que no sea «el
+  creador» está fuera de alcance.
+- **Renombrar un grupo.** `PUT /api/groups/:groupId` no existe y esta
+  versión del frontend no lo pide.
+- **Aprobar invitaciones.** No hay estado de «pendiente» en un grupo:
+  quien invita, mete. El frontend no guarda ningún estado intermedio
+  que no exista en el servidor.
 
 ---
 

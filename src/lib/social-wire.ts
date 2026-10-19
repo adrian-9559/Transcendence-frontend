@@ -111,15 +111,113 @@ export function toPilots(value: unknown): Pilot[] {
     .filter((pilot): pilot is Pilot => pilot !== null);
 }
 
+/* ══ LOS GRUPOS ═════════════════════════════════════════════ */
+
+/**
+ * Un grupo de chat, tal y como lo devuelve el backend (`ChatGroup`).
+ *
+ * `members` viene ya enriquecido —son `User` enteros, no ids—, igual
+ * que `friends` en `GET /api/friends`, y por eso se normaliza con el
+ * mismo `toPilot` y no con un normalizador nuevo: dos reglas para
+ * decidir qué es un piloto es exactamente como un usuario aparece con
+ * color en la lista de amigos y sin él en la de miembros.
+ */
+export interface WireGroup {
+  id: string;
+  name: unknown;
+  members: unknown;
+  createdAt: string | null;
+  /**
+   * Quién creó el grupo, si el backend lo dice.
+   *
+   * Es lo único que permite saber quién es el admin de un grupo: hoy el
+   * backend guarda `created_by` en la tabla pero no lo devuelve, así que
+   * este campo llega `null` y nadie parece admin. Cuando lo mande, la
+   * pantalla lo lee sin cambiar de forma —ver `toGroup`—.
+   */
+  createdBy: unknown;
+}
+
+/**
+ * Un grupo, ya normalizado.
+ *
+ * `members` no lleva al propio usuario fuera: quien lista sus grupos
+ * forma parte de ellos, y el backend se encarga de incluirlo —lo crea
+ * él mismo—. Quien pinte tiene que poder contarlos sin excluirse, y
+ * ese es también el número que dice «cuántos somos».
+ */
+export interface Group {
+  id: string;
+  name: string;
+  members: Pilot[];
+  /** Cuándo se creó, en ms, o `null` si el backend no lo dice. */
+  createdAt: number | null;
+  /**
+   * El id del piloto que lo creó, o `null` si el backend no lo dice.
+   *
+   * Es el admin del grupo: solo él puede expulsar y borrar. Que sea
+   * `null` no significa «cualquiera es admin», significa «nadie se
+   * reconoce como admin», y por eso los controles de admin no salen
+   * hasta que el backend empiece a mandarlo.
+   */
+  createdBy: string | null;
+}
+
+/** El grupo que hay en `value`, o `null` si no es un grupo. */
+export function toGroup(value: unknown): Group | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const group = value as Record<string, unknown>;
+  const id = text(group.id);
+
+  if (!id) return null;
+
+  /* El backend obliga a que el nombre tenga de 1 a 50 caracteres, así
+     que el nombre vacío no debería llegar. Si llega, se cae al id en
+     vez de a un `""`: una fila sin nombre no se puede ni leer ni
+     distinguir de un hueco en la lista. */
+  const name = text(group.name) ?? id;
+
+  /* Los miembros que no son pilotos se descartan y los que no llegan no
+     rompen nada: un grupo con la lista vacía se sigue abriendo y se
+     sigue viendo el número de miembros que se pueda saber. */
+  return {
+    id,
+    name,
+    members: toPilots(group.members),
+    createdAt: instant(group.createdAt),
+    /* El backend manda `created_by`; se acepta `createdBy` por si un
+       día lo cameliza. Sin él, `null`: nadie es admin, que es distinto
+       de «todos lo son». */
+    createdBy: text(group.created_by) ?? text(group.createdBy),
+  };
+}
+
+/** Una lista de grupos, sin los que no se pueden pintar. */
+export function toGroups(value: unknown): Group[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map(toGroup)
+    .filter((group): group is Group => group !== null);
+}
+
 /* ══ LOS MENSAJES ══════════════════════════════════════════════ */
 
-/** Una fila de `messages`, tal y como la devuelve el backend. */
+/**
+ * Una fila de `messages`, tal y como la devuelve el backend.
+ *
+ * `to` es el otro extremo del hilo, y no siempre es un piloto: en un
+ * mensaje de grupo es el UUID del grupo. Es el dato que dice en qué
+ * columna va un mensaje, así que no es opcional aunque el normalizador
+ * sepa qué hacer si falta —ver `toMessage`—.
+ */
 export interface WireMessage {
   id: string;
   /** El id del piloto que lo escribió. */
   from: string;
-  /** El id del piloto al que fue. */
-  to: string;
+  /** El id del destinatario: otro piloto, o un grupo. */
+  to: string | null;
   body: string;
   /** ISO 8601. */
   at: string;
@@ -139,6 +237,15 @@ export interface WireMessage {
 export interface Message {
   id: string;
   author: string;
+  /**
+   * El otro extremo del hilo: el piloto al que fue, o el GRUPO.
+   *
+   * Lo trae porque es lo único que dice dónde va un mensaje que llega
+   * en vivo: `author` no vale para eso —en un grupo escribe cualquiera
+   * y todos los mensajes acabarían en el mismo hilo—. Ver
+   * `threadIdFor` de `lib/chat.ts`.
+   */
+  to: string;
   text: string;
   /** Milisegundos, ya en la unidad con la que `Date` razona. */
   sentAt: number;
@@ -159,6 +266,15 @@ export function toMessage(value: unknown): Message | null {
   return {
     id,
     author,
+    /* Sin `to` se supone que el mensaje es para quien lo escribió, que
+       es lo que significaba antes de que existieran los grupos. Es una
+       suposición —un mensaje de grupo sin destino no se puede colocar
+       en ninguna columna— pero deja el mensaje en un hilo en vez de
+       tirarlo, y hay un caso en que es la correcta de verdad: el
+       mensaje optimista, que se pinta en el hilo que se está
+       escribiendo y no sale del navegador hasta que el socket lo
+       confirma. */
+    to: text(message.to) ?? author,
     text: body,
     /* Una fecha que no es una fecha es 0 —enero de 1970—: se pinta
        mal pero no rompe nada, mientras que un `NaN` revolviendo el
