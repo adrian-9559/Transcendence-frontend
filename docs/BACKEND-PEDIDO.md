@@ -1,8 +1,8 @@
 # Lo que el chat, los amigos y los grupos necesitan del backend
 
 Esto se comprobó **contra el backend desplegado el 16 de octubre de
-2026**, no leyendo el código. Y el resultado es que **solo queda una
-cosa**: el historial de los grupos.
+2026**, no leyendo el código. El resultado es que quedan **dos cosas**:
+el historial de los grupos y el admin de grupo con su borrado.
 
 Las tres que pedía la versión anterior de este documento ya están
 resueltas y no hay que volver a pedirlas. Están al final, con la
@@ -148,6 +148,81 @@ cuando alguien la use.
 
 ---
 
+## 2. El creador de un grupo y borrarlo — admin real
+
+**Estado:** no existe. Hoy `groups.created_by` está en la base de datos,
+pero el backend no lo devuelve y no hay forma de borrar un grupo.
+
+El frontend quiere que **solo quien creó un grupo** pueda expulsar a
+alguien y borrarlo. Para eso necesita tres cosas, y las tres son del
+backend: el navegador no guarda nada de eso.
+
+### 2.1. Devolver `created_by` en `ChatGroup`
+
+`GET /api/groups` y `POST /api/groups/:groupId/members` ya devuelven el
+grupo entero, y el `GroupRow` que leen ya trae `created_by`. Solo hay
+que pasarlo en `toChatGroup`:
+
+```ts
+return {
+	id: row.id,
+	name: row.name,
+	createdBy: row.created_by,
+	members,
+	createdAt: row.created_at,
+};
+```
+
+**Contrato:** añadir `createdBy: string | null` a `ChatGroup`. Es `null`
+en los grupos anteriores a que la columna existiera (la FK es `NULL`).
+
+### 2.2. `DELETE /api/groups/:groupId` — borrar el grupo
+
+Hoy no hay ruta para borrar un grupo: la única forma de vaciarlo es ir
+sacando miembros uno a uno, y el backend lo borra solo cuando se queda
+vacío. Eso sirve para salir, no para borrar: el creador quiere
+borrarlo entero de una vez y sin depender de que salgan todos.
+
+```
+DELETE /api/groups/:groupId
+Authorization: Bearer <accessToken>
+```
+
+**200** → `{ deleted: true }`. Los mensajes caen en cascada, igual que
+ya hacen cuando el grupo se queda vacío.
+
+**Reglas:** solo el creador puede borrar. Si no lo es, 403. Si el
+grupo no existe o no se es miembro, 404 —la misma ambigüedad que usan
+ya todas las rutas de grupo, para no revelar si un grupo existe—.
+
+### 2.3. Solo el creador puede expulsar
+
+Hoy `DELETE /api/groups/:groupId/members/:userId` lo puede llamar
+cualquier miembro. El frontend va a ocultar el botón de expulsar salvo
+que seas el creador, pero eso es solo la pantalla: la regla tiene que
+estar en el servidor, o cualquiera puede seguir expulsando por la API.
+
+**Reglas nuevas:** expulsar a OTRO miembro exige ser el creador (403 si
+no). Salir uno mismo —`userId` igual al propio— sigue abierto a
+cualquier miembro, porque es la forma de dejar el grupo.
+
+### Lo que el frontend ya tiene
+
+Todo el cableado está escrito y no cambia cuando esto exista:
+
+- `Group` ya lee `createdBy` (`toGroup` en `src/lib/social-wire.ts`), y
+  los controles de admin salen solos en cuanto el backend lo mande.
+- `deleteGroup` (`src/lib/groups.ts`) ya llama a
+  `DELETE /api/groups/:groupId` a través de
+  `src/app/api/groups/[groupId]/route.ts`.
+- `apiDeleteGroup` (`src/lib/social.ts`) ya hace la llamada al backend.
+
+Mientras el backend no exista, la ruta responde 404 y la pantalla lo
+enseña como lo que es: no se puede fingir que un grupo se ha borrado
+cuando no se ha borrado.
+
+---
+
 ## Comprobado y ya resuelto — no lo volváis a pedir
 
 Las tres cosas de este documento que siguen las escribí en su momento
@@ -236,10 +311,10 @@ el frontend y no se van a pedir:
   alcance, y el frontend lo respeta.
 - **Push.** Sin destinatario conectado, el mensaje queda guardado y se
   lee al abrir. Es lo que ya hace el gateway.
-- **Roles de grupo.** No hay administradores: cualquier miembro añade y
-  quita, y el grupo se borra solo cuando se queda vacío. Ya está
-  escrito en `group.model.ts` y el frontend no mantiene ningún estado
-  que lo contradiga.
+- **Roles de grupo más allá del creador.** El creador es admin y solo
+  él expulsa y borra (§2). No hay moderadores, no hay roles por
+  miembro y no hay forma de transferir la propiedad: lo que no sea «el
+  creador» está fuera de alcance.
 - **Renombrar un grupo.** `PUT /api/groups/:groupId` no existe y esta
   versión del frontend no lo pide.
 - **Aprobar invitaciones.** No hay estado de «pendiente» en un grupo:

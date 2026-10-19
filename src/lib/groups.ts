@@ -90,3 +90,22 @@ export async function removeGroupMember(groupId: string, userId: string): Promis
     { method: "DELETE" },
   );
 }
+
+/**
+ * `DELETE /api/groups/:groupId` — borrar el grupo entero.
+ *
+ * Solo el creador puede hacerlo, y lo decide el backend: esta función no
+ * puede saber si el que llama es el admin, porque eso no vive en el
+ * navegador. De ahí que el botón solo salga cuando `createdBy` apunta a
+ * uno mismo —el único sitio donde se puede mirar— y que un fallo aquí se
+ * enseñe tal cual lo escriba la ruta.
+ *
+ * Todavía no hay ruta que atienda esta llamada: `docs/BACKEND-PEDIDO.md`
+ * la pide. Mientras no exista, la llamada falla y la pantalla lo dice en
+ * vez de fingir que el grupo se ha ido.
+ */
+export async function deleteGroup(groupId: string): Promise<void> {
+  await ask<{ deleted: true }>(`/api/groups/${encodeURIComponent(groupId)}`, {
+    method: "DELETE",
+  });
+}

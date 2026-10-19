@@ -21,14 +21,17 @@ import type { WireGroup, WireMessage, WireUser } from "@/lib/social-wire";
  *   GET    /api/groups                      → { groups: [...] }
  *   POST   /api/groups/:groupId/members     → ChatGroup
  *   DELETE /api/groups/:groupId/members/:userId → { removed: true }
+ *   DELETE /api/groups/:groupId             → { deleted: true } ← aún no existe
  *   GET    /api/users?search=               → { users: [...] }   ← aún no existe
  *   GET    /api/groups/:groupId/messages    → { messages: [...] } ← aún no existe
  *
- * Las dos últimas son las que el backend todavía no tiene, y las dos se
- * traducen igual: un 404 se devuelve como `null` —no se lanza— para
- * quien lo llama lo pinte como «todavía no está disponible» en vez de
- * como un fallo. Ningún otro fallo se traduce así: un 503 es un 503 y
- * tiene que verse como un 503. Ver `docs/BACKEND-PEDIDO.md`.
+ * Las dos de `GET` que faltan se traducen igual: un 404 se devuelve
+ * como `null` —no se lanza— para quien lo llama lo pinte como «todavía
+ * no está disponible» en vez de como un fallo. Ningún otro fallo se
+ * traduce así: un 503 es un 503 y tiene que verse como un 503. El
+ * `DELETE /api/groups/:groupId` NO se traduce: su 404 es un error de
+ * verdad —el grupo no existe o no se es miembro— y hay que enseñarlo.
+ * Ver `docs/BACKEND-PEDIDO.md`.
  */
 
 /** Un UUID, o `null`. Lo que el backend acepta en `:userId` y `friendId`. */
@@ -273,6 +276,28 @@ export async function apiRemoveGroupMember(
   userId: string,
 ): Promise<void> {
   await call<Record<string, unknown>>(`/api/groups/${groupId}/members/${userId}`, {
+    method: "DELETE",
+    headers: bearer(accessToken),
+  });
+}
+
+/**
+ * `DELETE /api/groups/:groupId` — borrar el grupo entero.
+ *
+ * ESTA RUTA TODAVÍA NO ESTÁ EN EL BACKEND. El frontend la tiene
+ * cableada y la pide en `docs/BACKEND-PEDIDO.md`; hasta que exista,
+ * llamar a esta función recibe un 404 que NO se traduce a `null` —un
+ * borrado que no ha pasado no se puede pintar como «hecho»— y la
+ * pantalla lo enseña como lo que es.
+ *
+ * Solo el creador puede borrar, y eso lo decide el backend: aquí no hay
+ * forma de saberlo porque el navegador no guarda quién creó cada grupo.
+ */
+export async function apiDeleteGroup(
+  accessToken: string,
+  groupId: string,
+): Promise<void> {
+  await call<Record<string, unknown>>(`/api/groups/${groupId}`, {
     method: "DELETE",
     headers: bearer(accessToken),
   });
