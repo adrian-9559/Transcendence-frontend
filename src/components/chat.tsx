@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, MessageSquare, Send } from "lucide-react";
+import { ArrowLeft, Info, MessageSquare, Plus, Send } from "lucide-react";
 import { ConversationMark } from "@/components/conversation-mark";
+import { GroupPanel } from "@/components/group-panel";
+import { NewGroupPanel } from "@/components/new-group-panel";
 import {
   authorIn,
   listConversations,
@@ -98,6 +100,13 @@ export function Chat() {
      es «no tienes conversaciones» y esto es «todavía no lo sé». La
      diferencia es la que separa un chat vacío de un chat que carga. */
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
+
+  /* El panel de crear grupo, y el id del grupo cuyo panel de gestión
+     está abierto. Son dos estados y no uno: uno abre un formulario y el
+     otro abre la gestión de un grupo concreto, y no hay nada que los
+     junte. */
+  const [creating, setCreating] = useState(false);
+  const [managing, setManaging] = useState<string | null>(null);
 
   /* La conversación ELEGIDA, que puede no ser ninguna. El hilo que se
      pinta sale de aquí y, mientras no haya ninguna elegida, de la
@@ -240,15 +249,31 @@ export function Chat() {
   };
 
   /* ── la lista ─────────────────────────────────────────────
-     Una sola vez al montar. El flag `live` es el del repo: dos
+     Una sola vez al montar, y cada vez que un panel de grupo avisa de
+     que ha cambiado algo. El flag `mounted` es el del repo: dos
      navegaciones seguidas pueden devolver las respuestas en desorden y
-     quedarse con la más antigua dejaría la lista mintiendo. */
-  useEffect(() => {
-    let live = true;
+     quedarse con la más antigua dejaría la lista mintiendo.
 
+     Se pone a `true` en el cuerpo del efecto y no solo al inicializar
+     el `ref`, y eso es lo que importa: con React StrictMode en
+     desarrollo el efecto se monta, se limpia y se vuelve a montar, y un
+     `ref` que solo se inicializa se queda en `false` para siempre —la
+     lista no cargaría nunca—. Ponerlo a `true` en cada montaje es lo
+     que hace que sobreviva. */
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const reloadConversations = useCallback(() => {
     void listConversations().then(
       (list) => {
-        if (live) setConversations(list);
+        if (mounted.current) setConversations(list);
       },
       () => {
         /* Un fallo al pintar la lista se enseña como lista vacía: el
@@ -257,14 +282,14 @@ export function Chat() {
            lo que hace cualquiera. Lo que no se puede es dejar la
            pantalla en «cargando» para siempre, que es lo que pasa si
            el fallo se guarda en un estado que nadie mira. */
-        if (live) setConversations([]);
+        if (mounted.current) setConversations([]);
       },
     );
-
-    return () => {
-      live = false;
-    };
   }, []);
+
+  useEffect(() => {
+    reloadConversations();
+  }, [reloadConversations]);
 
   /* ── el hilo abierto ─────────────────────────────────────────
      La condición mira `loaded` y no `threads`, y esa es toda la
@@ -515,7 +540,7 @@ export function Chat() {
     >
       {/* ── la lista ────────────────────────────────────────── */}
       <aside
-        className="flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
+        className="relative flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
         aria-label="Conversations"
       >
         <div className="flex items-baseline justify-between border-b border-vector-line px-4 py-3">
@@ -529,8 +554,10 @@ export function Chat() {
             cuando llega —seis filas de golpe mientras el esqueleto se
             cambia por los botones— y lo que de verdad hay que oír es lo
             que pasa en el hilo. Lo que llega de la red ya se anuncia
-            solo, y lo que llega de un clic ya lo has pedido tú. */}
-        <div className="chat-list min-h-0 flex-1 overflow-y-auto">
+            solo, y lo que llega de un clic ya lo has pedido tú. El
+            `pb-16` es el hueco que deja el botón de crear grupo, para
+            que la última fila no quede debajo de él. */}
+        <div className="chat-list min-h-0 flex-1 overflow-y-auto pb-16">
           {conversations === null ? (
             <ul aria-busy="true">
               {[0, 1, 2, 3].map((row) => (
@@ -548,8 +575,8 @@ export function Chat() {
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
               <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
               <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                The chat is between friends and groups. Add one from the friends screen and
-                the conversation shows up here.
+                The chat is between friends and groups. Add a friend from the friends screen,
+                or start a group with the button below.
               </p>
             </div>
           ) : (
@@ -638,6 +665,21 @@ export function Chat() {
             </ul>
           )}
         </div>
+
+        {/* El botón de crear grupo, al estilo de WhatsApp: flota sobre la
+            lista y no depende de que la lista tenga algo que mostrar.
+            Un grupo no se crea desde la lista de amigos porque la lista
+            de amigos es de dos en dos, y el sitio donde se echa de menos
+            un grupo es justo aquí. */}
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="absolute right-4 bottom-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-neon bg-neon text-void transition-colors hover:bg-transparent hover:text-neon"
+          aria-label="Create a new group"
+          title="New group"
+        >
+          <Plus size={20} strokeWidth={2} aria-hidden />
+        </button>
       </aside>
 
       {/* ── el hilo ─────────────────────────────────────────── */}
@@ -701,6 +743,21 @@ export function Chat() {
                   )}
                 </p>
               </div>
+
+              {/* El botón de gestionar el grupo, solo en un hilo de
+                  grupo: es la «info del grupo» de WhatsApp, y en un hilo
+                  de amigo no hay nada que gestionar porque no hay nadie
+                  más. */}
+              {isGroup && (
+                <button
+                  type="button"
+                  onClick={() => setManaging(open.id)}
+                  className="hud -mr-1 shrink-0 cursor-pointer p-1 text-vector-dim transition-colors hover:text-neon"
+                  aria-label={`Manage the group ${open.title}`}
+                >
+                  <Info size={16} strokeWidth={2} aria-hidden />
+                </button>
+              )}
             </header>
 
             <div
@@ -919,6 +976,39 @@ export function Chat() {
           </div>
         )}
       </section>
+
+      {/* ── los paneles ──────────────────────────────────────────
+          Se montan al final y no al principio porque son lo de encima:
+          no forman parte de la cuadrícula del chat, y ponerlos antes
+          sería pintar un modal encima de otro sitio por accidente. */}
+      {creating && (
+        <NewGroupPanel
+          onClose={() => setCreating(false)}
+          onCreated={(groupId) => {
+            setCreating(false);
+
+            /* La lista se vuelve a pedir y el hilo se abre: un grupo
+               recién creado es una conversación nueva, y la forma de
+               verlo es la misma que la de cualquier otra. */
+            reloadConversations();
+            setChosenId(groupId);
+            setThreadOnly(true);
+          }}
+        />
+      )}
+
+      {managing && (
+        <GroupPanel
+          groupId={managing}
+          me={me}
+          onClose={() => setManaging(null)}
+          onChanged={reloadConversations}
+          onDeleted={() => {
+            setManaging(null);
+            reloadConversations();
+          }}
+        />
+      )}
     </div>
   );
 }
