@@ -127,6 +127,15 @@ export interface WireGroup {
   name: unknown;
   members: unknown;
   createdAt: string | null;
+  /**
+   * Quién creó el grupo, si el backend lo dice.
+   *
+   * Es lo único que permite saber quién es el admin de un grupo: hoy el
+   * backend guarda `created_by` en la tabla pero no lo devuelve, así que
+   * este campo llega `null` y nadie parece admin. Cuando lo mande, la
+   * pantalla lo lee sin cambiar de forma —ver `toGroup`—.
+   */
+  createdBy: unknown;
 }
 
 /**
@@ -143,6 +152,15 @@ export interface Group {
   members: Pilot[];
   /** Cuándo se creó, en ms, o `null` si el backend no lo dice. */
   createdAt: number | null;
+  /**
+   * El id del piloto que lo creó, o `null` si el backend no lo dice.
+   *
+   * Es el admin del grupo: solo él puede expulsar y borrar. Que sea
+   * `null` no significa «cualquiera es admin», significa «nadie se
+   * reconoce como admin», y por eso los controles de admin no salen
+   * hasta que el backend empiece a mandarlo.
+   */
+  createdBy: string | null;
 }
 
 /** El grupo que hay en `value`, o `null` si no es un grupo. */
@@ -168,6 +186,10 @@ export function toGroup(value: unknown): Group | null {
     name,
     members: toPilots(group.members),
     createdAt: instant(group.createdAt),
+    /* El backend manda `created_by`; se acepta `createdBy` por si un
+       día lo cameliza. Sin él, `null`: nadie es admin, que es distinto
+       de «todos lo son». */
+    createdBy: text(group.created_by) ?? text(group.createdBy),
   };
 }
 
