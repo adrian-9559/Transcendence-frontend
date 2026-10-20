@@ -12,12 +12,8 @@ import { apiDeleteGroup, isGroupId } from "@/lib/social";
  *
  * Quién puede borrar lo decide el backend: solo el creador. Esta ruta no
  * sabe quién creó el grupo —eso no vive en el navegador—, así que no
- * adivina nada y se limita a traducir el fallo que llegue.
- *
- * La ruta del backend todavía no existe; mientras tanto, el 404 que
- * devuelva se enseña tal cual, porque un borrado que no ha ocurrido no
- * se puede presentar como si hubiera ocurrido. Está pedido en
- * `docs/BACKEND-PEDIDO.md`.
+ * adivina nada y se limita a traducir el fallo que llegue: 403 para el
+ * que no es el admin y 404 para el que ya no está en el grupo.
  */
 export const dynamic = "force-dynamic";
 
