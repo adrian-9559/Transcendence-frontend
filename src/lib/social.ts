@@ -21,7 +21,7 @@ import type { WireGroup, WireMessage, WireUser } from "@/lib/social-wire";
  *   GET    /api/groups                      → { groups: [...] }
  *   POST   /api/groups/:groupId/members     → ChatGroup
  *   DELETE /api/groups/:groupId/members/:userId → { removed: true }
- *   DELETE /api/groups/:groupId             → { deleted: true } ← aún no existe
+ *   DELETE /api/groups/:groupId             → { deleted: true }
  *   GET    /api/users?search=               → { users: [...] }   ← aún no existe
  *   GET    /api/groups/:groupId/messages    → { messages: [...] } ← aún no existe
  *
@@ -284,14 +284,11 @@ export async function apiRemoveGroupMember(
 /**
  * `DELETE /api/groups/:groupId` — borrar el grupo entero.
  *
- * ESTA RUTA TODAVÍA NO ESTÁ EN EL BACKEND. El frontend la tiene
- * cableada y la pide en `docs/BACKEND-PEDIDO.md`; hasta que exista,
- * llamar a esta función recibe un 404 que NO se traduce a `null` —un
- * borrado que no ha pasado no se puede pintar como «hecho»— y la
- * pantalla lo enseña como lo que es.
- *
  * Solo el creador puede borrar, y eso lo decide el backend: aquí no hay
  * forma de saberlo porque el navegador no guarda quién creó cada grupo.
+ * El 403 de «no eres el admin» y el 404 de «no estás en el grupo» no se
+ * traducen a `null` —un borrado que no ha pasado no se puede pintar
+ * como «hecho»—, así que la pantalla los enseña como lo que son.
  */
 export async function apiDeleteGroup(
   accessToken: string,

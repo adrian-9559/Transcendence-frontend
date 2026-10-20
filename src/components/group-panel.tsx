@@ -22,9 +22,9 @@ import type { Group, Pilot } from "@/lib/social-wire";
  * donde estaba antes—.
  *
  * ── QUIÉN PUEDE QUÉ ────────────────────────────────────────────
- * Solo el creador —`createdBy`— puede expulsar y borrar. El backend es
+ * Solo el creador —`adminId`— puede expulsar y borrar. El backend es
  * quien decide de verdad; aquí solo se OCULTA lo que no toca, y se
- * oculta por el único dato que hay: el `createdBy` que manda el grupo.
+ * oculta por el único dato que hay: el `adminId` que manda el grupo.
  * Si el backend no lo manda, nadie parece admin y esos botones no
  * salen. Ver `docs/BACKEND-PEDIDO.md` §2.
  */
@@ -136,7 +136,7 @@ export function GroupPanel({
     );
   }
 
-  const isAdmin = me !== null && group.createdBy === me;
+  const isAdmin = me !== null && group.adminId === me;
   const candidates = (friends ?? []).filter(
     (pilot) => !group.members.some((member) => member.id === pilot.id),
   );
@@ -173,7 +173,7 @@ export function GroupPanel({
 
       <ul className="flex flex-col gap-1.5">
         {group.members.map((pilot) => {
-          const owner = pilot.id === group.createdBy;
+          const owner = pilot.id === group.adminId;
           const kick = isAdmin && pilot.id !== me;
           const key = `rm:${groupId}:${pilot.id}`;
 
