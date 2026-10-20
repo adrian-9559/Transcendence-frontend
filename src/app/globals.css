@@ -1511,6 +1511,53 @@ html[data-motion="reduced"] .blink {
   line-height: 0;
 }
 
+/* La marca de un piloto en una conversación: el marco de siempre más el
+   punto de presencia. Va envuelta porque el punto es absoluto y necesita
+   un padre con `position: relative` que lo ancle; el tamaño lo pone el
+   `PilotMark` de dentro, así que aquí no hay nada que medir. */
+.conversation-mark {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+
+/* ── el punto de presencia ───────────────────────────────────
+   El estado de un piloto en la lista de amigos. Verde si ha entrado
+   hace poco, ámbar si fue esta semana y gris si no se le ve. El color
+   sale de la paleta del proyecto —el verde de «en línea» es el mismo
+   que el dock usa para los amigos— y se cambia con `data-presence`,
+   igual que el `gdock-dot` del dock cambia con `data-on`. El borde
+   negro es lo que separa el punto del marco del avatar. */
+.presence-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  /* Proporcional al marco y no una medida fija: el mismo punto vive
+     en avatares de 30px (el widget) y de 52px (el hilo vacío), y un
+     número en píxeles se queda grande en el primero y pequeño en el
+     segundo. Con tope para que no se dispare en el más grande. */
+  width: 22%;
+  height: 22%;
+  min-width: 6px;
+  min-height: 6px;
+  max-width: 9px;
+  max-height: 9px;
+  border: 1px solid var(--color-void);
+  border-radius: 50%;
+  background: var(--color-vector-off);
+}
+
+.presence-dot[data-presence="recently"] {
+  background: var(--color-pickup);
+}
+
+.presence-dot[data-presence="online"] {
+  background: var(--color-friend);
+  box-shadow: 0 0 6px var(--color-friend);
+}
+
 /* ── el cristal de la recreativa ────────────────────────────────
    Scanlines finas y viñeta suave sobre TODA la página —el mismo
    cristal del selector de modos, extendido—. Estático, sin parpadeo:
