@@ -95,15 +95,18 @@ function useDockItems(): Item[] {
         <PersonIcon size={20} />
       ),
     },
-    /* Los amigos también exigen sesión —el proxy manda a /signin— pero
-       el icono no cambia con ella: no hay dos marcas para friends, hay
-       una, y quien no tenga sesión es alguien a quien el proxy se lleva
-       al login. La cuenta sí cambia —abrirla es una elección—; esto no. */
-    { key: "friends", label: "Friends", href: "/friends", icon: <FriendsIcon size={20} /> },
-    /* El chat era la fila de los amigos: /friends era la gestión —buscar,
-       aceptar, quitar— y detrás de esa fila estaba la conversación. Ahora
-       que son dos rutas, son dos marcas, y cada una lleva a la suya. */
-    { key: "chat", label: "Chat", href: "/chat", icon: <ChatIcon size={20} /> },
+    ...(isSignedIn
+      ? [
+          /* Los amigos exigen sesión —el proxy manda a /signin— y la
+             marca solo aparece con ella: quien no tiene sesión no
+             necesita un icono que le lleve al login. */
+          { key: "friends" as const, label: "Friends", href: "/friends", icon: <FriendsIcon size={20} /> },
+          /* El chat era la fila de los amigos: /friends era la gestión —buscar,
+             aceptar, quitar— y detrás de esa fila estaba la conversación. Ahora
+             que son dos rutas, son dos marcas, y cada una lleva a la suya. */
+          { key: "chat" as const, label: "Chat", href: "/chat", icon: <ChatIcon size={20} /> },
+        ]
+      : []),
     { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
   ];
 }
