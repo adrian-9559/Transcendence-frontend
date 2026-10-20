@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, UserPlus, UserX, X } from "lucide-react";
 import { PilotMark } from "@/components/pilot-mark";
+import { PresenceDot } from "@/components/presence-dot";
 import { useAuth } from "@/components/auth-provider";
 import {
   acceptRequest,
@@ -13,6 +14,7 @@ import {
   type Circle,
   type SearchResult,
 } from "@/lib/friends";
+import { PRESENCE_LABEL, presenceFrom } from "@/lib/presence";
 import type { Pilot } from "@/lib/social-wire";
 
 /**
@@ -52,6 +54,13 @@ import type { Pilot } from "@/lib/social-wire";
  * botón de crear grupo vive ahí. Aquí no hay nada de grupos, y es
  * deliberado: esta pantalla es de amistades de dos, y un grupo de
  * cinco no se parece a ninguna de sus filas.
+ *
+ * ── Y EL ESTADO DE CADA PILOTO ─────────────────────────────────
+ * Cada fila dice si el piloto está por aquí o no, con el mismo punto y
+ * la misma regla que la cabecera del chat. No es presencia real —el
+ * backend no la tiene—, sino lo que se deduce de su último inicio de
+ * sesión, y la regla vive en `lib/presence.ts` para que las dos
+ * pantallas no acaben diciendo cosas distintas del mismo piloto.
  */
 
 const EMPTY: Circle = { friends: [], incoming: [], outgoing: [] };
@@ -512,16 +521,35 @@ function ResultRow({
   onCancel?: () => void;
   onRemove?: () => void;
 }) {
+  /* La presencia sale del `lastSeenAt` del piloto y no de un campo que
+     el backend no manda: no hay estado de conexión, y lo que se deduce
+     de cuándo entró por última vez es lo único honesto que se puede
+     decir. La regla es de `lib/presence.ts`, compartida con el chat. */
+  const presence = presenceFrom(pilot.lastSeenAt);
+
+  /* El estado va primero y la relación después, porque si la línea se
+     corta en una pantalla estrecha lo que tiene que quedar a la vista
+     es si el piloto está por aquí, que es lo que se ha venido a mirar.
+     Y sin relación que poner —una fila de búsqueda— no queda ningún
+     separador colgado: dice «ONLINE», no «· ONLINE». */
+  const labels = [PRESENCE_LABEL[presence], RELATION_LABEL[relation]]
+    .filter((label) => label.length > 0)
+    .join(" · ");
+
   return (
     <li className="flex items-center gap-3 py-3">
-      <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={38} />
+      {/* El punto va encima del marco y no dentro: `PilotMark` no sabe
+          nada de presencia, y envolverlo es lo que permite añadirle el
+          estado sin tocar el avatar del resto de pantallas. */}
+      <div className="relative shrink-0">
+        <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={38} />
+        <PresenceDot presence={presence} />
+      </div>
 
       <div className="min-w-0 flex-1">
         <p className="pixel-case truncate text-vector">{pilot.name}</p>
-        {RELATION_LABEL[relation] && (
-          <p className="hud mt-0.5 text-[0.625rem] text-vector-mid">
-            {RELATION_LABEL[relation]}
-          </p>
+        {labels && (
+          <p className="hud mt-0.5 truncate text-[0.625rem] text-vector-mid">{labels}</p>
         )}
       </div>
 

@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import { PilotMark } from "@/components/pilot-mark";
+import { PresenceDot } from "@/components/presence-dot";
 import type { Conversation } from "@/lib/chat";
 
 /**
@@ -17,6 +18,13 @@ import type { Conversation } from "@/lib/chat";
  * medida. Deliberadamente SIN color: si el marco tomara el acento de un
  * miembro, el grupo cambiaría de color cada vez que cambiase la
  * lista, y eso es justo cuando alguien lo está mirando.
+ *
+ * ── Y EL PUNTO DE PRESENCIA ──────────────────────────────────
+ * En un hilo de dos la marca lleva el punto de estado del piloto,
+ * igual que la lista de amigos: es lo que responde «¿está por aquí?»
+ * sin abrir la conversación. En un grupo no, porque un grupo no está
+ * ni conectado ni desconectado —lo que está o no lo están sus
+ * miembros— y pintarle un punto sería decir algo que no es.
  */
 export function ConversationMark({
   conversation,
@@ -44,5 +52,10 @@ export function ConversationMark({
     );
   }
 
-  return <PilotMark avatar={conversation.avatar} hue={conversation.hue} size={size} live={live} />;
+  return (
+    <span className="conversation-mark">
+      <PilotMark avatar={conversation.avatar} hue={conversation.hue} size={size} live={live} />
+      <PresenceDot presence={conversation.presence} />
+    </span>
+  );
 }
