@@ -12,6 +12,7 @@ import {
   type Message,
   type Pilot,
 } from "@/lib/social-wire";
+import { presenceFrom, type Presence } from "@/lib/presence";
 import type { PilotAvatar } from "@/data/eye";
 import type { ThemeId } from "@/data/themes";
 
@@ -64,9 +65,6 @@ import type { ThemeId } from "@/data/themes";
 
 /* ══ LOS TIPOS ═══════════════════════════════════════════════ */
 
-/** Cuánto de aquí está el otro piloto, según lo último que se sabe de él. */
-export type Presence = "online" | "recently" | "offline";
-
 /**
  * La otra persona de una conversación.
  *
@@ -76,9 +74,9 @@ export type Presence = "online" | "recently" | "offline";
  * existen en la paleta.
  *
  * `presence` NO es lo que el backend dice: el backend no tiene presencia.
- * Se deriva de `lastSignInAt`, que es de lo único que hay, y por eso el
- * comentario largo de la función que la decide está en
- * `presenceFrom`, no en el sitio donde se pinta.
+ * Se deriva de `lastSignInAt`, que es de lo único que hay, y la regla
+ * vive en `lib/presence.ts` —que es donde la tiene que vivir, porque la
+ * usan esta pantalla y la de amigos—.
  */
 export interface Peer extends Pilot {
   presence: Presence;
@@ -154,6 +152,7 @@ export const MESSAGE_LIMIT = 1000;
 export type { Message } from "@/lib/social-wire";
 export { listenChat, listenStatus, stopChat } from "@/lib/chat-socket";
 export type { SocketEvent, SocketStatus } from "@/lib/chat-socket";
+export type { Presence } from "@/lib/presence";
 
 /* ══ NORMALIZAR ═════════════════════════════════════════════
    Los valores válidos del avatar y del color están escritos dos
@@ -166,29 +165,6 @@ export type { SocketEvent, SocketStatus } from "@/lib/chat-socket";
    por el mismo motivo: los dos normalizadores tienen que decir lo
    mismo, o el perfil y el chat acaban mostrando campos distintos del
    mismo usuario. */
-
-/** La presencia, deducida de cuándo se vio al piloto por última vez. */
-function presenceFrom(lastSeenAt: number | null): Presence {
-  /* Sin `lastSignInAt` no hay nada que decir, y lo que se dice es que no
-     está aquí: un `online` inventado es la clase de mentira que hace que
-     alguien espere una respuesta que no va a llegar. */
-  if (lastSeenAt === null) return "offline";
-
-  const ago = Date.now() - lastSeenAt;
-
-  /* OJO, y hay que decirlo en voz alta: `lastSignInAt` de Supabase es el
-     último INICIO DE SESIÓN o refresco de token, no la última actividad.
-     Supabase refresca el access token cuando va a caducar —por defecto,
-     cada hora—, así que un piloto con la pestaña abierta sube ese campo
-     cada hora como mucho. Con eso en mente los cortes son generosos a
-     propósito: cinco minutos es «acaba de entrar» y una semana es
-     «ronda el vez», y lo que hay en medio es «ha entrado esta semana»,
-     que es exactamente lo que se puede afirmar. */
-  if (ago <= 5 * 60_000) return "online";
-  if (ago <= 7 * 24 * 60 * 60_000) return "recently";
-
-  return "offline";
-}
 
 function toPeer(value: unknown): Peer | null {
   const pilot = toPilot(value);
