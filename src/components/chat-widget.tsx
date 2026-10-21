@@ -444,7 +444,10 @@ function Orb() {
 
             <button
               type="button"
-              onClick={() => go("/friends")}
+              /* La pantalla de amigos se unificó con el chat: el
+                 buscador vive dentro de `/chat` tras la entrada
+                 FRIENDS, y `?view=friends` es la que la abre. */
+              onClick={() => go("/chat?view=friends")}
               className="hud flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-vector-dim transition-colors hover:bg-neon/5 hover:text-neon"
             >
               <Users size={13} strokeWidth={2} aria-hidden />

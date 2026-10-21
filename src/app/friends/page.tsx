@@ -1,38 +1,21 @@
-import { Friends } from "@/components/friends";
-import { requireUser } from "@/lib/dal";
+import { redirect } from "next/navigation";
 
 /**
- * La pantalla de amigos.
+ * La pantalla de amigos ya no existe sola: se unificó con el chat a la
+ * manera de Discord. Lo que antes era `/friends` —buscar pilotos,
+ * aceptar solicitudes, quitar amigos— ahora es la entrada fija FRIENDS
+ * de la lista de conversaciones, en `/chat`.
  *
- * Ruta privada, y la protección va aquí, en la página, con `requireUser`
- * —igual que en `/chat` y por el mismo motivo: un layout no se vuelve a
- * renderizar al navegar, así que protegida ahí dejaría de aplicarse en el
- * siguiente clic del dock—. El proxy también la cierra, pero eso es una
- * comprobación de navegación y no protege datos.
+ * Esta ruta queda como puerta de atrás: los enlaces viejos —guardados
+ * en marcadores, en el chat del widget, en cualquier sitio— siguen
+ * funcionando, y llegan a la vista de amigos de la pantalla unificada
+ * gracias al `?view=friends`. Sin la redirección, un enlace de toda la
+ * vida acabaría en un 404 y la gente creería que la función se quitó.
  *
- * La página no le pasa nada al componente y no es un descuido: lo que hay
- * dentro es estado de sesión —qué se está buscando, en qué fila se está
- * haciendo algo— y eso no existe en el servidor. Lo único real es el
- * piloto, y ese lo lee el propio componente de `useAuth`, que ya tiene
- * la sesión confirmada en el contexto.
+ * No lleva `requireUser`: no hay datos que proteger aquí, y el destino
+ * —`/chat`— ya pasa por su propio `requireUser`, que es el que manda.
  */
 
-export const metadata = {
-  title: "FRIENDS — LUNAR LANDER",
-  description: "Find the other pilots and talk to the ones you fly with.",
-};
-
-export default async function FriendsPage() {
-  await requireUser();
-
-  return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-8 sm:py-14">
-      <div className="mb-8 flex items-baseline justify-between border-b border-vector-line pb-3">
-        <h1 className="hud glow-text">FRIENDS</h1>
-        <span className="hud text-vector-mid">CREW</span>
-      </div>
-
-      <Friends />
-    </main>
-  );
+export default function FriendsPage() {
+  redirect("/chat?view=friends");
 }
