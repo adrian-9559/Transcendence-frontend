@@ -3,7 +3,6 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ChatIcon,
   FriendsIcon,
   GamepadIcon,
   PersonIcon,
@@ -20,13 +19,12 @@ type Item = { key: string; label: string; href: string; icon: ReactNode };
    encienden al ACERCARSE, no solo encima —con la misma caída que la
    lupa, para que el color llegue con el cursor—. La sección activa
    arde entera. El ojo no toca: sus colores son la cara de la cuenta.
-   Mando naranja fuego, copa oro pickup, amigos verde en línea, chat
-   azul clarity, ajustes violeta sistema. */
+   Mando naranja fuego, copa oro pickup, social verde en línea,
+   ajustes violeta sistema. */
 const MARK_TOUCH: Record<string, [number, number, number]> = {
   game: [0xff, 0x7a, 0x1a],
   leaderboard: [0xff, 0xd2, 0x1f],
-  friends: [0x4d, 0xff, 0x4d],
-  chat: [0x5c, 0xd2, 0xff],
+  social: [0x4d, 0xff, 0x4d],
   settings: [0x9d, 0x4d, 0xff],
 };
 
@@ -97,14 +95,14 @@ function useDockItems(): Item[] {
     },
     ...(isSignedIn
       ? [
-          /* Los amigos exigen sesión —el proxy manda a /signin— y la
-             marca solo aparece con ella: quien no tiene sesión no
-             necesita un icono que le lleve al login. */
-          { key: "friends" as const, label: "Friends", href: "/friends", icon: <FriendsIcon size={20} /> },
-          /* El chat era la fila de los amigos: /friends era la gestión —buscar,
-             aceptar, quitar— y detrás de esa fila estaba la conversación. Ahora
-             que son dos rutas, son dos marcas, y cada una lleva a la suya. */
-          { key: "chat" as const, label: "Chat", href: "/chat", icon: <ChatIcon size={20} /> },
+          /* Los amigos y el chat eran dos marcas; ahora son una. La
+             pantalla es la misma para los dos —la lista de
+             conversaciones a la izquierda, el panel a la derecha— y
+             lo que cambia es qué hay en ese panel: el hilo de una
+             conversación, o la gestión de amistades desde la entrada
+             fija de la lista. Un enlace a cada cosa desde el dock
+             hacía falta cuando eran dos páginas; ya no lo es. */
+          { key: "social" as const, label: "Social", href: "/chat", icon: <FriendsIcon size={20} /> },
         ]
       : []),
     { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
