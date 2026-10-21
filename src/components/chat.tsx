@@ -629,8 +629,13 @@ export function Chat() {
             <ul aria-busy="true">
               {[0, 1, 2, 3].map((row) => (
                 <li key={row} className="flex items-center gap-3 px-4 py-3">
+                  {/* La marca va por defecto a 34, que es lo que mide
+                      ConversationMark en esta lista, y las líneas al
+                      alto de la línea real —título y previa, las dos
+                      de pixel-case— con el mismo `mt-1` que separa las
+                      de verdad: la fila cargada no se mueve. */}
                   <span className="pilot-mark-skeleton" />
-                  <span className="flex-1 space-y-2">
+                  <span className="flex-1 space-y-1">
                     <span className="chat-line-skeleton w-24" />
                     <span className="chat-line-skeleton w-40" />
                   </span>
@@ -859,7 +864,16 @@ export function Chat() {
               aria-busy={loading}
             >
               {loading && messages === null ? (
-                <p className="hud py-6 text-center text-vector-mid">LOADING…</p>
+                /* Un hilo cargando no es un rótulo en medio del panel:
+                   son las burbujas que van a aparecer, con la de la
+                   derecha para la que se escribiría desde aquí. La
+                   medida del alto es la de una burbuja de una línea. */
+                <div className="flex flex-col gap-3 py-2">
+                  <span className="sr-only">Loading conversation…</span>
+                  <span className="chat-bubble-skeleton w-2/5" aria-hidden />
+                  <span className="chat-bubble-skeleton ml-auto w-1/3" aria-hidden />
+                  <span className="chat-bubble-skeleton w-1/2" aria-hidden />
+                </div>
               ) : messages !== null && messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 py-10 text-center">
                   <ConversationMark conversation={open} size={52} />

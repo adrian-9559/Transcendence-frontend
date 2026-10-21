@@ -411,7 +411,10 @@ body {
     scroll-behavior: auto;
   }
 
-  .blink {
+  .blink,
+  .pilot-mark-skeleton,
+  .chat-line-skeleton,
+  .chat-bubble-skeleton {
     animation: none;
   }
 
@@ -427,7 +430,10 @@ html[data-motion="reduced"] {
   scroll-behavior: auto;
 }
 
-html[data-motion="reduced"] .blink {
+html[data-motion="reduced"] .blink,
+html[data-motion="reduced"] .pilot-mark-skeleton,
+html[data-motion="reduced"] .chat-line-skeleton,
+html[data-motion="reduced"] .chat-bubble-skeleton {
   animation: none;
 }
 
@@ -1746,22 +1752,81 @@ html[data-motion="reduced"] .hero-enter {
   }
 }
 
-/* Los esqueletos de carga. Un bloque que parpadea a la misma altura
-   que el contenido que va a sustituir, para que la lista no dé un
-   salto al llegar. */
+/* ── los esqueletos de carga ─────────────────────────────────
+   Bloques que parpadean a la misma medida que el contenido que van
+   a sustituir, para que la lista no dé un salto al llegar.
+
+   Y con la cara del resto de la página: pixelados. La marca no es
+   un círculo suave —`border-radius: 50%`, que es la única forma
+   redonda que había en la lista—, sino un círculo dibujado a
+   píxeles de 8×8, el mismo escalón que tiene la cara del piloto
+   por dentro. Y el parpadeo va con `steps(1, end)`, a saltos: la
+   interpolación suave es justo lo que no hace nada más de aquí.
+
+   La marca mide lo que mide la suya en cada pantalla —34 en la
+   lista del chat, 38 en amigos, 30 en el widget— por eso del
+   `--pilot`, que es la misma variable con la que se dimensiona
+   `.pilot-mark` de verdad. Las líneas van igual: el alto de la
+   línea de TÍTULO —una de pixel-case a 1.5— es el que pone por
+   defecto, y la de detalle, más menuda, se le dice aparte. */
 .pilot-mark-skeleton {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: var(--pilot, 34px);
+  height: var(--pilot, 34px);
   flex: none;
-  border-radius: 50%;
   background: var(--color-vector-line);
+  /* El círculo de 8×8: la máscara recorta escalón a escalón en vez
+     de redondear. Con `border-radius` el borde se suaviza con el
+     antialiasing, que es lo contrario del dibujo pixelado de los
+     avatares que esta casilla espera. */
+  clip-path: polygon(
+    25% 0,
+    75% 0,
+    75% 12.5%,
+    87.5% 12.5%,
+    87.5% 37.5%,
+    100% 37.5%,
+    100% 62.5%,
+    87.5% 62.5%,
+    87.5% 87.5%,
+    75% 87.5%,
+    75% 100%,
+    25% 100%,
+    25% 87.5%,
+    12.5% 87.5%,
+    12.5% 62.5%,
+    0 62.5%,
+    0 37.5%,
+    12.5% 37.5%,
+    12.5% 12.5%,
+    25% 12.5%
+  );
+  animation: blink 1.6s steps(1, end) infinite;
 }
 
 .chat-line-skeleton {
   display: block;
-  height: 8px;
+  height: var(--skel-line, 20px);
   background: var(--color-vector-line);
+  animation: blink 1.6s steps(1, end) infinite;
+}
+
+/* La línea de detalle: la presencia de amigos o la previa del último
+   mensaje va en `hud` a 10–13px, y una barra del alto del título en
+   esa posición sí que haría saltar la fila al llegar. */
+.chat-line-skeleton--sm {
+  height: 15px;
+}
+
+/* Y el hilo cargando: en vez de un «LOADING…» suelto en medio del
+   panel, las mismas burbujas que va a haber. Son rectángulos a
+   secas —el borde de una burbuja real ya es de escuadra, no tiene
+   radio— así que aquí no hace falta recortar nada. */
+.chat-bubble-skeleton {
+  display: block;
+  height: 44px;
+  background: var(--color-vector-line);
+  animation: blink 1.6s steps(1, end) infinite;
 }
 
 /* La lista no se lleva el scroll de la página cuando se llega al

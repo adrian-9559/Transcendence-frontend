@@ -422,10 +422,17 @@ export function Friends() {
           <ul aria-busy="true">
             {[0, 1, 2].map((row) => (
               <li key={row} className="flex items-center gap-3 py-3">
-                <span className="pilot-mark-skeleton" />
-                <span className="flex-1 space-y-2">
+                {/* PilotMark en esta fila mide 38 y la línea de
+                    etiquetas —la presencia— va en hud a 10px: la marca
+                    lleva SU medida y la segunda línea, la más menuda,
+                    el atajo --sm. */}
+                <span
+                  className="pilot-mark-skeleton"
+                  style={{ "--pilot": "38px" } as React.CSSProperties}
+                />
+                <span className="flex-1 space-y-0.5">
                   <span className="chat-line-skeleton w-28" />
-                  <span className="chat-line-skeleton w-40" />
+                  <span className="chat-line-skeleton chat-line-skeleton--sm w-40" />
                 </span>
               </li>
             ))}
