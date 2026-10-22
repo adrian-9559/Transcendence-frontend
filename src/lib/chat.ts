@@ -5,14 +5,7 @@ import {
   sendOverSocket,
   type Confirmation,
 } from "@/lib/chat-socket";
-import {
-  toGroup,
-  toMessages,
-  toPilot,
-  type Message,
-  type Pilot,
-} from "@/lib/social-wire";
-import { presenceFrom, type Presence } from "@/lib/presence";
+import { toGroup, toMessages, toPilot, type Message, type Pilot } from "@/lib/social-wire";
 import type { PilotAvatar } from "@/data/eye";
 import type { ThemeId } from "@/data/themes";
 
@@ -66,23 +59,6 @@ import type { ThemeId } from "@/data/themes";
 /* ══ LOS TIPOS ═══════════════════════════════════════════════ */
 
 /**
- * La otra persona de una conversación.
- *
- * Lo mínimo para dibujarla: un nombre, un avatar y un color. El color es
- * un `ThemeId` —uno de los siete acentos del proyecto— y no un color
- * suelto, para que la multitud del chat no pueda inventarse tonos que no
- * existen en la paleta.
- *
- * `presence` NO es lo que el backend dice: el backend no tiene presencia.
- * Se deriva de `lastSignInAt`, que es de lo único que hay, y la regla
- * vive en `lib/presence.ts` —que es donde la tiene que vivir, porque la
- * usan esta pantalla y la de amigos—.
- */
-export interface Peer extends Pilot {
-  presence: Presence;
-}
-
-/**
  * Una fila de la lista de conversaciones: un amigo o un grupo.
  *
  * Antes esto era solo un amigo, y el motivo está escrito más abajo:
@@ -95,12 +71,22 @@ export interface Peer extends Pilot {
  * vacío en vez de borrarse, para que quien pinta no tenga que
  * comprobar nada antes de usarlos:
  *
- *   · `presence` sale `offline` en un grupo porque un grupo no está ni
- *     conectado ni desconectado —lo que está o no lo están sus
- *     miembros—, y quien lo pinte enseña el número de miembros en su
- *     lugar.
+ *   · `lastSeenAt` sale `null` en un grupo porque un grupo no entra ni
+ *     sale: lo que está o no lo están sus miembros, y quien lo pinte
+ *     enseña el número de miembros en su lugar.
  *   · `members` sale vacío en un 1:1 porque ahí el otro piloto ya es
  *     `title`, y no hay dos nombres que poner.
+ *
+ * ── POR QUÉ ESTÁ EL DATO Y NO LA PRESENCIA ─────────────────────
+ * Esta fila lleva `lastSeenAt` y no el veredicto sobre la presencia, y
+ * esa diferencia lo cambia todo. Antes guardaba `presence`, calculada
+ * al CARGAR LA LISTA: un piloto que abría la pestaña a los pocos
+ * segundos de que la lista se pintara seguía OFFLINE, y uno que cerró
+ * seguía ONLINE, hasta que alguien recargara la página. Guardar el
+ * dato y no la conclusión significa que el punto se recalcula con cada
+ * fotograma en el que algo ha cambiado —alguien conecta, alguien se
+ * va, pasan treinta segundos—, y quien decide es `presenceOf`, en
+ * `lib/presence.ts`, que es donde vive la única regla.
  */
 export interface Conversation {
   /** El id del otro piloto, o el del grupo. Es lo que se manda y lo que se consulta. */
@@ -110,7 +96,14 @@ export interface Conversation {
   title: string;
   hue: ThemeId | null;
   avatar: PilotAvatar | null;
-  presence: Presence;
+  /**
+   * Último inicio de sesión del piloto, en ms, o `null` si nunca
+   * entró o si es un grupo.
+   *
+   * Es la mitad de la respuesta sobre si está por aquí —la otra es
+   * quién tiene el chat abierto, que no viene en esta lista—.
+   */
+  lastSeenAt: number | null;
   /** Solo en grupos: quién está dentro, para nombrar y colorear cada mensaje. */
   members: Pilot[];
   lastMessage: Message | null;
@@ -159,20 +152,7 @@ export type { Presence } from "@/lib/presence";
    veces, aquí y en los del backend, y esa duplicación se rompe sola en
    cuanto uno de los dos lados añade un valor. El que recibe datos ajenos
    es el que tiene que comprobar que lo que le llega es de su lista: un
-   valor desconocido no es un estado, es basura.
-
-   El reparto es el mismo que hace `session-keys.ts` con el usuario, y
-   por el mismo motivo: los dos normalizadores tienen que decir lo
-   mismo, o el perfil y el chat acaban mostrando campos distintos del
-   mismo usuario. */
-
-function toPeer(value: unknown): Peer | null {
-  const pilot = toPilot(value);
-
-  if (!pilot) return null;
-
-  return { ...pilot, presence: presenceFrom(pilot.lastSeenAt) };
-}
+   valor desconocido no es un estado, es basura. */
 
 /** La última previa de una fila, o `null` si no la hay. */
 function lastOf(value: unknown): Message | null {
@@ -181,7 +161,7 @@ function lastOf(value: unknown): Message | null {
 
 /** La fila de un amigo. `null` si lo que llegó no es un piloto. */
 function toDirect(peer: unknown, lastMessage: unknown): Conversation | null {
-  const other = toPeer(peer);
+  const other = toPilot(peer);
 
   if (!other) return null;
 
@@ -191,7 +171,7 @@ function toDirect(peer: unknown, lastMessage: unknown): Conversation | null {
     title: other.name,
     hue: other.hue,
     avatar: other.avatar,
-    presence: other.presence,
+    lastSeenAt: other.lastSeenAt,
     members: [],
     lastMessage: lastOf(lastMessage),
   };
@@ -207,14 +187,18 @@ function toGroupRow(group: unknown, lastMessage: unknown): Conversation | null {
      piloto que lo represente. Podría heredarse del primer miembro, y
      entonces el grupo cambiaría de color cada vez que cambiase la
      lista de miembros —que es justo cuando se está mirando—. La
-     multitud tiene su propio icono y no necesita un acento. */
+     multitud tiene su propio icono y no necesita un acento.
+
+     Y `lastSeenAt` sale `null`, que es lo mismo en otro sitio: un
+     grupo no está ni deja de estar. Quien pinta el punto de un grupo
+     enseña sus miembros en su lugar. */
   return {
     id: found.id,
     kind: "group",
     title: found.name,
     hue: null,
     avatar: null,
-    presence: "offline",
+    lastSeenAt: null,
     members: found.members,
     lastMessage: lastOf(lastMessage),
   };

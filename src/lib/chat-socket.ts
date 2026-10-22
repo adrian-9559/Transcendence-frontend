@@ -1,6 +1,7 @@
 "use client";
 
 import { ask, BridgeError } from "@/lib/bridge";
+import { changePresence, forgetPresence, setOnline } from "@/lib/presence";
 import { toMessage, type Message } from "@/lib/social-wire";
 
 /**
@@ -38,7 +39,14 @@ import { toMessage, type Message } from "@/lib/social-wire";
 /** Si la conexión se está abriendo, está abierta o se ha parado. */
 export type SocketStatus = "connecting" | "open" | "closed";
 
-/** Lo que llega del socket, ya normalizado. */
+/**
+ * Lo que llega del socket, ya normalizado.
+ *
+ * Hay un tercer tipo de frame —la presencia de los pilotos— que NO
+ * viene por aquí: eso es estado y no un suceso que quien escuche
+ * mensajes tenga que oír. Vive en `lib/presence.ts`, y `listenPresence`
+ * es su equivalente a `listenChat`.
+ */
 export type SocketEvent =
   /** Ha entrado un mensaje de otro piloto. */
   | { type: "received"; message: Message }
@@ -106,6 +114,22 @@ function announceStatus(next: SocketStatus): void {
   status = next;
 
   for (const listener of statuses) listener(next);
+}
+
+/**
+ * Deja la conexión Y lo que se sabía por ella.
+ *
+ * Es el final de un token que ya no vale —la cookie ha caducado, el
+ * gateway ha cerrado con 4401, o ha mandado un `error` de
+ * `UNAUTHORIZED`— y también el del cierre de sesión del piloto. En los
+ * cuatro deja de saberse quién está conectado —la lista de presencia
+ * vuelve a `null`, que es «no lo sé»—, porque seguir pintando con el
+ * último conjunto es afirmar que se sabe algo que ya no se puede mirar.
+ */
+function stopForGood(): void {
+  stopped = true;
+  forgetPresence();
+  announceStatus("closed");
 }
 
 function isOpen(): boolean {
@@ -179,8 +203,7 @@ function connect(): void {
          no va a volver sola: solo un login nuevo la repone, y eso
          recarga la página y vuelve a empezar de cero. */
       if (error instanceof BridgeError && error.status === 401) {
-        stopped = true;
-        announceStatus("closed");
+        stopForGood();
         return;
       }
 
@@ -236,8 +259,7 @@ function open(url: string, token: string): void {
     rejectAll();
 
     if (event.code === CLOSE_AUTH_REQUIRED) {
-      stopped = true;
-      announceStatus("closed");
+      stopForGood();
       return;
     }
 
@@ -300,6 +322,43 @@ function receive(frame: unknown): void {
 
   if (value.type === "error") {
     handleError(typeof value.code === "string" ? value.code : "INTERNAL_ERROR");
+    return;
+  }
+
+  /* ── los frames de presencia ────────────────────────────────
+     No pasan por `announce`, que es para quienes oyen mensajes: los
+     suscriptores de `listenChat` ignoran cualquier tipo que no sea
+     `received`, y meterles dos tipos más sería dos ramas muertas en
+     cada pantalla. Lo que estos frames traen es ESTADO —quién tiene
+     el chat abierto— y el único sitio donde vive es `lib/presence.ts`,
+     que es quien sabe qué hacer con él.
+
+     Son dos y los dos hacen falta. El primero, `presence`, llega
+     tras el `auth` con la lista entera: es lo que convierte «no sé
+     quién está» en «esto es todo» y no hay que esperar a que alguien
+     se mueva. El segundo, `presence_changed`, es el movimiento —una
+     entrada, una salida— y es el que hace que el punto de un piloto
+     que abre la pestaña se encienda sin recargar. Un frame malformado
+     se ignora: no es un error que haya que enseñar a nadie, y no
+     arrastrarlo es lo que hace que una versión vieja del backend no
+     rompa nada —simplemente no llega ninguno de los dos. */
+  if (value.type === "presence") {
+    if (Array.isArray(value.online)) {
+      setOnline(
+        value.online.filter((id): id is string => typeof id === "string"),
+      );
+    }
+
+    return;
+  }
+
+  if (value.type === "presence_changed") {
+    const userId = typeof value.userId === "string" ? value.userId : null;
+    const connected = typeof value.online === "boolean" ? value.online : null;
+
+    if (userId !== null && connected !== null) {
+      changePresence(userId, connected);
+    }
   }
 }
 
@@ -323,9 +382,8 @@ function handleError(code: string): void {
     /* El token ha dejado de valer dentro de una conexión que ya lo
        tenía: además de avisar, se para de reconectar, porque la
        cookie sigue caducada y no hay nada que esperar. */
-    stopped = true;
+    stopForGood();
     rejectAll();
-    announceStatus("closed");
   }
 
   announce({ type: "error", code });
@@ -393,10 +451,9 @@ function rejectAll(): void {
  * son 401s cada 30 segundos hasta que se recargue la página.
  */
 export function stopChat(): void {
-  stopped = true;
   clearTimeout(timer);
   rejectAll();
   socket?.close();
   socket = null;
-  announceStatus("closed");
+  stopForGood();
 }
