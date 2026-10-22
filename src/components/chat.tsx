@@ -24,6 +24,7 @@ import {
   type SocketStatus,
 } from "@/lib/chat";
 import { dayLine, stamp } from "@/lib/chat-time";
+import { presenceOf, usePresence } from "@/lib/presence";
 import { useAuth } from "@/components/auth-provider";
 
 /**
@@ -175,6 +176,15 @@ export function Chat() {
      sería un estado que la propia reconexión crea. */
   const [status, setStatus] = useState<SocketStatus>("connecting");
 
+  /* Quién tiene el chat abierto, del registro de conexiones del
+     backend. Va en un hook de `lib/presence.ts` y no en un `useState`
+     de aquí, por la misma razón que la lista de mensajes: no se guarda
+     en una ventana de React algo que sigue cambiando mientras esa
+     ventana está cerrada. Se suscribe aquí además de en
+     `ConversationMark` —que también lo hace, porque pinta su punto—
+     porque el rótulo de al lado lo decide esta pantalla. */
+  const presenceNow = usePresence();
+
   /* Qué panel se ve en una pantalla estrecha. `true` en cuanto se elige
      una conversación, y no antes: entrar al chat enseña la lista, que es
      lo único que se puede elegir sin haber abierto nada. En pantalla
@@ -230,6 +240,14 @@ export function Chat() {
      la derecha: el resto necesita su nombre al lado de la burbuja, y
      sin saber que el hilo es de grupo eso se pinta en todas partes. */
   const isGroup = open?.kind === "group";
+
+  /* La presencia de quien tiene el hilo abierto, del estado entero y en
+     este fotograma, y no del campo que traía la fila al llegar de la
+     lista: el punto de la cabecera tiene que seguir siendo verdad
+     cuando el piloto de al lado abre o cierra la pestaña. En un grupo
+     no se calcula, que es lo que dice el `null`: un grupo no está ni
+     deja de estar, y lo que está son sus miembros. */
+  const openPresence = open && !isGroup ? presenceOf(open, presenceNow) : null;
 
   /* Que un hilo esté cargando es exactamente «lo he pedido y todavía no
      me ha llegado». Guardarlo en un estado aparte sería guardarlo dos
@@ -822,9 +840,9 @@ export function Chat() {
                     `${open.members.length} ${open.members.length === 1 ? "PILOT" : "PILOTS"}`
                   ) : (
                     <>
-                      {open.presence === "online" && <span className="glow-text">ONLINE</span>}
-                      {open.presence === "recently" && "LAST SEEN RECENTLY"}
-                      {open.presence === "offline" && "OFFLINE"}
+                      {openPresence === "online" && <span className="glow-text">ONLINE</span>}
+                      {openPresence === "recently" && "LAST SEEN RECENTLY"}
+                      {openPresence === "offline" && "OFFLINE"}
                     </>
                   )}
                 </p>
