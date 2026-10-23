@@ -2,6 +2,7 @@ import { Users } from "lucide-react";
 import { PilotMark } from "@/components/pilot-mark";
 import { PresenceDot } from "@/components/presence-dot";
 import type { Conversation } from "@/lib/chat";
+import { presenceOf, usePresence } from "@/lib/presence";
 
 /**
  * La cara de una fila de conversación: un piloto o un grupo.
@@ -25,6 +26,15 @@ import type { Conversation } from "@/lib/chat";
  * sin abrir la conversación. En un grupo no, porque un grupo no está
  * ni conectado ni desconectado —lo que está o no lo están sus
  * miembros— y pintarle un punto sería decir algo que no es.
+ *
+ * ── Y QUIÉN DECIDE ESE PUNTO ─────────────────────────────────
+ * `presenceOf`, con la presencia de `usePresence`. Ni esta marca ni el
+ * widget la calculan: son tres pintores con la misma pregunta y una
+ * sola respuesta, y están los tres en `lib/presence.ts` porque una copia
+ * de la regla en cada uno es la forma más rápida de que digan cosas
+ * distintas. El `usePresence` no está de adorno tampoco: es el que
+ * repinta esta marca cuando alguien se conecta o se desconecta, y sin
+ * él el punto se quedaría con lo que se sabía al cargar la lista.
  */
 export function ConversationMark({
   conversation,
@@ -37,6 +47,12 @@ export function ConversationMark({
   /** Los ojos miran al cursor. Solo tiene sentido en una cabecera. */
   live?: boolean;
 }) {
+  /* El `usePresence` va encima del `return` del grupo y no debajo, que
+     es donde se puede usar la cabeza: un hook tras un return condicional
+     se salta en una render y en otra no, y el resultado es React
+     quejándose solo cuando alguien abre un grupo. */
+  const presence = usePresence();
+
   if (conversation.kind === "group") {
     return (
       <div
@@ -55,7 +71,7 @@ export function ConversationMark({
   return (
     <span className="conversation-mark">
       <PilotMark avatar={conversation.avatar} hue={conversation.hue} size={size} live={live} />
-      <PresenceDot presence={conversation.presence} />
+      <PresenceDot presence={presenceOf(conversation, presence)} />
     </span>
   );
 }

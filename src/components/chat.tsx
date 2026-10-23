@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Info, MessageSquare, Plus, Send } from "lucide-react";
+import { ArrowLeft, Info, MessageSquare, Plus, Send, UserPlus } from "lucide-react";
 import { ConversationMark } from "@/components/conversation-mark";
+import { Friends } from "@/components/friends";
+import { FriendsIcon } from "@/components/pixel-icons";
 import { GroupPanel } from "@/components/group-panel";
 import { NewGroupPanel } from "@/components/new-group-panel";
 import {
@@ -22,6 +24,7 @@ import {
   type SocketStatus,
 } from "@/lib/chat";
 import { dayLine, stamp } from "@/lib/chat-time";
+import { presenceOf, usePresence } from "@/lib/presence";
 import { useAuth } from "@/components/auth-provider";
 
 /**
@@ -173,6 +176,15 @@ export function Chat() {
      sería un estado que la propia reconexión crea. */
   const [status, setStatus] = useState<SocketStatus>("connecting");
 
+  /* Quién tiene el chat abierto, del registro de conexiones del
+     backend. Va en un hook de `lib/presence.ts` y no en un `useState`
+     de aquí, por la misma razón que la lista de mensajes: no se guarda
+     en una ventana de React algo que sigue cambiando mientras esa
+     ventana está cerrada. Se suscribe aquí además de en
+     `ConversationMark` —que también lo hace, porque pinta su punto—
+     porque el rótulo de al lado lo decide esta pantalla. */
+  const presenceNow = usePresence();
+
   /* Qué panel se ve en una pantalla estrecha. `true` en cuanto se elige
      una conversación, y no antes: entrar al chat enseña la lista, que es
      lo único que se puede elegir sin haber abierto nada. En pantalla
@@ -184,6 +196,18 @@ export function Chat() {
      concreto, en un móvil lo que se quiere ver es SU hilo, no la lista
      con su nombre en una posición que puede no ser la primera. */
   const [threadOnly, setThreadOnly] = useState(() => wanted !== null);
+
+  /* ── qué se ve en el panel principal ───────────────────────
+     El hilo o la gestión de amigos, a la manera de Discord: la
+     lista lleva una entrada fija de AMIGOS arriba de las
+     conversaciones, y elegirla cambia el panel de la derecha en
+     vez de navegar a otra página. `?view=friends` lo fija al
+     entrar —esa es la puerta por la que redirige `/friends`—, y
+     un `?with=` manda sobre él: llegar con un piloto concreto es
+     llegar a SU hilo, no al buscador. */
+  const [view, setView] = useState<"thread" | "friends">(() =>
+    wanted === null && params.get("view") === "friends" ? "friends" : "thread",
+  );
 
   /* ── el hilo que se ha pedido al entrar ───────────────────────
      No hay ningún efecto aquí y esa es la decisión: el hilo pedido se
@@ -216,6 +240,14 @@ export function Chat() {
      la derecha: el resto necesita su nombre al lado de la burbuja, y
      sin saber que el hilo es de grupo eso se pinta en todas partes. */
   const isGroup = open?.kind === "group";
+
+  /* La presencia de quien tiene el hilo abierto, del estado entero y en
+     este fotograma, y no del campo que traía la fila al llegar de la
+     lista: el punto de la cabecera tiene que seguir siendo verdad
+     cuando el piloto de al lado abre o cierra la pestaña. En un grupo
+     no se calcula, que es lo que dice el `null`: un grupo no está ni
+     deja de estar, y lo que está son sus miembros. */
+  const openPresence = open && !isGroup ? presenceOf(open, presenceNow) : null;
 
   /* Que un hilo esté cargando es exactamente «lo he pedido y todavía no
      me ha llegado». Guardarlo en un estado aparte sería guardarlo dos
@@ -550,14 +582,67 @@ export function Chat() {
           </span>
         </div>
 
+        {/* ── las acciones, al estilo de Discord ────────────────
+            Los dos botones de arriba de la lista de chats: añadir
+            amigo y empezar un grupo. El primero cambia el panel
+            principal a la vista de amigos —el buscador, las
+            solicitudes— sin navegar fuera, y el segundo abre el
+            panel de crear, que era el `+` flotante de abajo: un
+            botón que flota sobre filas que pueden no existir dice
+            lo mismo que uno en la cabecera, y este se ve siempre. */}
+        <div className="flex gap-2 border-b border-vector-line px-4 py-3">
+          <button
+            type="button"
+            onClick={() => {
+              setView("friends");
+              setThreadOnly(true);
+            }}
+            aria-current={view === "friends" ? "true" : undefined}
+            className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
+          >
+            <UserPlus size={14} strokeWidth={2} aria-hidden />
+            ADD FRIEND
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
+          >
+            <Plus size={14} strokeWidth={2} aria-hidden />
+            NEW GROUP
+          </button>
+        </div>
+
+        {/* ── la entrada de amigos, fija arriba de la lista ─────
+            Lo que hace Discord con «Amigos» sobre la lista de DMs:
+            una fila que no es una conversación y que cambia el
+            panel principal a la gestión de amistades —buscar,
+            aceptar, quitar— sin salir de esta pantalla. Al lado de
+            una conversación se comporta como cualquier otra fila:
+            la que está en pantalla es la que arde. */}
+        <button
+          type="button"
+          onClick={() => {
+            setView("friends");
+            setThreadOnly(true);
+          }}
+          aria-current={view === "friends" ? "true" : undefined}
+          className={`${listClass} flex items-center gap-3 border-b border-vector-line ${
+            view === "friends" ? "border-l-neon bg-neon/10" : ""
+          }`}
+        >
+          <FriendsIcon size={30} />
+          <span className={`pixel-case ${view === "friends" ? "text-vector" : "text-vector-dim"}`}>
+            FRIENDS
+          </span>
+        </button>
+
         {/* Sin `aria-live` aquí a propósito: la lista se anuncia entera
             cuando llega —seis filas de golpe mientras el esqueleto se
             cambia por los botones— y lo que de verdad hay que oír es lo
             que pasa en el hilo. Lo que llega de la red ya se anuncia
-            solo, y lo que llega de un clic ya lo has pedido tú. El
-            `pb-16` es el hueco que deja el botón de crear grupo, para
-            que la última fila no quede debajo de él. */}
-        <div className="chat-list min-h-0 flex-1 overflow-y-auto pb-16">
+            solo, y lo que llega de un clic ya lo has pedido tú. */}
+        <div className="chat-list min-h-0 flex-1 overflow-y-auto">
           {conversations === null ? (
             <ul aria-busy="true">
               {[0, 1, 2, 3].map((row) => (
@@ -575,14 +660,18 @@ export function Chat() {
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
               <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
               <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                The chat is between friends and groups. Add a friend from the friends screen,
-                or start a group with the button below.
+                The chat is between friends and groups. Add a friend with the button above,
+                or start a group the same way.
               </p>
             </div>
           ) : (
             <ul className="divide-y divide-vector-line">
               {conversations.map((conversation) => {
-                const active = conversation.id === openId;
+                /* Lo que está en pantalla como conversación es solo
+                   lo que está abierto Y en la vista de hilo: con la
+                   vista de amigos no hay hilo en el panel, y una fila
+                   destacada al lado de un buscador mentiría. */
+                const active = view === "thread" && conversation.id === openId;
                 const last = conversation.lastMessage;
                 /* Lo que está abierto no tiene no leídos, sin
                    necesidad de acordarse de bajarlos. El contador ya se
@@ -600,6 +689,7 @@ export function Chat() {
                            donde su contador vuelve a cero. */
                         setReadAt((all) => ({ ...all, [conversation.id]: Date.now() }));
                         setChosenId(conversation.id);
+                        setView("thread");
                         setThreadOnly(true);
                       }}
                       aria-current={active ? "true" : undefined}
@@ -665,35 +755,49 @@ export function Chat() {
             </ul>
           )}
         </div>
-
-        {/* El botón de crear grupo, al estilo de WhatsApp: flota sobre la
-            lista y no depende de que la lista tenga algo que mostrar.
-            Un grupo no se crea desde la lista de amigos porque la lista
-            de amigos es de dos en dos, y el sitio donde se echa de menos
-            un grupo es justo aquí. */}
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="absolute right-4 bottom-4 z-10 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-neon bg-neon text-void transition-colors hover:bg-transparent hover:text-neon"
-          aria-label="Create a new group"
-          title="New group"
-        >
-          <Plus size={20} strokeWidth={2} aria-hidden />
-        </button>
       </aside>
 
       {/* ── el hilo ─────────────────────────────────────────── */}
       <section
         className="chat-thread flex min-h-0 min-w-0 flex-1 flex-col"
         aria-label={
-          open
-            ? open.kind === "group"
-              ? `Conversation in the group ${open.title}`
-              : `Conversation with ${open.title}`
-            : "Conversation"
+          view === "friends"
+            ? "Friends"
+            : open
+              ? open.kind === "group"
+                ? `Conversation in the group ${open.title}`
+                : `Conversation with ${open.title}`
+              : "Conversation"
         }
       >
-        {open ? (
+        {view === "friends" ? (
+          /* ── la vista de amigos ─────────────────────────────
+              El mismo componente de siempre —buscador, solicitudes,
+              lista— dentro del panel principal, a la manera de
+              Discord: no hay una segunda página para los amigos,
+              hay una segunda cara de ESTA. Sus filas de «CHAT»
+              siguen enlazando a `/chat?with=`, que abre el hilo
+              de ese piloto en esta misma pantalla. */
+          <>
+            <header className="flex items-center gap-3 border-b border-vector-line px-4 py-3 sm:px-5">
+              <button
+                type="button"
+                onClick={() => setThreadOnly(false)}
+                className="chat-back hud -ml-1 flex shrink-0 cursor-pointer items-center gap-1 py-1 pr-1 text-vector-dim transition-colors hover:text-neon"
+                aria-label="Back to conversations"
+              >
+                <ArrowLeft size={16} strokeWidth={2} aria-hidden />
+              </button>
+
+              <h2 className="hud text-vector">FRIENDS</h2>
+              <span className="hud ml-auto text-vector-mid">CREW</span>
+            </header>
+
+            <div className="friends-view min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              <Friends />
+            </div>
+          </>
+        ) : open ? (
           <>
             <header className="flex items-center gap-3 border-b border-vector-line px-4 py-3 sm:px-5">
               {/* La vuelta. En un teléfono el hilo ocupa el panel entero
@@ -736,9 +840,9 @@ export function Chat() {
                     `${open.members.length} ${open.members.length === 1 ? "PILOT" : "PILOTS"}`
                   ) : (
                     <>
-                      {open.presence === "online" && <span className="glow-text">ONLINE</span>}
-                      {open.presence === "recently" && "LAST SEEN RECENTLY"}
-                      {open.presence === "offline" && "OFFLINE"}
+                      {openPresence === "online" && <span className="glow-text">ONLINE</span>}
+                      {openPresence === "recently" && "LAST SEEN RECENTLY"}
+                      {openPresence === "offline" && "OFFLINE"}
                     </>
                   )}
                 </p>
@@ -992,6 +1096,7 @@ export function Chat() {
                verlo es la misma que la de cualquier otra. */
             reloadConversations();
             setChosenId(groupId);
+            setView("thread");
             setThreadOnly(true);
           }}
         />

@@ -14,7 +14,7 @@ import {
   type Circle,
   type SearchResult,
 } from "@/lib/friends";
-import { PRESENCE_LABEL, presenceFrom } from "@/lib/presence";
+import { PRESENCE_LABEL, presenceOf, usePresence } from "@/lib/presence";
 import type { Pilot } from "@/lib/social-wire";
 
 /**
@@ -521,11 +521,16 @@ function ResultRow({
   onCancel?: () => void;
   onRemove?: () => void;
 }) {
-  /* La presencia sale del `lastSeenAt` del piloto y no de un campo que
-     el backend no manda: no hay estado de conexión, y lo que se deduce
-     de cuándo entró por última vez es lo único honesto que se puede
-     decir. La regla es de `lib/presence.ts`, compartida con el chat. */
-  const presence = presenceFrom(pilot.lastSeenAt);
+  /* La presencia se pregunta AHORA, con la lista entera de quien tiene
+     el chat abierto, y no se guarda de antes: esta fila se pinta una vez
+     y se queda pintada, y si el veredicto viniera ya calculado del
+     backend —o de esta misma lista, como hacía— un piloto que abre la
+     pestaña a los pocos segundos seguiría OFFLINE y uno que la cierra
+     seguiría ONLINE hasta que alguien recargue. La regla es de
+     `lib/presence.ts`, compartida con el chat y con el widget, y el
+     `usePresence` es lo que repinta la fila en cuanto alguien se mueve. */
+  const presenceNow = usePresence();
+  const presence = presenceOf(pilot, presenceNow);
 
   /* El estado va primero y la relación después, porque si la línea se
      corta en una pantalla estrecha lo que tiene que quedar a la vista

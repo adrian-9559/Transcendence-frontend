@@ -1,8 +1,10 @@
 # Lo que el chat, los amigos y los grupos necesitan del backend
 
 Esto se comprobó **contra el backend desplegado el 16 de octubre de
-2026**, no leyendo el código. El resultado es que quedan **dos cosas**:
-el historial de los grupos y el admin de grupo con su borrado.
+2026**, no leyendo el código. El resultado es que quedan **tres cosas**:
+el historial de los grupos, el admin de grupo con su borrado y la
+presencia real —que es la única de las tres que ya no puede esperar,
+porque hoy el frontend miente en pantalla a ratos—.
 
 Las tres que pedía la versión anterior de este documento ya están
 resueltas y no hay que volver a pedirlas. Están al final, con la
@@ -223,6 +225,223 @@ cuando no se ha borrado.
 
 ---
 
+## 3. Presencia real — dos frames, sin migración
+
+**Estado:** no existe, y ya no se puede seguir así. El frontend pinta
+ONLINE y OFFLINE de cada piloto, y hoy las dos palabras salen de
+`lastSignInAt` de Supabase —que es el último inicio de sesión o
+refresco de token, no la última actividad—. El resultado es el síntoma
+que hizo escribir esto: **el punto está en lo cierto a veces**. En verde
+quien acaba de entrar, y verde se queda un rato. En gris quien lleva
+días sin abrir nada, si la lista se pidió hace tiempo. Es de las cosas
+más caras que puede hacer una interfaz social: alguien espera una
+respuesta de un piloto que se fue hace veinte minutos.
+
+Y el problema no es de datos: **ya sabéis quién está conectado**.
+`createConnectionRegistry()` (`src/chat/chat.gateway.ts:54`) guarda un
+`Map<userId, Set<WebSocket>>`, es quien reparte los mensajes, y el
+frontend mantiene ese socket abierto en casi todas las páginas. Lo que
+falta es enseñarle esa lista a quien está mirando.
+
+No necesita migración, ni tabla, ni ruta nueva, ni versión del
+protocolo: son **dos frames y un método**. Y el frontend ya está
+escrito para leerlos.
+
+### 3.1. `ids()` en `ConnectionRegistry`
+
+Para mandar la lista entera hace falta recorrer el mapa entero, y hoy
+eso solo se puede hacer desde dentro de `createConnectionRegistry`.
+
+```ts
+export interface ConnectionRegistry {
+	add(userId: string, socket: WebSocket): void;
+	remove(userId: string, socket: WebSocket): void;
+	get(userId: string): Set<WebSocket>;
+	count(): number;
+	/** Los userId con al menos un socket abierto, sin duplicados. */
+	ids(): string[];
+}
+```
+
+No es imprescindible —cualquier caller puede recorrer el mapa con
+`get()` si tuviera la lista de usuarios—, pero el registro es el único
+punto que sabe cómo está guardado. Y es, además, el único método que
+habría que reescribir si algún día esto pasa a Redis, que es lo que el
+propio comentario de la función ya anticipa.
+
+### 3.2. Los dos frames, en `src/models/chat.model.ts`
+
+Junto a `ChatSentFrame` y `ChatMessageFrame`:
+
+```ts
+/**
+ * Frame `presence`: la lista entera de quien tiene el chat abierto.
+ * Va al socket que acaba de autenticar, y es la única forma de que un
+ * cliente sepa algo a la vez de todos los demás.
+ */
+export interface ChatPresenceFrame {
+	type: 'presence';
+	online: string[];
+}
+
+/**
+ * Frame `presence_changed`: un piloto ha abierto el chat o lo ha
+ * cerrado. Va a todos los sockets abiertos.
+ */
+export interface ChatPresenceChangedFrame {
+	type: 'presence_changed';
+	userId: string;
+	online: boolean;
+}
+```
+
+El nombre del campo es `online` en los dos, y no es un descuido: es lo
+que hace que la lectura de los dos sea la misma en el cliente.
+
+### 3.3. La lista, justo después de autenticar
+
+En `handleAuthFrame`, después de `registry.add`:
+
+```ts
+	registry.add(user.id, socket);
+
+	// Quién está conectado AHORA, solo a quien acaba de entrar.
+	const presence: ChatPresenceFrame = {
+		type: 'presence',
+		online: registry.ids(),
+	};
+	socket.send(JSON.stringify(presence));
+```
+
+Dos cosas en esa línea y las dos importan. Va **después** de `add` —el
+piloto que entra tiene que estar en su propia lista, o a los dos
+segundos, cuando su amigo abra la pestaña, le diría que no está—. Y va
+**solo a ese socket**, no en broadcast: la lista entera en cada
+conexión es el tráfico de todos respondiendo a una sola pregunta.
+
+### 3.4. Avisar al abrir y al cerrar
+
+En el `close` de la conexión, que hoy es esto:
+
+```ts
+socket.on('close', () => {
+	clearTimeout(authTimer);
+	if (socket.userId) registry.remove(socket.userId, socket);
+});
+```
+
+Pasa a ser esto:
+
+```ts
+socket.on('close', () => {
+	clearTimeout(authTimer);
+	if (!socket.userId) return; // Se fue antes de autenticar: no estaba en la lista.
+
+	const userId = socket.userId;
+	registry.remove(userId, socket);
+
+	// Solo si era su ÚLTIMO socket: el mismo piloto puede tener dos
+	// pestañas abiertas, y cerrar una no es irse.
+	if (registry.get(userId).size > 0) return;
+
+	broadcastAll(wss, { type: 'presence_changed', userId, online: false });
+});
+```
+
+Y al autenticar, lo contrario, solo cuando es su primera conexión:
+
+```ts
+	registry.add(user.id, socket);
+
+	const presence: ChatPresenceFrame = { type: 'presence', online: registry.ids() };
+	socket.send(JSON.stringify(presence));
+
+	// `size === 1` porque acabamos de meter el suyo: si ya tenía otro,
+	// no está entrando, está abriendo una segunda pestaña, y los demás
+	// ya lo tenían en verde.
+	if (registry.get(user.id).size === 1) {
+		broadcastAll(wss, { type: 'presence_changed', userId: user.id, online: true });
+	}
+```
+
+Con el reparto a todos, que es el mismo que hace `sendToMembers` salvo
+que no hay lista de miembros que recorrer:
+
+```ts
+/** Reparte un frame a TODOS los sockets abiertos, no a unos miembros. */
+function broadcastAll(wss: WebSocketServer, frame: object): void {
+	const payload = JSON.stringify(frame);
+	for (const peer of wss.clients as Set<WebSocket>) {
+		if (peer.readyState === WebSocket.OPEN) peer.send(payload);
+	}
+}
+```
+
+Y eso es todo. El `wss` está en alcance desde el manejador de
+`connection`, `broadcastAll` es la contraparte de `sendToMembers`, y no
+se toca `main.ts`, ni `app.ts`, ni las rutas: la presencia viaja por el
+socket que ya está abierto.
+
+Sobre los sockets muertos —una pestaña cerrada a la fuerza, un portátil
+cerrado— no hay que hacer nada nuevo: el heartbeat de 30 s que ya existe
+en `heartbeatTick` cierra esos sockets, y al cerrarse se dispara el
+`close` de arriba, que es quien manda el `online: false`.
+
+### Lo que el frontend ya tiene
+
+Todo escrito y a la espera, y desplegándose **antes** que esto:
+
+- `src/lib/chat-socket.ts` ya lee los dos frames en `receive()` y los
+  pasa a `lib/presence.ts`. Un tipo de frame desconocido se ignora, no
+  se enseña a nadie y no rompe nada: mientras no llegue ninguno de los
+  dos, la pantalla funciona exactamente como antes.
+- `presenceOf()` (`src/lib/presence.ts`) es la única regla, y decide:
+  está en la lista → `ONLINE`; no está pero su último inicio de sesión
+  es de hace menos de 15 minutos → `LAST SEEN RECENTLY`; no está y
+  entró hace más → `OFFLINE`. Esa misma regla pinta la lista de amigos,
+  la lista de conversaciones, la cabecera del chat y las filas del
+  widget, así que no hay dos pantallas que puedan contradecirse.
+- Los tres estados se recalculan **en cada fotograma en el que algo ha
+  cambiado** y no al cargar la lista, que es lo que arregla el síntoma:
+  un piloto que abre la pestaña se enciende en la lista de sus amigos
+  sin recargar, y uno que la cierra se apaga.
+
+### Detalles que rompen esto si se ignoran
+
+- **Sin la lista inicial, los cambios no se aplican.** El cliente
+  descarta deliberadamente un `presence_changed` antes de haber
+  recibido `presence`: con un solo movimiento no se puede saber nada
+  sobre los demás, y aplicarlo pondría OFFLINE a quien simplemente no
+  ha salido todavía en ningún cambio. La lista tras el `auth` no es
+  opcional, es la condición para que el resto sirva.
+- **Dos pestañas del mismo piloto no son dos pilotos.** Si al cerrar
+  una se manda `online: false`, un amigo vería apagarse a alguien que
+  sigue con el chat abierto en la otra. Solo al cerrar el último.
+- **No hay que excluir al que acaba de entrar del broadcast**, pero si
+  se excluye mejor: ya tiene la lista completa y el cambio ya está
+  dentro de ella.
+- **No hace falta comprobar amistad para repartir esto.** La lista de
+  conectados no es información privada —el frontend no la enseña, solo
+  cuenta quién está— y filtrarla por amistad obligaría a cruzar cada
+  conexión contra la tabla de amistades para algo que ya se está
+  repartiendo por el camino de los mensajes.
+- **Los nombres de los campos son `online` y `userId`.** Si algún día
+  se cambian, cambia el frontend, y este documento deja de ser cierto.
+
+### Lo que NO hace falta
+
+- **Ninguna migración.** No se guarda cuándo estuvo conectado nadie: el
+  registro está en memoria y se pierde con el proceso, que es lo que ya
+  pasa hoy. «OFFLINE» significa «no lo veo», y no es una afirmación
+  sobre la historia.
+- **Ninguna ruta REST.** La presencia viaja por el socket que ya está
+  abierto; un `GET /api/presence` sería una segunda verdad, y las dos
+  divergen.
+- **Ningún cambio en el heartbeat ni en el token.** El de 30 s detecta
+  los sockets muertos, y el frame `auth` ya es la credencial.
+
+---
+
 ## Comprobado y ya resuelto — no lo volváis a pedir
 
 Las tres cosas de este documento que siguen las escribí en su momento
@@ -301,12 +520,15 @@ el frontend y no se van a pedir:
 - **Acuses de lectura.** No hay `read_at` y no se espera. El contador
   de no leídos es de la sesión del navegador y se pierde al recargar;
   está en `src/components/chat.tsx` con el motivo escrito.
-- **Presencia real.** No hay quién está conectado. Lo que se pinta sale
-  de `lastSignInAt` de Supabase —que es el último inicio de sesión o
-  refresco de token, no la última actividad— con cortes generosos a
-  propósito. Está en `presenceFrom()` de `src/lib/chat.ts`. En un grupo
-  no se usa: la cabecera enseña cuántos son, porque un grupo no está ni
-  conectado ni desconectado.
+- **Presencia en el servidor.** La petición de arriba (§3) se reduce a
+  dos frames con lo que ya se sabe; lo que NO se pide es nada más: no
+  hay historial de conexión, ni `last_seen_at` en la base de datos, ni
+  polling, ni heartbeat por cliente. El dato de respaldo sigue siendo
+  `lastSignInAt` de Supabase —el último inicio de sesión o refresco de
+  token, no la última actividad— con cortes generosos a propósito, y
+  está en `presenceFrom()` de `src/lib/presence.ts`. En un grupo no se
+  usa ninguno de los dos: la cabecera enseña cuántos son, porque un
+  grupo no está ni conectado ni desconectado.
 - **Editar o borrar mensajes.** `CHAT.md` §1 ya lo deja fuera de
   alcance, y el frontend lo respeta.
 - **Push.** Sin destinatario conectado, el mensaje queda guardado y se
