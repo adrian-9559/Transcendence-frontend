@@ -12,11 +12,10 @@ const secondaryButton =
 /**
  * El borrado de la cuenta, en dos pasos y lejos de todo lo demás.
  *
- * Vive al fondo del perfil a propósito: al lado de EDIT PROFILE un clic
- * equivocado sale caro, y al lado de SIGN OUT se confunde con salir. El
- * primer clic solo arma la confirmación; el segundo borra de verdad. Y
- * tras el borrado se sale con la acción de siempre, porque una cuenta
- * que ya no existe no puede dejar una sesión puesta.
+ * Vive en Ajustes, separado de las preferencias reversibles. El primer
+ * clic solo arma la confirmación; el segundo borra de verdad. Tras el
+ * borrado se sale con la acción de siempre, porque una cuenta que ya no
+ * existe no puede dejar una sesión puesta.
  */
 export function DeleteAccountButton() {
   const [armed, setArmed] = useState(false);

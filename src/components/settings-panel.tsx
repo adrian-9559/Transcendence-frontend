@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { themes } from "@/data/themes";
 import { useSettings, type SettingsSync } from "@/components/settings-provider";
+import { useAuth } from "@/components/auth-provider";
+import { DeleteAccountButton } from "@/components/delete-account-button";
 
 function Section({
   title,
@@ -105,6 +107,7 @@ const STORAGE_LABEL: Record<SettingsSync, string> = {
 
 export function SettingsPanel() {
   const { theme, reduceMotion, reset, sync } = useSettings();
+  const { status } = useAuth();
   const active = themes.find((item) => item.id === theme) ?? themes[0];
 
   return (
@@ -132,6 +135,12 @@ export function SettingsPanel() {
           </Link>
         </div>
       </Section>
+
+      {status === "authenticated" && (
+        <Section title="DELETE ACCOUNT" hint="NO UNDO">
+          <DeleteAccountButton />
+        </Section>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
