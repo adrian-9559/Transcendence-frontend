@@ -175,7 +175,7 @@ export function SignInForm({ next }: { next: string }) {
         {register ? "NEW PILOT ACCOUNT" : "PILOT ACCOUNT"}
       </p>
 
-      <form className="mt-6" action={formAction}>
+      <form className="mt-6" action={formAction} autoComplete="on">
       <input type="hidden" name="next" value={next} />
 
       {/* El orden es el que se lee de arriba abajo: nombre, correo,
@@ -207,7 +207,9 @@ export function SignInForm({ next }: { next: string }) {
           name="email"
           type="email"
           required
-          autoComplete="email"
+          autoComplete={register ? "email" : "username"}
+          autoCapitalize="none"
+          spellCheck={false}
           className={inputClass}
         />
       </label>
