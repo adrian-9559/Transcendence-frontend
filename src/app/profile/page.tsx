@@ -166,13 +166,13 @@ export default async function ProfilePage() {
                 </span>
               </div>
               <h3
-                className={`tracking-title text-lg leading-none ${
+                className={`pixel-case text-base leading-[1.8] tracking-[0.08em] sm:text-lg ${
                   item.unlocked ? "text-pickup" : "text-vector"
                 }`}
               >
                 {item.title}
               </h3>
-              <p className="hud text-[0.8125rem] leading-relaxed text-vector-dim">
+              <p className="pixel-case text-base leading-[1.9] tracking-[0.04em] text-vector-dim sm:text-lg">
                 {item.description}
               </p>
             </li>
