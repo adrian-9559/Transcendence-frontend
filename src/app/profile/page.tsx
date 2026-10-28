@@ -1,5 +1,4 @@
 import { achievements } from "@/data/achievements";
-import { DeleteAccountButton } from "@/components/delete-account-button";
 import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
 
@@ -179,16 +178,6 @@ export default async function ProfilePage() {
             </li>
           ))}
         </ul>
-      </section>
-
-      {/* Solo borrar, al fondo: salir vive arriba junto a EDITAR. La
-          zona de peligro pide confirmación en dos pasos. */}
-      <section className="mt-4 border border-alert/60 p-5 sm:p-6">
-        <div className="mb-3 flex items-baseline justify-between border-b border-alert/40 pb-3">
-          <h2 className="hud text-alert">DELETE ACCOUNT</h2>
-          <span className="hud text-vector-mid">NO UNDO</span>
-        </div>
-        <DeleteAccountButton />
       </section>
 
       <p className="hud mt-10 text-vector-mid">
