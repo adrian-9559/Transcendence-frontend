@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { formatAchievementValue, type Achievement } from "@/data/achievements";
 
 type AchievementRow = Achievement & {
@@ -64,15 +64,31 @@ function PixelDiamond({ locked = false }: { locked?: boolean }) {
 export function AchievementList({ rows }: AchievementListProps) {
   const [filter, setFilter] = useState<"all" | "progress" | "complete">("all");
   const [sort, setSort] = useState<"progress" | "name">("progress");
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<AchievementRow | null>(null);
   const totalTiers = rows.reduce((sum, item) => sum + item.tiers.length, 0);
   const unlockedTiers = rows.reduce((sum, item) => sum + item.unlocked, 0);
   const completed = rows.filter((item) => item.unlocked === item.tiers.length).length;
+  const normalizedQuery = query
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase();
   const visibleRows = rows
     .filter((item) => {
       if (filter === "complete") return item.unlocked === item.tiers.length;
       if (filter === "progress") return item.unlocked > 0 && item.unlocked < item.tiers.length;
       return true;
+    })
+    .filter((item) => {
+      if (!normalizedQuery) return true;
+      return [item.title, item.description, item.code].some((field) =>
+        field
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLocaleLowerCase()
+          .includes(normalizedQuery),
+      );
     })
     .sort((a, b) => {
       if (sort === "name") return a.title.localeCompare(b.title);
@@ -94,7 +110,18 @@ export function AchievementList({ rows }: AchievementListProps) {
         ))}
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 grid gap-3 xl:grid-cols-[minmax(14rem,1fr)_auto_auto] xl:items-center">
+        <label className="flex min-h-11 min-w-0 items-center gap-3 border border-vector-line px-3 focus-within:border-neon">
+          <Search aria-hidden="true" size={16} className="shrink-0 text-vector-dim" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="SEARCH ACHIEVEMENTS"
+            aria-label="Search achievements by name, code, or description"
+            className="hud-chip min-w-0 flex-1 bg-transparent text-vector outline-none placeholder:text-vector-mid"
+          />
+        </label>
         <div className="flex min-w-0 overflow-x-auto border border-vector-line" role="tablist" aria-label="Filter achievements">
           {([
             ["all", "ALL"],
@@ -182,7 +209,7 @@ export function AchievementList({ rows }: AchievementListProps) {
       </ul>
       {visibleRows.length === 0 && (
         <p className="border border-vector-line py-8 text-center hud-chip text-vector-mid">
-          NO ACHIEVEMENTS IN THIS FILTER
+          {normalizedQuery ? "NO MATCHING ACHIEVEMENTS" : "NO ACHIEVEMENTS IN THIS FILTER"}
         </p>
       )}
 
