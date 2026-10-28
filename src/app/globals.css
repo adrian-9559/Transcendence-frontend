@@ -2360,8 +2360,8 @@ html[data-motion="reduced"] .cw-orb:active {
 }
 
 .achievement-dialog {
-  width: min(100%, 56rem);
-  max-height: 85dvh;
+  width: min(100%, 68rem);
+  max-height: 88dvh;
   margin-block: auto;
   overflow-y: auto;
   padding: clamp(1.25rem, 3vw, 2rem);
