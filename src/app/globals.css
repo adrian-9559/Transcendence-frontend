@@ -141,6 +141,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button:not(:disabled),
+a[href],
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+summary,
+select:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+label:has(input:not(:disabled)) {
+  cursor: pointer;
+}
+
 ::selection {
   background: var(--color-neon);
   color: var(--color-void);
@@ -2101,4 +2114,353 @@ html[data-motion="reduced"] .cw-tip {
 
 html[data-motion="reduced"] .cw-orb:active {
   transform: none;
+}
+
+/* Insignias de logros del perfil: estructura de chapa mecánica en negro,
+   con el acento del jugador reservado a los niveles ya alcanzados. */
+.achievement-tile {
+  border-color: var(--color-vector-line);
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--color-vector) 3%, transparent), transparent 44%),
+    #050708;
+  /* Tarjeta rectangular: las esquinas las forman únicamente sus bordes. */
+  clip-path: none;
+}
+
+.achievement-tile:hover,
+.achievement-tile:focus-visible {
+  border-color: color-mix(in oklab, var(--color-neon) 70%, var(--color-vector-line));
+  box-shadow: 0 0 18px -12px var(--glow-strong);
+}
+
+.achievement-tile-active {
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--color-neon) 8%, transparent), transparent 48%),
+    #050708;
+}
+
+.achievement-tile-complete {
+  border-color: color-mix(in oklab, var(--color-neon) 35%, var(--color-vector-line));
+  background:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in oklab, var(--color-neon) 2%, transparent) 0 2px,
+      transparent 2px 5px
+    ),
+    linear-gradient(135deg, color-mix(in oklab, var(--color-neon) 8%, transparent), transparent 52%),
+    #070706;
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--color-neon) 5%, transparent);
+}
+
+.achievement-showcase {
+  border-style: dashed;
+}
+
+.achievement-emblem {
+  position: relative;
+  background: #030405;
+  border-radius: 0.35rem;
+  transform: rotate(45deg) scale(0.78);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 40%, transparent);
+}
+
+.achievement-emblem::before {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid currentColor;
+  content: "";
+  opacity: 0.35;
+  border-radius: 0.2rem;
+  pointer-events: none;
+}
+
+.achievement-emblem > * {
+  transform: rotate(-45deg) scale(1.28);
+}
+
+.achievement-emblem-1 {
+  color: var(--color-neon);
+  background: color-mix(in oklab, var(--color-neon) 8%, #030405);
+}
+
+.achievement-emblem-2 {
+  color: var(--color-neon-soft);
+  background: color-mix(in oklab, var(--color-neon) 16%, #030405);
+  box-shadow: inset 0 0 16px color-mix(in oklab, var(--color-neon) 20%, transparent);
+}
+
+.achievement-emblem-locked {
+  color: var(--color-neon);
+  background: color-mix(in oklab, var(--color-neon) 35%, #030708);
+  filter: drop-shadow(0 0 2px color-mix(in oklab, var(--color-neon) 35%, transparent));
+}
+
+.achievement-emblem-locked::before {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in oklab, var(--color-neon) 5%, #061013) 0 5px,
+      color-mix(in oklab, var(--color-neon) 2%, #030708) 5px 10px
+    );
+}
+
+.pixel-diamond {
+  --diamond-pixel: 4px;
+  display: grid;
+  width: calc(var(--diamond-pixel) * 13);
+  height: calc(var(--diamond-pixel) * 13);
+  flex: 0 0 auto;
+  grid-template-rows: repeat(13, var(--diamond-pixel));
+  image-rendering: pixelated;
+}
+
+.pixel-diamond-row {
+  display: grid;
+  grid-template-columns: repeat(13, var(--diamond-pixel));
+}
+
+.pixel-diamond-row i {
+  display: block;
+  width: var(--diamond-pixel);
+  height: var(--diamond-pixel);
+}
+
+.pixel-diamond-empty { background: transparent; }
+.pixel-diamond-edge { background: var(--color-neon); }
+.pixel-diamond-inner { background: color-mix(in oklab, var(--color-neon) 8%, #061013); }
+.pixel-diamond-check { background: #000; }
+
+.pixel-diamond:not(.pixel-diamond-locked) .pixel-diamond-edge,
+.pixel-diamond:not(.pixel-diamond-locked) .pixel-diamond-inner {
+  background: var(--color-neon);
+}
+
+.pixel-diamond-locked .pixel-diamond-edge {
+  background: color-mix(in oklab, var(--color-neon) 60%, #071013);
+}
+
+.pixel-diamond-locked .pixel-diamond-inner {
+  background: transparent;
+}
+
+.achievement-emblem-3 {
+  color: var(--color-neon);
+  background: color-mix(in oklab, var(--color-neon) 72%, #071013);
+  filter: drop-shadow(0 0 2px color-mix(in oklab, var(--color-neon) 45%, transparent));
+  border-radius: 0;
+  transform: none;
+  clip-path: polygon(
+    42.86% 0, 57.14% 0, 57.14% 7.14%, 64.29% 7.14%,
+    64.29% 14.29%, 71.43% 14.29%, 71.43% 21.43%,
+    78.57% 21.43%, 78.57% 28.57%, 85.71% 28.57%,
+    85.71% 35.71%, 92.86% 35.71%, 92.86% 42.86%,
+    100% 42.86%, 100% 57.14%, 92.86% 57.14%,
+    92.86% 64.29%, 85.71% 64.29%, 85.71% 71.43%,
+    78.57% 71.43%, 78.57% 78.57%, 71.43% 78.57%,
+    71.43% 85.71%, 64.29% 85.71%, 64.29% 92.86%,
+    57.14% 92.86%, 57.14% 100%, 42.86% 100%,
+    42.86% 92.86%, 35.71% 92.86%, 35.71% 85.71%,
+    28.57% 85.71%, 28.57% 78.57%, 21.43% 78.57%,
+    21.43% 71.43%, 14.29% 71.43%, 14.29% 64.29%,
+    7.14% 64.29%, 7.14% 57.14%, 0 57.14%, 0 42.86%,
+    7.14% 42.86%, 7.14% 35.71%, 14.29% 35.71%,
+    14.29% 28.57%, 21.43% 28.57%, 21.43% 21.43%,
+    28.57% 21.43%, 28.57% 14.29%, 35.71% 14.29%,
+    35.71% 7.14%, 42.86% 7.14%
+  );
+}
+
+.achievement-emblem-3::before {
+  /* Interior de un bloque pixel más pequeño: el contorno conserva un
+     grosor que se lee igual que los píxeles del check (4×4). */
+  inset: 4px;
+  border: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in oklab, var(--color-neon) 8%, #061013) 0 4px,
+      color-mix(in oklab, var(--color-neon) 3%, #030708) 4px 8px
+    );
+  border-radius: 0;
+  opacity: 1;
+  clip-path: polygon(
+    42.86% 0, 57.14% 0, 57.14% 7.14%, 64.29% 7.14%,
+    64.29% 14.29%, 71.43% 14.29%, 71.43% 21.43%,
+    78.57% 21.43%, 78.57% 28.57%, 85.71% 28.57%,
+    85.71% 35.71%, 92.86% 35.71%, 92.86% 42.86%,
+    100% 42.86%, 100% 57.14%, 92.86% 57.14%,
+    92.86% 64.29%, 85.71% 64.29%, 85.71% 71.43%,
+    78.57% 71.43%, 78.57% 78.57%, 71.43% 78.57%,
+    71.43% 85.71%, 64.29% 85.71%, 64.29% 92.86%,
+    57.14% 92.86%, 57.14% 100%, 42.86% 100%,
+    42.86% 92.86%, 35.71% 92.86%, 35.71% 85.71%,
+    28.57% 85.71%, 28.57% 78.57%, 21.43% 78.57%,
+    21.43% 71.43%, 14.29% 71.43%, 14.29% 64.29%,
+    7.14% 64.29%, 7.14% 57.14%, 0 57.14%, 0 42.86%,
+    7.14% 42.86%, 7.14% 35.71%, 14.29% 35.71%,
+    14.29% 28.57%, 21.43% 28.57%, 21.43% 21.43%,
+    28.57% 21.43%, 28.57% 14.29%, 35.71% 14.29%,
+    35.71% 7.14%, 42.86% 7.14%
+  );
+}
+
+.achievement-emblem-3 > * {
+  transform: none;
+  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--color-neon) 55%, transparent));
+}
+
+.pixel-check {
+  --pixel-unit: 4px;
+  position: relative;
+  display: block;
+  width: calc(var(--pixel-unit) * 5);
+  height: calc(var(--pixel-unit) * 4);
+  margin: auto;
+  color: var(--color-neon);
+  filter: none !important;
+  transform: none !important;
+}
+
+.pixel-check span {
+  position: absolute;
+  display: block;
+  width: var(--pixel-unit);
+  height: var(--pixel-unit);
+  background: currentColor;
+  box-shadow: none;
+}
+
+.pixel-check span:nth-child(1) { left: 0; top: calc(var(--pixel-unit) * 2); }
+.pixel-check span:nth-child(2) { left: var(--pixel-unit); top: calc(var(--pixel-unit) * 3); }
+.pixel-check span:nth-child(3) { left: calc(var(--pixel-unit) * 2); top: calc(var(--pixel-unit) * 2); }
+.pixel-check span:nth-child(4) { left: calc(var(--pixel-unit) * 3); top: var(--pixel-unit); }
+.pixel-check span:nth-child(5) { left: calc(var(--pixel-unit) * 4); top: 0; }
+
+.pixel-check-small {
+  --pixel-unit: 2px;
+}
+
+.achievement-pip {
+  background: var(--color-vector-line);
+}
+
+.achievement-pip-on {
+  background: var(--color-neon);
+  box-shadow: 0 0 7px var(--glow-strong);
+}
+
+.achievement-tile-complete .achievement-pip-on {
+  background: var(--color-neon);
+  box-shadow: 0 0 7px color-mix(in oklab, var(--color-neon) 65%, transparent);
+}
+
+.achievement-overlay {
+  background: rgb(0 0 0 / 78%);
+  backdrop-filter: blur(5px);
+}
+
+.achievement-dialog {
+  width: min(100%, 56rem);
+  max-height: 85dvh;
+  margin-block: auto;
+  overflow-y: auto;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background:
+    linear-gradient(145deg, color-mix(in oklab, var(--color-neon) 5%, transparent), transparent 42%),
+    #050708;
+}
+
+.achievement-dialog .pixel-diamond {
+  --diamond-pixel: 6px;
+}
+
+.achievement-level-marker {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  font-size: 0.625rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.achievement-level-status {
+  flex: 0 0 auto;
+  max-width: 38%;
+  color: var(--color-neon);
+  font-family: var(--font-pixel);
+  font-size: clamp(0.72rem, 0.9vw, 0.9rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.5;
+  text-align: right;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.achievement-stat-value {
+  font-family: var(--font-pixel-case);
+  font-size: clamp(0.65rem, 1.05vw, 0.85rem);
+  letter-spacing: 0.02em;
+  line-height: 1.8;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+.recent-achievement-title {
+  font-family: var(--font-pixel);
+  font-size: clamp(0.75rem, 1.05vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.8;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.recent-achievement-date {
+  font-family: var(--font-pixel);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.achievement-milestone-on .achievement-level-status {
+  color: var(--color-neon);
+}
+
+.achievement-milestone-next .achievement-level-status {
+  color: var(--color-neon);
+}
+
+@media (max-width: 480px) {
+  .achievement-level-status {
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+.achievement-milestone-on {
+  border-color: color-mix(in oklab, var(--color-neon) 40%, var(--color-vector-line));
+  color: var(--color-neon);
+  background: color-mix(in oklab, var(--color-neon) 5%, transparent);
+}
+
+.achievement-milestone-next {
+  border-color: color-mix(in oklab, var(--color-neon) 70%, var(--color-vector-line));
+  color: var(--color-neon);
+  box-shadow: 0 0 16px -12px var(--glow-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-tile {
+    transition: none;
+  }
+}
+
+html[data-motion="reduced"] .achievement-tile {
+  transition: none;
 }

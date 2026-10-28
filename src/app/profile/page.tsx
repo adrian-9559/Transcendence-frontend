@@ -1,6 +1,12 @@
-import { achievements } from "@/data/achievements";
+import {
+  achievements,
+  tiersUnlocked,
+} from "@/data/achievements";
+import { DeleteAccountButton } from "@/components/delete-account-button";
+import { RecentAchievements } from "@/components/recent-achievements";
 import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
+import { getAchievements } from "@/lib/achievements";
 
 /**
  * La pantalla del piloto.
@@ -16,7 +22,12 @@ import { requireUser } from "@/lib/dal";
  * Los datos de partida siguen siendo de mentira —vuelos, récords,
  * aterrizajes— porque el módulo del juego todavía no existe. Lo que sí
  * es real es la identidad: nombre, correo e identificador vienen de la
- * sesión.
+ * sesión. Los logros van aparte: el catálogo lo manda la tabla
+ * `achievements` del backend y el progreso `GET /api/achievements`;
+ * mientras esa ruta no exista se pinta la copia local con el progreso
+ * a cero Y se dice —un cero sin explicar sería indistinguible de «no
+ * has conseguido nada»—. Ver `src/lib/achievements.ts` y
+ * `docs/LOGROS.md`.
  */
 
 export const metadata = {
@@ -53,7 +64,25 @@ const runColumns = [
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const unlocked = achievements.filter((item) => item.unlocked).length;
+  const progress = await getAchievements();
+
+  // Lo que manda es el catálogo del backend con su progreso. Sin la
+  // ruta —o si no responde— se pinta la copia local entera con el
+  // valor a 0: «nadie ha medido nada todavía», que es distinto de «el
+  // jugador no ha conseguido nada», y por eso la sección lo avisa.
+  const source =
+    progress.status === "ok"
+      ? progress.rows
+      : achievements.map((achievement) => ({ ...achievement, value: 0 }));
+
+  const rows = source.map((item) => ({
+    ...item,
+    unlocked: tiersUnlocked(item, item.value),
+    top: item.tiers[item.tiers.length - 1],
+  }));
+
+  const unlockedTiers = rows.reduce((sum, row) => sum + row.unlocked, 0);
+  const totalTiers = rows.reduce((sum, row) => sum + row.tiers.length, 0);
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
@@ -127,61 +156,54 @@ export default async function ProfilePage() {
         </ul>
       </section>
 
-      {/* Los logros viven aquí y no en una sección propia: son datos del
-          piloto, igual que las estadísticas y las runs. El ancla existe
-          para que `/achievements` —que redirige aquí— aterrice en el
-          sitio correcto, con margen para la cabecera fija. */}
+      {/* El perfil conserva un resumen reciente; la cuadrícula completa
+          vive en `/achievements`. El ancla deja accesible el resumen con
+          margen para la cabecera fija.
+
+          El catálogo y el progreso los manda
+          `GET /api/achievements`. Si la ruta no existe todavía, se
+          pinta la copia local y la barra y las tarjetas quedan a cero
+          Y se dice: un cero sin explicar es indistinguible de «no has
+          conseguido nada», y esa mentira es justo la que hay que
+          evitar en una pantalla de logros. */}
       <section id="achievements" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
         <div className="mb-5 flex items-baseline justify-between border-b border-vector-line pb-3">
           <h2 className="hud text-vector">ACHIEVEMENTS</h2>
           <span className="hud text-vector-mid">
-            {String(unlocked).padStart(2, "0")} /{" "}
-            {String(achievements.length).padStart(2, "0")} UNLOCKED
+            {String(unlockedTiers).padStart(2, "0")} /{" "}
+            {String(totalTiers).padStart(2, "0")} UNLOCKED
           </span>
         </div>
 
         <div className="mb-6 h-px w-full bg-vector-line">
           <div
             className="h-px bg-neon shadow-[0_0_8px_var(--glow-strong)]"
-            style={{ width: `${(unlocked / achievements.length) * 100}%` }}
+            style={{ width: `${(unlockedTiers / totalTiers) * 100}%` }}
           />
         </div>
 
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {achievements.map((item) => (
-            <li
-              key={item.code}
-              className={`wire flex flex-col gap-4 p-5 transition-colors ${
-                item.unlocked
-                  ? "hover:border-neon/50"
-                  : "opacity-40 hover:opacity-60"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <span className="hud text-vector-mid">{item.code}</span>
-                <span
-                  className={`hud ${item.unlocked ? "glow-text" : "text-vector-mid"}`}
-                >
-                  {item.unlocked ? "UNLOCKED" : "LOCKED"}
-                </span>
-              </div>
-              <h3
-                className={`pixel-case text-base leading-[1.8] tracking-[0.08em] sm:text-lg ${
-                  item.unlocked ? "text-pickup" : "text-vector"
-                }`}
-              >
-                {item.title}
-              </h3>
-              <p className="pixel-case text-base leading-[1.9] tracking-[0.04em] text-vector-dim sm:text-lg">
-                {item.description}
-              </p>
-            </li>
-          ))}
-        </ul>
+        {progress.status !== "ok" && (
+          <p
+            className={`hud mb-6 border-l-2 pl-3 text-[0.8125rem] leading-relaxed ${
+              progress.status === "down"
+                ? "border-vector-line text-vector-mid"
+                : "border-alert/60 text-alert"
+            }`}
+          >
+            {progress.status === "missing"
+              ? "THE BACKEND HAS NO ACHIEVEMENTS ROUTE YET — EVERY TIER READS ZERO UNTIL IT LANDS (docs/LOGROS.md)"
+              : progress.status === "no-catalog"
+                ? "THE ROUTE ANSWERED WITHOUT A CATALOG — SHOWING THE LOCAL COPY (docs/LOGROS.md §4)"
+                : `THE ACHIEVEMENTS ROUTE IS NOT ANSWERING (${progress.detail}) — SHOWING NO PROGRESS FOR NOW`}
+          </p>
+        )}
+
+        <RecentAchievements rows={rows} />
       </section>
 
       <p className="hud mt-10 text-vector-mid">
-        PLACEHOLDER DATA — REPLACED BY PLAYER DATA ONCE THE MODULE LANDS
+        STATS AND RUNS ARE PLACEHOLDER — REPLACED BY PLAYER DATA ONCE THE
+        GAME MODULE LANDS
       </p>
     </main>
   );
