@@ -2411,21 +2411,23 @@ html[data-motion="reduced"] .cw-orb:active {
 }
 
 .recent-achievement-title {
-  font-family: var(--font-pixel);
+  font-family: var(--font-pixel-case);
   font-size: clamp(0.75rem, 1.05vw, 0.95rem);
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: 400;
+  letter-spacing: 0.05em;
   line-height: 1.8;
-  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
   overflow-wrap: anywhere;
 }
 
 .recent-achievement-date {
-  font-family: var(--font-pixel);
+  font-family: var(--font-pixel-case);
   font-size: 0.625rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   line-height: 1.6;
-  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 .achievement-milestone-on .achievement-level-status {

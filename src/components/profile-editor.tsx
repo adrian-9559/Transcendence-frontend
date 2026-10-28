@@ -171,14 +171,16 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
         <PilotAvatar size={80} />
 
         <div className="min-w-0 space-y-2">
-          <h1 className="tracking-title truncate text-2xl leading-none text-vector">
+          <h1 className="pixel-case truncate text-base leading-relaxed text-vector sm:text-lg">
             {title}
           </h1>
           {/* El correo solo se repite cuando el titular es otra cosa:
              si no hay nombre, el título ya es el correo y ponerlo
              debajo sería la misma línea dos veces. */}
           {shownName && user.email && (
-            <p className="hud truncate text-vector">{user.email}</p>
+            <p className="pixel-case truncate text-xs text-vector sm:text-sm">
+              {user.email}
+            </p>
           )}
           <p className="hud text-vector-mid">ID {prettyId(user.id)}</p>
           {/* Salir vive aquí, al lado de editar, porque su dueño lo ha
