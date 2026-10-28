@@ -1,0 +1,244 @@
+"use client";
+
+import { useState } from "react";
+import { X } from "lucide-react";
+import { formatAchievementValue, type Achievement } from "@/data/achievements";
+
+type AchievementRow = Achievement & {
+  value: number;
+  unlocked: number;
+  top: number;
+};
+
+type AchievementListProps = {
+  rows: AchievementRow[];
+};
+
+const levelNames = ["ROOKIE", "VETERAN", "ELITE"];
+
+function ordinal(index: number) {
+  return ["I", "II", "III"][index] ?? String(index + 1);
+}
+
+function PixelCheck({ size = "regular" }: { size?: "regular" | "small" }) {
+  return (
+    <span className={`pixel-check pixel-check-${size}`} aria-hidden="true">
+      <span />
+      <span />
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+function PixelDiamond({ locked = false }: { locked?: boolean }) {
+  const check = new Set(["7:4", "8:5", "7:6", "6:7", "5:8"]);
+
+  return (
+    <span className={`pixel-diamond${locked ? " pixel-diamond-locked" : ""}`} aria-hidden="true">
+      {Array.from({ length: 13 }, (_, row) => (
+        <span className="pixel-diamond-row" key={row}>
+          {Array.from({ length: 13 }, (_, column) => {
+            const distance = Math.abs(column - 6) + Math.abs(row - 6);
+            // Two grid cells for a continuous, consistently thick pixel edge.
+            const edge = locked ? distance === 6 : distance === 5 || distance === 6;
+            const inside = distance < (locked ? 6 : 5);
+            const key = `${row}:${column}`;
+            const icon = !locked && check.has(key);
+            const className = edge
+              ? "pixel-diamond-edge"
+              : icon
+                ? "pixel-diamond-check"
+                : inside
+                  ? "pixel-diamond-inner"
+                  : "pixel-diamond-empty";
+            return <i className={className} key={column} />;
+          })}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function AchievementList({ rows }: AchievementListProps) {
+  const [filter, setFilter] = useState<"all" | "progress" | "complete">("all");
+  const [sort, setSort] = useState<"progress" | "name">("progress");
+  const [selected, setSelected] = useState<AchievementRow | null>(null);
+  const totalTiers = rows.reduce((sum, item) => sum + item.tiers.length, 0);
+  const unlockedTiers = rows.reduce((sum, item) => sum + item.unlocked, 0);
+  const completed = rows.filter((item) => item.unlocked === item.tiers.length).length;
+  const visibleRows = rows
+    .filter((item) => {
+      if (filter === "complete") return item.unlocked === item.tiers.length;
+      if (filter === "progress") return item.unlocked > 0 && item.unlocked < item.tiers.length;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sort === "name") return a.title.localeCompare(b.title);
+      return b.value / b.top - a.value / a.top;
+    });
+
+  return (
+    <div>
+      <div className="mb-6 grid grid-cols-3 divide-x divide-vector-line border-y border-vector-line">
+        {[
+          { label: "LEVELS UNLOCKED", value: `${String(unlockedTiers).padStart(2, "0")} / ${totalTiers}` },
+          { label: "MASTERED", value: `${String(completed).padStart(2, "0")} / ${rows.length}` },
+          { label: "COMPLETION", value: `${totalTiers === 0 ? 0 : Math.round((unlockedTiers / totalTiers) * 100)}%` },
+        ].map((stat) => (
+          <div key={stat.label} className="px-3 py-4 sm:px-5">
+            <p className="hud-chip text-vector-dim">{stat.label}</p>
+            <p className="achievement-stat-value mt-2 text-vector tabular-nums">{stat.value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 overflow-x-auto border border-vector-line" role="tablist" aria-label="Filter achievements">
+          {([
+            ["all", "ALL"],
+            ["progress", "IN PROGRESS"],
+            ["complete", "MASTERED"],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={filter === value}
+              onClick={() => setFilter(value)}
+              className={`hud-chip min-h-11 shrink-0 px-3 transition-colors ${
+                filter === value ? "bg-neon text-void" : "text-vector-mid hover:text-neon"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="hud-chip text-vector-dim" htmlFor="achievement-sort">SORT</label>
+          <select
+            id="achievement-sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as "progress" | "name")}
+            className="hud-chip min-h-11 border border-vector-line bg-void px-2 text-vector-mid outline-none focus:border-neon"
+          >
+            <option value="progress">PROGRESS: HIGH → LOW</option>
+            <option value="name">NAME: A → Z</option>
+          </select>
+        </div>
+      </div>
+
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {visibleRows.map((item) => {
+          const complete = item.unlocked === item.tiers.length;
+          const inProgress = item.unlocked > 0 && !complete;
+          const singleGoal = item.tiers.length === 1;
+          const ratio = Math.min(item.value / item.top, 1);
+          const nextTier = item.tiers[item.unlocked];
+          const className = complete ? "ELITE CLASS" : inProgress ? `${levelNames[item.unlocked - 1] ?? "VETERAN"} CLASS` : "LOCKED";
+          return (
+            <li key={item.code}>
+              <button
+                type="button"
+                onClick={() => setSelected(item)}
+                aria-label={`View ${item.title} achievement details`}
+                className={`achievement-tile group relative flex h-full w-full min-h-52 flex-col overflow-hidden border p-4 text-left transition duration-200 hover:-translate-y-0.5 focus-visible:border-neon ${
+                  complete ? "achievement-tile-complete" : item.unlocked > 0 ? "achievement-tile-active" : ""
+                }`}
+              >
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <span className={`hud-chip ${complete ? "text-neon" : "text-vector-mid"}`}>{className}</span>
+                  <span className="hud-chip shrink-0 text-vector-dim">{item.code}</span>
+                </div>
+                <div className="flex items-start gap-3">
+                  <PixelDiamond locked={!inProgress && !complete} />
+                  <div className="min-w-0 pt-1">
+                    <h3 className={`hud mt-2 line-clamp-2 text-sm leading-relaxed ${complete ? "text-neon" : "text-vector-mid"}`}>{item.title}</h3>
+                  </div>
+                </div>
+
+                <div className="mt-auto pt-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className={`hud-chip ${complete ? "text-neon" : "text-vector-mid"}`}>
+                      {complete ? singleGoal ? "GOAL COMPLETE" : "ALL LEVELS" : nextTier ? singleGoal ? "GOAL" : `NEXT · ${ordinal(item.unlocked)}` : "COMPLETE"}
+                    </span>
+                    <span className={`hud-chip ${complete ? "text-neon" : "text-vector-mid"}`}>{item.unlocked}/{item.tiers.length}</span>
+                  </div>
+                  <div className="flex gap-1.5" aria-label={`${item.unlocked} of ${item.tiers.length} levels unlocked`}>
+                    {item.tiers.map((tier, index) => (
+                      <span key={tier} className={`achievement-pip h-1.5 flex-1 ${index < item.unlocked ? "achievement-pip-on" : ""}`} />
+                    ))}
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-vector-mid">
+                    <span className="hud-chip truncate">{complete ? "Achievement complete" : nextTier ? `${formatAchievementValue(item.value)} / ${formatAchievementValue(nextTier)} ${item.unit}` : "All milestones reached"}</span>
+                    <span className="hud-chip shrink-0">{Math.round(ratio * 100)}%</span>
+                  </div>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {visibleRows.length === 0 && (
+        <p className="border border-vector-line py-8 text-center hud-chip text-vector-mid">
+          NO ACHIEVEMENTS IN THIS FILTER
+        </p>
+      )}
+
+      {selected && (
+        <div
+          className="achievement-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4 sm:p-6"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}
+          role="presentation"
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="achievement-detail-title" className="achievement-dialog wire glow-ring relative my-auto">
+            <button type="button" onClick={() => setSelected(null)} aria-label="Close achievement details" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-vector-line text-vector-mid transition hover:border-neon hover:text-neon"><X size={18} /></button>
+            <div className="flex items-center justify-between gap-4 pr-12">
+              <p className={`hud-chip ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector-mid"}`}>
+                {selected.unlocked === selected.tiers.length
+                  ? "ELITE CLASS"
+                  : selected.unlocked > 0
+                    ? `${levelNames[selected.unlocked - 1] ?? "VETERAN"} CLASS`
+                    : "LOCKED"}
+              </p>
+              <p className="hud-chip text-vector-dim">{selected.code}</p>
+            </div>
+            <div className="mt-6 flex items-start gap-5 sm:gap-7">
+              <PixelDiamond locked={selected.unlocked === 0} />
+              <div className="min-w-0 flex-1 pr-6">
+                <h3 id="achievement-detail-title" className={`hud mt-1 text-2xl leading-snug sm:text-3xl ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector"}`}>{selected.title}</h3>
+                <p className="pixel-case mt-4 max-w-[58ch] text-xs leading-[1.9] text-vector-dim sm:text-sm">{selected.description}</p>
+              </div>
+            </div>
+            <div className="mt-7 border-t border-vector-line pt-5">
+              <p className="hud-chip mb-4 text-vector-dim">{selected.tiers.length === 1 ? "GOAL" : "LEVELS"}</p>
+              <ol className="space-y-3">
+                {selected.tiers.map((tier, index) => {
+                  const unlocked = index < selected.unlocked;
+                  const next = index === selected.unlocked && !unlocked;
+                  return (
+                    <li key={tier} className={`flex items-center gap-3 border p-3 ${unlocked ? "achievement-milestone-on" : next ? "achievement-milestone-next" : "border-vector-line opacity-60"}`}>
+                      <span className="achievement-level-marker hud-chip">
+                        {unlocked ? <PixelCheck size="small" /> : selected.tiers.length === 1 ? "◎" : ordinal(index)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="hud text-sm leading-relaxed text-neon sm:text-base">
+                          {`REACH ${formatAchievementValue(tier)} ${selected.unit}`}
+                        </p>
+                        {selected.tiers.length > 1 && (
+                          <p className="hud-chip mt-2 text-vector-mid">LEVEL {ordinal(index)}</p>
+                        )}
+                      </div>
+                      <span className="achievement-level-status">{unlocked ? "UNLOCKED" : next ? `${formatAchievementValue(selected.value)} / ${formatAchievementValue(tier)}` : "LOCKED"}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
