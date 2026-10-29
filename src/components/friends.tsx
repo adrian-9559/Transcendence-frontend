@@ -422,10 +422,10 @@ export function Friends() {
           <ul aria-busy="true">
             {[0, 1, 2].map((row) => (
               <li key={row} className="flex items-center gap-3 py-3">
-                <span className="pilot-mark-skeleton" />
+                <span className="block size-[34px] shrink-0 rounded-full bg-vector-line" />
                 <span className="flex-1 space-y-2">
-                  <span className="chat-line-skeleton w-28" />
-                  <span className="chat-line-skeleton w-40" />
+                  <span className="block h-2 w-28 bg-vector-line" />
+                  <span className="block h-2 w-40 bg-vector-line" />
                 </span>
               </li>
             ))}

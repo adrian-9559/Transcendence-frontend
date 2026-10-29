@@ -88,7 +88,7 @@ function useDockItems(): Item[] {
          width, so the gaze arrives gradually and is aimed at you
          by the time you reach either end. */
       icon: isSignedIn ? (
-        <Watcher size={26} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
+        <Watcher size={26} frameSize={34} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
       ) : (
         <PersonIcon size={20} />
       ),
@@ -316,7 +316,7 @@ export function MagnifyingDock({
 
   return (
     <nav
-      className="gdock"
+      className="gdock inline-flex relative items-end gap-1.5 px-2.5 pt-2.5 pb-4 text-vector [touch-action:pan-y] sm:gap-3 sm:px-[18px]"
       aria-label="Dock"
       ref={bar}
       /* ── CAPTURE PHASE, and no pointer capture ───────────

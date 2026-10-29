@@ -321,10 +321,10 @@ function Orb() {
               <ul aria-hidden>
                 {[0, 1, 2].map((row) => (
                   <li key={row} className="flex items-center gap-3 px-4 py-3">
-                    <span className="pilot-mark-skeleton" />
+                    <span className="block size-[34px] shrink-0 rounded-full bg-vector-line" />
                     <span className="flex-1 space-y-2">
-                      <span className="chat-line-skeleton w-24" />
-                      <span className="chat-line-skeleton w-40" />
+                      <span className="block h-2 w-24 bg-vector-line" />
+                      <span className="block h-2 w-40 bg-vector-line" />
                     </span>
                   </li>
                 ))}

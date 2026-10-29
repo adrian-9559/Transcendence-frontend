@@ -207,7 +207,7 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
       <div className="flex items-center gap-6">
         {/* Como la vista previa de /settings: el marco del watcher es
             de 200px y la bola pequeña flotaba en aire. */}
-        <div className="eyt-preview shrink-0">
+        <div className="shrink-0 [--eyt-size:120px] [&_.eyt]:size-[132px]">
           <Watcher size={120} shape={eyeShape} eyes={eyeLook} within="main" />
         </div>
 

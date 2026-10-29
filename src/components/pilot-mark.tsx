@@ -60,7 +60,7 @@ export function PilotMark({
 
   return (
     <div
-      className={`pilot-mark ${className}`}
+      className={`grid shrink-0 place-items-center leading-none ${className}`}
       /* `data-theme` en vez de un color en línea: la paleta ya está
          escrita en `globals.css` para estos mismos siete acentos, y
          duplicarla aquí en hexadecimal sería el sitio donde se quedan
@@ -72,6 +72,7 @@ export function PilotMark({
     >
       <Watcher
         size={size}
+        frameSize={size}
         shape={mark.shape}
         eyes={mark.eyes}
         idle={!live}
