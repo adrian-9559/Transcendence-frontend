@@ -348,7 +348,7 @@ export function ProfileEditor({
                 <div
                   role="radiogroup"
                   aria-label="Avatar color"
-                  className="grid grid-cols-4 gap-2 sm:grid-cols-7"
+                  className="avatar-color-grid"
                 >
                   {themes.filter((option) => option.id !== "mono").map((option) => (
                     <button

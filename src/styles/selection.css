@@ -43,6 +43,24 @@
   box-shadow: 0 0 22px -10px var(--sw-halo);
 }
 
+.avatar-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.avatar-color-grid .pick-card {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .avatar-color-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
 /* la muestra que lleva la tarjeta encima — el círculo de un acento, la
    marca de una forma — se enciende con ella, en halo y no en relleno */
 .pick-card .swatch-dot,
