@@ -40,7 +40,7 @@ export function RecentAchievements({ rows }: { rows: RecentAchievement[] }) {
         </div>
         <Link
           href="/achievements"
-          className="hud-chip inline-flex min-h-11 items-center gap-2 border border-vector-line px-3 text-vector-mid transition hover:border-neon hover:text-neon"
+          className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
         >
           VIEW ALL <ArrowRight aria-hidden="true" size={15} />
         </Link>
