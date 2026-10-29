@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import type { AchievementRow } from "@/lib/achievements";
 
 type RecentAchievement = AchievementRow & {
@@ -33,19 +31,7 @@ export function RecentAchievements({ rows }: { rows: RecentAchievement[] }) {
     .slice(0, 4);
 
   return (
-    <section className="mt-6" aria-labelledby="recent-achievements-title">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-vector-line pb-3">
-        <div>
-          <h3 id="recent-achievements-title" className="hud text-vector">RECENT UNLOCKS</h3>
-        </div>
-        <Link
-          href="/achievements"
-          className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
-        >
-          VIEW ALL <ArrowRight aria-hidden="true" size={15} />
-        </Link>
-      </div>
-
+    <section className="mt-6">
       {recent.length > 0 ? (
         <ul className="divide-y divide-vector-line">
           {recent.map((row) => (

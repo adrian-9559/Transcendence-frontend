@@ -45,6 +45,10 @@ export interface SessionUser {
   theme: ThemeId | null;
   /** Forma y ojos, o `null` si esta cuenta nunca eligió unos. */
   avatar: PilotAvatar | null;
+  /** Nivel del piloto, o `null` si el backend aún no lo calcula. */
+  level: number | null;
+  /** URL de la foto de perfil, o `null` si usa el avatar (blobatar). */
+  avatarUrl: string | null;
 }
 
 /** Un string no vacío, o `null`. */
@@ -81,6 +85,8 @@ export function toSessionUser(value: unknown): SessionUser | null {
     name: text(user.name),
     theme: isThemeId(user.theme) ? user.theme : null,
     avatar: readPilotAvatar(user.avatar),
+    level: typeof user.level === "number" && Number.isFinite(user.level) ? user.level : null,
+    avatarUrl: text(user.avatarUrl) ?? text(user.avatar_url),
   };
 }
 

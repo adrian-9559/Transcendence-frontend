@@ -244,7 +244,7 @@ export async function apiUpdateSettings(
 }
 
 /**
- * `PATCH /api/auth/profile` — cambia el nombre visible de esta cuenta.
+ * `PATCH /api/auth/profile` — cambia el nombre y/o el correo de esta cuenta.
  *
  * El nombre se recorta aquí igual que en el registro: el backend lo
  * exige ya recortado (1 a 50 caracteres) y un espacio al final solo
@@ -258,12 +258,15 @@ export async function apiUpdateSettings(
  */
 export async function apiUpdateProfile(
   accessToken: string,
-  input: { name: string },
+  input: { name: string; email: string },
 ): Promise<SessionUser> {
   const data = await call<Record<string, unknown>>("/api/auth/profile", {
     method: "PATCH",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: input.name.trim() }),
+    body: JSON.stringify({
+      name: input.name.trim(),
+      email: input.email.trim().toLowerCase(),
+    }),
   });
 
   return toUser(data);

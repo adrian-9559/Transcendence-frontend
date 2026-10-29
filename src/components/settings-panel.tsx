@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { themes } from "@/data/themes";
 import { useSettings, type SettingsSync } from "@/components/settings-provider";
 import { useAuth } from "@/components/auth-provider";
@@ -118,22 +117,6 @@ export function SettingsPanel() {
 
       <Section title="MOVIMIENTO" hint="ACCESIBILIDAD">
         <MotionToggle />
-      </Section>
-
-      {/* El avatar no se configura aquí: vive en el perfil, donde se
-          edita junto al nombre. Esto es solo la puerta. */}
-      <Section title="AVATAR" hint="EN TU PERFIL">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="hud text-vector-dim">
-            SHAPE AND EYES ARE EDITED WITH YOUR NAME
-          </p>
-          <Link
-            href="/profile"
-            className="hud border border-vector-line px-4 py-2 text-vector transition-colors hover:border-neon/60 hover:text-neon"
-          >
-            EDIT IN PROFILE →
-          </Link>
-        </div>
       </Section>
 
       {status === "authenticated" && (

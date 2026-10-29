@@ -3,8 +3,11 @@ import {
   tiersUnlocked,
 } from "@/data/achievements";
 import { DeleteAccountButton } from "@/components/delete-account-button";
+import { PilotAvatar } from "@/components/pilot-avatar";
+import { signOutAction } from "@/app/actions/auth";
+
+import Link from "next/link";
 import { RecentAchievements } from "@/components/recent-achievements";
-import { ProfileEditor } from "@/components/profile-editor";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 
@@ -67,14 +70,46 @@ export default async function ProfilePage() {
           {/* La ficha de identidad con su edición dentro: en reposo es
               avatar, nombre, correo e ID; EDIT PROFILE abre el modo
               edición en el mismo sitio. Ver `profile-editor.tsx`. */}
-          <ProfileEditor user={user} />
+          <div className="flex w-full flex-wrap items-center justify-between gap-6">
+            {user.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.avatarUrl}
+                alt=""
+                width={80}
+                height={80}
+                className="shrink-0 border border-vector-line object-cover"
+                style={{ width: 80, height: 80 }}
+              />
+            ) : (
+              <PilotAvatar size={80} />
+            )}
 
-          <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
-            <p className="hud text-vector-dim">RANK</p>
-            <p className="pixel-case glow-text mt-2 text-base leading-relaxed tabular-nums sm:text-lg">
-              0142
-            </p>
-            <p className="hud mt-3 text-vector-mid">TOP 12%</p>
+            <div className="min-w-0 flex-1 space-y-2">
+              <h1 className="pixel-case truncate text-base leading-relaxed text-vector sm:text-lg">
+                {user.name || user.email || "PILOT"}
+              </h1>
+              <p className="hud mt-1 text-vector-mid">
+                LEVEL {user.level != null ? String(user.level).padStart(2, "0") : "01"}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <Link
+                href="/profile/edit"
+                className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+              >
+                EDIT PROFILE
+              </Link>
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+                >
+                  SIGN OUT
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       </section>
@@ -90,19 +125,20 @@ export default async function ProfilePage() {
           conseguido nada», y esa mentira es justo la que hay que
           evitar en una pantalla de logros. */}
       <section id="achievements" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
-        <div className="mb-5 flex items-baseline justify-between border-b border-vector-line pb-3">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line pb-3">
           <h2 className="hud text-vector">ACHIEVEMENTS</h2>
-          <span className="hud text-vector-mid">
-            {String(unlockedTiers).padStart(2, "0")} /{" "}
-            {String(totalTiers).padStart(2, "0")} UNLOCKED
-          </span>
-        </div>
-
-        <div className="mb-6 h-px w-full bg-vector-line">
-          <div
-            className="h-px bg-neon shadow-[0_0_8px_var(--glow-strong)]"
-            style={{ width: `${(unlockedTiers / totalTiers) * 100}%` }}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="hud text-vector-mid">
+              {String(unlockedTiers).padStart(2, "0")} /{" "}
+              {String(totalTiers).padStart(2, "0")} UNLOCKED
+            </span>
+            <Link
+              href="/achievements"
+              className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
+            >
+              VIEW ALL
+            </Link>
+          </div>
         </div>
 
         {progress.status !== "ok" && (

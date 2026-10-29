@@ -19,14 +19,14 @@ import { useSettings } from "@/components/settings-provider";
  * nadie. Esta sale del ajuste, así que es de quien la mira.
  */
 export function PilotAvatar({ size = 80 }: { size?: number }) {
-  const { eyeShape, eyeLook } = useSettings();
+  const { eyeShape, eyeLook, avatarColor } = useSettings();
 
   /* `body` y no el marco del propio avatar: medido contra sus 80px la
      mirada llegaría al borde en cuanto el cursor rozara la ficha, y en
      una marca tan pequeña eso es un parpadeo. Contra la página entera la
      cara se vuelve despacio, igual que en /settings. */
   return (
-    <div className="shrink-0">
+    <div data-theme={avatarColor} className="shrink-0">
       <Watcher size={size} frameSize={92} shape={eyeShape} eyes={eyeLook} within="body" />
     </div>
   );
