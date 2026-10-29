@@ -46,12 +46,14 @@
 .avatar-color-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 2.75rem;
   gap: 0.5rem;
 }
 
 .avatar-color-grid .pick-card {
   aspect-ratio: 1;
   min-width: 0;
+  min-height: 2.75rem;
   padding: 0.5rem;
 }
 
