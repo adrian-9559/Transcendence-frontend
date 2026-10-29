@@ -18,7 +18,7 @@ import type { Presence } from "@/lib/presence";
 export function PresenceDot({ presence }: { presence: Presence }) {
   return (
     <span
-      className="absolute right-[-1px] bottom-[-1px] size-[22%] min-h-[6px] min-w-[6px] max-h-[9px] max-w-[9px] rounded-full border border-void bg-vector-off data-[presence=recently]:bg-pickup data-[presence=online]:bg-friend data-[presence=online]:shadow-[0_0_6px_var(--color-friend)]"
+      className="absolute right-[-1px] bottom-[-1px] size-[22%] min-h-[6px] min-w-[6px] max-h-[9px] max-w-[9px] border border-void bg-vector-off data-[presence=recently]:bg-pickup data-[presence=online]:bg-friend data-[presence=online]:shadow-[0_0_6px_var(--color-friend)]"
       data-presence={presence}
       aria-hidden
     />

@@ -1,9 +1,10 @@
 import { apiUpdateProfile } from "@/lib/api";
 import { getSession } from "@/lib/dal";
 import { readAccessToken, updateSessionUser } from "@/lib/session";
+import { isValidEmail } from "@/lib/input-validation";
 
 /**
- * `PATCH /api/auth/profile` — cambia el nombre visible de esta cuenta.
+ * `PATCH /api/auth/profile` — cambia el nombre y el correo de esta cuenta.
  *
  * El mismo puente que la ruta de ajustes y por el mismo motivo: el
  * access token vive solo en la cookie cifrada (`httpOnly`) y el
@@ -12,8 +13,8 @@ import { readAccessToken, updateSessionUser } from "@/lib/session";
  * usuario que lleva la propia cookie y devuelve lo que el backend dice
  * que ha quedado.
  *
- * Solo el nombre. El correo y el identificador son la identidad de la
- * cuenta y no se cambian; el avatar y el tema ya tienen su propia ruta.
+ * El backend sigue siendo quien aplica la confirmación y las reglas de
+ * identidad del correo. El avatar y el tema tienen su propia ruta.
  */
 
 /* Escribe cookies y habla con el backend: nada de esto se puede cachear. */
@@ -42,15 +43,22 @@ export async function PATCH(request: Request): Promise<Response> {
     typeof body === "object" && body !== null && typeof (body as { name?: unknown }).name === "string"
       ? (body as { name: string }).name.trim()
       : "";
+  const email =
+    typeof body === "object" && body !== null && typeof (body as { email?: unknown }).email === "string"
+      ? (body as { email: string }).email.trim().toLowerCase()
+      : "";
 
   if (name.length === 0 || name.length > 50) {
     return refuse(400, "Name must be 1 to 50 characters");
+  }
+  if (!isValidEmail(email)) {
+    return refuse(400, "Enter a valid email address");
   }
 
   const session = await getSession();
 
   try {
-    const user = await apiUpdateProfile(accessToken, { name });
+    const user = await apiUpdateProfile(accessToken, { name, email });
 
     /* La cookie guarda su propia copia del usuario y se acaba de
        quedar vieja: se actualiza con lo que el backend devolvió. */

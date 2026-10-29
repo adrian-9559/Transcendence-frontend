@@ -21,6 +21,7 @@ import {
 
 type Settings = {
   theme: ThemeId;
+  avatarColor: ThemeId;
   reduceMotion: boolean;
   eyeShape: EyeShape;
   eyeLook: EyeLook;
@@ -34,6 +35,9 @@ type SettingsContextValue = Settings & {
   setReduceMotion: (value: boolean) => void;
   setEyeShape: (shape: EyeShape) => void;
   setEyeLook: (look: EyeLook) => void;
+  setAvatarDraft: (shape: EyeShape, eyes: EyeLook, color: ThemeId) => void;
+  saveAvatarDraft: () => void;
+  restoreAvatarDraft: (shape: EyeShape, eyes: EyeLook, color: ThemeId) => void;
   reset: () => void;
   sync: SettingsSync;
 };
@@ -49,6 +53,7 @@ const motionQuery = "(prefers-reduced-motion: reduce)";
     hydrataría distinto. */
 const defaults: Settings = {
   theme: defaultTheme,
+  avatarColor: "mono",
   reduceMotion: false,
   eyeShape: "Cube",
   eyeLook: "Slant",
@@ -94,7 +99,7 @@ let snapshot: Settings | null = null;
    cambio se mide contra esto, no contra el estado anterior: por eso
    `null` —una cuenta que nunca eligió— significa "no hay nada con lo
    que comparar" y el primer cambio manda los tres campos. */
-let saved: { theme: ThemeId; avatar: { shape: EyeShape; eyes: EyeLook } } | null = null;
+let saved: { theme: ThemeId; avatar: { shape: EyeShape; eyes: EyeLook; color: ThemeId } } | null = null;
 
 /* Hay sesión, que no es lo mismo que haya ajustes guardados. Una cuenta
    recién creada tiene `saved` a `null` —nunca eligió nada— y aun así sus
@@ -156,6 +161,7 @@ function readStoredSettings(): Settings {
 
   return {
     theme: isThemeId(stored.theme) ? stored.theme : defaults.theme,
+    avatarColor: isThemeId(stored.avatarColor) ? stored.avatarColor : defaults.avatarColor,
     reduceMotion: stored.motion === REDUCED_MOTION,
     eyeShape: isEyeShape(stored.shape) ? stored.shape : defaults.eyeShape,
     eyeLook: isEyeLook(stored.eyes) ? stored.eyes : defaults.eyeLook,
@@ -204,6 +210,7 @@ function apply(next: Settings, owner: string | null): void {
         encodeSettings({
           owner,
           theme: next.theme,
+          avatarColor: next.avatarColor,
           motion: next.reduceMotion ? REDUCED_MOTION : FULL_MOTION,
           shape: next.eyeShape,
           eyes: next.eyeLook,
@@ -233,14 +240,19 @@ function setSync(next: SettingsSync): void {
 }
 
 /** Lo que hay que mandarle al backend, o nada si ya lo tiene. */
-function pending(): { theme?: ThemeId; avatar?: { shape: EyeShape; eyes: EyeLook } } {
+function pending(): { theme?: ThemeId; avatar?: { shape: EyeShape; eyes: EyeLook; color: ThemeId } } {
   const now = getSnapshot();
-  const body: { theme?: ThemeId; avatar?: { shape: EyeShape; eyes: EyeLook } } = {};
+  const body: { theme?: ThemeId; avatar?: { shape: EyeShape; eyes: EyeLook; color: ThemeId } } = {};
 
   if (!saved || saved.theme !== now.theme) body.theme = now.theme;
 
-  if (!saved || saved.avatar.shape !== now.eyeShape || saved.avatar.eyes !== now.eyeLook) {
-    body.avatar = { shape: now.eyeShape, eyes: now.eyeLook };
+  if (
+    !saved ||
+    saved.avatar.shape !== now.eyeShape ||
+    saved.avatar.eyes !== now.eyeLook ||
+    saved.avatar.color !== now.avatarColor
+  ) {
+    body.avatar = { shape: now.eyeShape, eyes: now.eyeLook, color: now.avatarColor };
   }
 
   return body;
@@ -281,7 +293,7 @@ async function send(): Promise<void> {
 
     const answer = (await response.json()) as {
       theme?: unknown;
-      avatar?: { shape?: unknown; eyes?: unknown } | null;
+      avatar?: { shape?: unknown; eyes?: unknown; color?: unknown } | null;
     };
 
     /* Se guarda lo que el backend DIJO, no lo que se mandó: la fila
@@ -291,9 +303,10 @@ async function send(): Promise<void> {
     const theme = answer.theme;
     const shape = answer.avatar?.shape;
     const eyes = answer.avatar?.eyes;
+    const color = answer.avatar?.color;
 
     if (isThemeId(theme) && isEyeShape(shape) && isEyeLook(eyes)) {
-      saved = { theme, avatar: { shape, eyes } };
+      saved = { theme, avatar: { shape, eyes, color: isThemeId(color) ? color : "mono" } };
       dirty = false;
     }
 
@@ -352,10 +365,17 @@ function commit(settings: Settings): void {
 /** Un valor que el backend acaba de confirmar. */
 function remote(
   theme: unknown,
-  avatar: { shape?: unknown; eyes?: unknown } | null,
-): { theme: ThemeId; avatar: { shape: EyeShape; eyes: EyeLook } } | null {
+  avatar: { shape?: unknown; eyes?: unknown; color?: unknown } | null,
+): { theme: ThemeId; avatar: { shape: EyeShape; eyes: EyeLook; color: ThemeId } } | null {
   return isThemeId(theme) && isEyeShape(avatar?.shape) && isEyeLook(avatar?.eyes)
-    ? { theme, avatar: { shape: avatar!.shape, eyes: avatar!.eyes } }
+    ? {
+        theme,
+        avatar: {
+          shape: avatar.shape,
+          eyes: avatar.eyes,
+          color: isThemeId(avatar.color) ? avatar.color : "mono",
+        },
+      }
     : null;
 }
 
@@ -369,12 +389,13 @@ function remote(
  * no son de esta persona se borran antes de llegar aquí; ver `stolen`
  * más abajo.
  */
-function adopt(theme: unknown, avatar: { shape?: unknown; eyes?: unknown } | null): void {
+function adopt(theme: unknown, avatar: { shape?: unknown; eyes?: unknown; color?: unknown } | null): void {
   const settings: Settings = {
     ...getSnapshot(),
     theme: isThemeId(theme) ? theme : defaults.theme,
     eyeShape: isEyeShape(avatar?.shape) ? avatar.shape : defaults.eyeShape,
     eyeLook: isEyeLook(avatar?.eyes) ? avatar.eyes : defaults.eyeLook,
+    avatarColor: isThemeId(avatar?.color) ? avatar.color : defaults.avatarColor,
   };
 
   const now = getSnapshot();
@@ -480,6 +501,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setReduceMotion: (reduceMotion: boolean) => commit({ ...getSnapshot(), reduceMotion }),
     setEyeShape: (eyeShape: EyeShape) => commit({ ...getSnapshot(), eyeShape }),
     setEyeLook: (eyeLook: EyeLook) => commit({ ...getSnapshot(), eyeLook }),
+    setAvatarDraft: (eyeShape: EyeShape, eyeLook: EyeLook, avatarColor: ThemeId) =>
+      apply({ ...getSnapshot(), eyeShape, eyeLook, avatarColor }, owner),
+    saveAvatarDraft: () => {
+      if (signedIn) schedule();
+    },
+    restoreAvatarDraft: (eyeShape: EyeShape, eyeLook: EyeLook, avatarColor: ThemeId) =>
+      apply({ ...getSnapshot(), eyeShape, eyeLook, avatarColor }, owner),
     reset: () => commit({ ...defaults, reduceMotion: prefersReducedMotion() }),
     sync,
   };

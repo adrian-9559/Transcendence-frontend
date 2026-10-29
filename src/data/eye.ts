@@ -63,6 +63,7 @@ export function isEyeLook(value: unknown): value is EyeLook {
 export interface PilotAvatar {
   shape: EyeShape;
   eyes: EyeLook;
+  color?: ThemeId;
 }
 
 /**
@@ -79,7 +80,13 @@ export interface PilotAvatar {
 export function readPilotAvatar(value: unknown): PilotAvatar | null {
   if (typeof value !== "object" || value === null) return null;
 
-  const { shape, eyes } = value as { shape?: unknown; eyes?: unknown };
+  const { shape, eyes, color } = value as {
+    shape?: unknown;
+    eyes?: unknown;
+    color?: unknown;
+  };
 
-  return isEyeShape(shape) && isEyeLook(eyes) ? { shape, eyes } : null;
+  if (!isEyeShape(shape) || !isEyeLook(eyes)) return null;
+  return isThemeId(color) ? { shape, eyes, color } : { shape, eyes, color: "mono" };
 }
+import { isThemeId, type ThemeId } from "@/data/themes";

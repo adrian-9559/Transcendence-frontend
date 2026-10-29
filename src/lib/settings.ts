@@ -42,6 +42,7 @@ export const FULL_MOTION = "full";
 export interface StoredSettings {
   owner: string;
   theme: string;
+  avatarColor?: string;
   motion: string;
   shape: string;
   eyes: string;
@@ -80,6 +81,9 @@ export function decodeSettings(value: string | null | undefined): StoredSettings
   return {
     owner,
     theme: themes.some((theme) => theme.id === raw.theme) ? (raw.theme as string) : defaultTheme,
+    avatarColor: themes.some((theme) => theme.id === raw.avatarColor)
+      ? (raw.avatarColor as string)
+      : "mono",
     motion: raw.motion === REDUCED_MOTION ? REDUCED_MOTION : FULL_MOTION,
     shape: isEyeShape(raw.shape) ? raw.shape : "Cube",
     eyes: isEyeLook(raw.eyes) ? raw.eyes : "Slant",
