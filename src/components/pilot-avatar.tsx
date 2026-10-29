@@ -26,8 +26,8 @@ export function PilotAvatar({ size = 80 }: { size?: number }) {
      una marca tan pequeña eso es un parpadeo. Contra la página entera la
      cara se vuelve despacio, igual que en /settings. */
   return (
-    <div className="pilot-avatar shrink-0">
-      <Watcher size={size} shape={eyeShape} eyes={eyeLook} within="body" />
+    <div className="shrink-0">
+      <Watcher size={size} frameSize={92} shape={eyeShape} eyes={eyeLook} within="body" />
     </div>
   );
 }

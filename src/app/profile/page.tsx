@@ -80,7 +80,7 @@ export default async function ProfilePage() {
 
           <div className="profile-side border-t border-vector-line pt-6 lg:border-t-0 lg:border-l lg:py-0 lg:pl-6">
             <p className="hud text-vector-dim">RANK</p>
-            <p className="glow-text tracking-title mt-1 text-3xl leading-none">
+            <p className="pixel-case glow-text mt-2 text-base leading-relaxed tabular-nums sm:text-lg">
               0142
             </p>
             <p className="hud mt-3 text-vector-mid">TOP 12%</p>
@@ -92,7 +92,7 @@ export default async function ProfilePage() {
         {stats.map((stat) => (
           <div key={stat.label} className="wire p-5">
             <p className="hud text-vector-dim">{stat.label}</p>
-            <p className="glow-text tracking-title mt-2 text-2xl leading-none tabular-nums">
+            <p className="pixel-case glow-text mt-3 text-base leading-relaxed tabular-nums sm:text-lg">
               {stat.value}
             </p>
           </div>

@@ -318,6 +318,7 @@ export function Watcher({
   /* how much the turn overshoots and settles, 0..100 */
   bounce = 30,
   size = 100,
+  frameSize = 200,
   shape = "Cube",
   eyes: look = "Slant",
   /* the eyes' size against the body; a small mark wants them
@@ -352,6 +353,7 @@ export function Watcher({
   follow?: number;
   bounce?: number;
   size?: number;
+  frameSize?: number;
   shape?: string;
   eyes?: string;
   eyeScale?: number;
@@ -646,13 +648,13 @@ export function Watcher({
   }, [shape, still]);
   return (
     <div
-      className="eyt"
+      className="eyt grid place-items-center"
       ref={box}
-      style={{ "--eyt-size": `${s}px` } as React.CSSProperties}
+      style={{ "--eyt-size": `${s}px`, width: frameSize, height: frameSize } as React.CSSProperties}
       role="img"
       aria-label="A shape with two eyes that follows the cursor"
     >
-      <svg className="eyt-ball" viewBox="0 0 100 100">
+      <svg className="eyt-ball overflow-visible" style={{ width: s, height: s, display: "block" }} viewBox="0 0 100 100">
         <defs>
           <clipPath id={clip}>
             <path ref={clipEl} d={body} />

@@ -103,6 +103,7 @@ export function Leaderboard() {
                       >
                         <Watcher
                           size={28}
+                          frameSize={28}
                           shape={mark.shape}
                           eyes={mark.eyes}
                           idle

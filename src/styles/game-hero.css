@@ -1,0 +1,63 @@
+/* ══ game hero ═══════════════════════════════════════════════
+   El lander flota sobre la cresta: deriva suave de 8px en 5s.
+   Se detiene con la preferencia del sistema o con el ajuste de
+   la página, como el resto de movimientos del proyecto. */
+.hero-lander {
+  animation: hero-drift 5s ease-in-out infinite;
+}
+
+/* la fila de pilotos del hero: el marco del watcher está pensado
+   para 200px, aquí cada personajillo vive en su propio tamaño, que
+   le llega por `--pilot` desde el hero. La bola la dimensiona la
+   prop `size`, solo hay que encoger el marco a juego — y el cuerpo
+   toma el color propio (`--pilot-color`) en vez del acento del
+   tema, porque la multitud es multicolor por diseño. */
+.hero-pilots .eyt {
+  --fill-slab: var(--pilot-color, var(--color-neon));
+  width: var(--pilot, 38px);
+  height: var(--pilot, 38px);
+}
+
+@keyframes hero-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* La nave que cruza la pantalla: traslación lineal de lado a lado
+   en el envoltorio y balanceo en la nave interior (las dos
+   animaciones se anidan, no se pisan). Distinta de `hero-drift`
+   (8px solo vertical), que es para la multitud. */
+.hero-cross {
+  animation: ship-cross 22s linear infinite;
+}
+
+@keyframes ship-cross {
+  from {
+    transform: translateX(-12vw);
+  }
+  to {
+    transform: translateX(112vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-lander {
+    animation: none;
+  }
+  .hero-cross {
+    animation: none;
+  }
+}
+
+html[data-motion="reduced"] .hero-lander {
+  animation: none;
+}
+
+html[data-motion="reduced"] .hero-cross {
+  animation: none;
+}

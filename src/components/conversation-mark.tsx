@@ -56,7 +56,7 @@ export function ConversationMark({
   if (conversation.kind === "group") {
     return (
       <div
-        className="group-mark"
+        className="grid shrink-0 place-items-center rounded-full border border-vector-line leading-none text-vector-mid"
         style={{ "--pilot": `${size}px` } as React.CSSProperties}
         /* El glifo no dice nada que el nombre de al lado no diga, y en
            una lista de seis filas eso son seis anuncios de más para
@@ -69,7 +69,7 @@ export function ConversationMark({
   }
 
   return (
-    <span className="conversation-mark">
+    <span className="relative inline-grid shrink-0 place-items-center leading-none">
       <PilotMark avatar={conversation.avatar} hue={conversation.hue} size={size} live={live} />
       <PresenceDot presence={presenceOf(conversation, presence)} />
     </span>
