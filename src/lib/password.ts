@@ -22,6 +22,9 @@
 /** Caracteres mínimos. Es el mínimo real de Supabase; por debajo, nada pasa. */
 export const PASSWORD_MIN_LENGTH = 6;
 
+/** El límite común del formulario y de las acciones de servidor. */
+export const PASSWORD_MAX_LENGTH = 200;
+
 /**
  * Un requisito de la contraseña, con la clase de caracteres que exige.
  *

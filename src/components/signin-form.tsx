@@ -3,7 +3,9 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { Check, Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { registerAction, signInAction, type SignInState } from "@/app/actions/auth";
+import { EMAIL_MAX_LENGTH } from "@/lib/input-validation";
 import {
+  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_PATTERN,
   PASSWORD_REQUIREMENTS,
@@ -207,6 +209,7 @@ export function SignInForm({ next }: { next: string }) {
           name="email"
           type="email"
           required
+          maxLength={EMAIL_MAX_LENGTH}
           autoComplete={register ? "email" : "username"}
           autoCapitalize="none"
           spellCheck={false}
@@ -235,6 +238,7 @@ export function SignInForm({ next }: { next: string }) {
                alternar en caliente sin que la Action se entere. */
             type={shown.password ? "text" : "password"}
             required
+            maxLength={PASSWORD_MAX_LENGTH}
             onChange={(event) => setPassword(event.target.value)}
             /* `new-password` en el alta y `current-password` al entrar no
                es un detalle: el gestor de contraseñas no ofrece guardar
@@ -315,6 +319,7 @@ export function SignInForm({ next }: { next: string }) {
               name="confirmPassword"
               type={shown.confirm ? "text" : "password"}
               required={register}
+              maxLength={PASSWORD_MAX_LENGTH}
               autoComplete="new-password"
               tabIndex={register ? 0 : -1}
               disabled={!register}
