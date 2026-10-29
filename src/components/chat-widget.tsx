@@ -212,6 +212,7 @@ function Orb() {
 
   const orb = useRef<HTMLButtonElement | null>(null);
   const dock = useRef<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
 
   /* ── abrir y cerrar ───────────────────────────────────────────
      Los dos apagan la insignia, y no es un detalle: mirar la lista ES
@@ -246,6 +247,8 @@ function Orb() {
 
   useEffect(() => {
     if (!open) return;
+
+    panel.current?.querySelector<HTMLElement>("[data-cw-first]")?.focus();
 
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") close(true);
@@ -286,16 +289,11 @@ function Orb() {
         <div
           className="cw-panel"
           role="dialog"
-          aria-label="Chat"
-          /* El foco entra en el panel al abrirlo: si se queda en el
-             círculo, el siguiente Tab se lo lleva al chip de cerrar en
-             vez de a la lista, que es lo primero que hay que leer. */
-          ref={(node) => {
-            node?.querySelector<HTMLElement>("[data-cw-first]")?.focus();
-          }}
+          aria-labelledby="chat-widget-title"
+          ref={panel}
         >
           <header className="flex items-center justify-between gap-3 border-b border-vector-line px-4 py-3">
-            <h2 className="hud text-vector">CHAT</h2>
+            <h2 id="chat-widget-title" className="hud text-vector">CHAT</h2>
 
             <div className="flex items-center gap-3">
               <span className="hud text-vector-mid">

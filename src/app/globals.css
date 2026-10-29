@@ -160,8 +160,28 @@ label:has(input:not(:disabled)) {
 }
 
 *:focus-visible {
-  outline: 1px solid var(--color-neon);
+  outline: 2px solid var(--color-neon);
   outline-offset: 3px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 200;
+  padding: 0.75rem 1rem;
+  transform: translateY(calc(-100% - 1.5rem));
+  border: 1px solid var(--color-neon);
+  background: var(--color-void);
+  color: var(--color-vector);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+html {
+  scroll-padding-top: 6rem;
 }
 
 @utility hud {

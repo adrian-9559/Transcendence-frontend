@@ -75,6 +75,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             scanlines. No toca el puntero, así que todo sigue clicándose
             a su través. */}
         <div aria-hidden="true" className="crt-glass" />
+        <a
+          href="#main-content"
+          className="skip-link"
+        >
+          Skip to main content
+        </a>
         {/* El orden es el inverso al que se lee: los ajustes necesitan
             saber quién es para ir a preguntar al backend qué tiene
             guardado ese piloto, y la autenticación no necesita ningún

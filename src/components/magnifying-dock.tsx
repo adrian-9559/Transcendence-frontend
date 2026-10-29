@@ -1,7 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Menu, X } from "lucide-react";
 import {
   FriendsIcon,
   GamepadIcon,
@@ -107,6 +110,172 @@ function useDockItems(): Item[] {
       : []),
     { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
   ];
+}
+
+function MobileNavigation({
+  items,
+  activeKey,
+  pathname,
+}: {
+  items: Item[];
+  activeKey: string;
+  pathname: string;
+}) {
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const open = openedOn === pathname;
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLElement | null>(null);
+  const closeButton = useRef<HTMLButtonElement | null>(null);
+
+  const close = useCallback((restoreFocus = true) => {
+    setOpenedOn(null);
+    if (restoreFocus) trigger.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButton.current?.focus();
+    const desktop = window.matchMedia("(min-width: 640px)");
+    const onBreakpoint = (event: MediaQueryListEvent) => {
+      if (event.matches) close(false);
+    };
+    desktop.addEventListener("change", onBreakpoint);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const focusable = panel.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onBreakpoint);
+    };
+  }, [open, close]);
+
+  const dialog = open && typeof document !== "undefined"
+    ? createPortal(
+        <div
+          className="mobile-nav-overlay"
+          role="presentation"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) close(false);
+          }}
+        >
+          <aside
+            id="mobile-navigation-panel"
+            ref={panel}
+            className="mobile-nav-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-navigation-title"
+          >
+            <div className="mb-6 flex items-center justify-between border-b border-vector-line pb-4">
+              <div>
+                <p className="hud-chip text-neon">VECTOR ARCADE</p>
+                <h2 id="mobile-navigation-title" className="hud mt-2 text-vector">
+                  NAVIGATION
+                </h2>
+              </div>
+              <button
+                ref={closeButton}
+                type="button"
+                onClick={(event) => close(event.detail === 0)}
+                aria-label="Close navigation menu"
+                className="flex size-11 shrink-0 items-center justify-center border border-vector-line text-vector transition-colors hover:border-neon hover:text-neon"
+              >
+                <X size={19} aria-hidden="true" />
+              </button>
+            </div>
+
+            <nav aria-label="Main navigation" className="flex flex-col gap-2">
+              {items.filter((item) => item.key !== "you").map(({ key, label, icon, href }) => {
+                const active = key === activeKey;
+                return (
+                  <Link
+                    key={key}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={(event) => {
+                      if (active) close(event.detail === 0);
+                    }}
+                    className={`mobile-nav-link ${active ? "mobile-nav-link-active" : ""}`}
+                  >
+                    <span className="mobile-nav-icon" aria-hidden="true">
+                      {icon}
+                    </span>
+                    <span className="hud">{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
+        </div>,
+        document.body,
+      )
+    : null;
+  const profileItem = items.find((item) => item.key === "you");
+  const pageTitle: Record<string, string> = {
+    "/game": "GAME",
+    "/leaderboard": "RANKING",
+    "/profile": "PROFILE",
+    "/signin": "SIGN IN",
+    "/chat": "CHAT",
+    "/settings": "SETTINGS",
+    "/achievements": "ACHIEVEMENTS",
+    "/friends": "FRIENDS",
+  }[pathname] ?? "GAME";
+  return (
+    <>
+      <div className="mobile-nav-actions">
+        <button
+          ref={trigger}
+          type="button"
+          className="mobile-nav-toggle"
+          aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpenedOn(pathname))}
+        >
+          {open ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
+        </button>
+        <span className="mobile-nav-page-title hud-chip">{pageTitle}</span>
+        {profileItem && pathname !== "/profile" && (
+          <Link
+            href={profileItem.href}
+            className={`mobile-profile-button ${activeKey === "you" ? "mobile-profile-button-active" : ""}`}
+            aria-label={profileItem.href === "/signin" ? "Open sign in" : "Open your profile"}
+            aria-current={activeKey === "you" ? "page" : undefined}
+          >
+            <span aria-hidden="true">{profileItem.icon}</span>
+          </Link>
+        )}
+      </div>
+      {dialog}
+    </>
+  );
 }
 
 /* ══ dock, distance based magnification ═══════════════════
@@ -315,10 +484,12 @@ export function MagnifyingDock({
   }, []);
 
   return (
-    <nav
-      className="gdock inline-flex relative items-end gap-1.5 px-2.5 pt-2.5 pb-4 text-vector [touch-action:pan-y] sm:gap-3 sm:px-[18px]"
-      aria-label="Dock"
-      ref={bar}
+    <>
+      <MobileNavigation items={DOCK} activeKey={active} pathname={pathname} />
+      <nav
+        className="gdock inline-flex relative items-end gap-1.5 px-2.5 pt-2.5 pb-4 text-vector [touch-action:pan-y] sm:gap-3 sm:px-[18px]"
+        aria-label="Dock"
+        ref={bar}
       /* ── CAPTURE PHASE, and no pointer capture ───────────
          Two different things with confusingly similar names.
 
@@ -336,8 +507,8 @@ export function MagnifyingDock({
          Capturing on the bar as well would retarget the click
          and take it from the item — breaking the mouse to fix
          the finger. */
-      onPointerDownCapture={(e) => {
-        down.current = true;
+        onPointerDownCapture={(e) => {
+          down.current = true;
         /* ── disarmed HERE, not by the click ────────────────
            `chose` used to be cleared by the click it was meant
            to swallow, which assumes a click always follows a
@@ -349,30 +520,30 @@ export function MagnifyingDock({
            any touch sweep. Cleared at the start of the next
            gesture instead, which is true whatever the browser
            decided to do with the last one. */
-        chose.current = false;
-        if (!zooming.current) to(at(e.clientX, e.clientY));
-      }}
-      onPointerMoveCapture={track}
+          chose.current = false;
+          if (!zooming.current) to(at(e.clientX, e.clientY));
+        }}
+        onPointerMoveCapture={track}
       /* ── and the touch has to CHOOSE something ────────────
          With the bar holding the capture the button underneath
          never gets its click, so the lift is where a finger
          picks: whichever item it came to rest over. A mouse is
          untouched by this — it still clicks the button. */
-      onPointerUpCapture={(e) => {
-        if (down.current && e.pointerType !== "mouse") {
-          const i = zooming.current ? null : at(e.clientX, e.clientY);
-          if (i !== null) {
-            chose.current = true;
-            choose(i);
+        onPointerUpCapture={(e) => {
+          if (down.current && e.pointerType !== "mouse") {
+            const i = zooming.current ? null : at(e.clientX, e.clientY);
+            if (i !== null) {
+              chose.current = true;
+              choose(i);
+            }
           }
-        }
-        down.current = false;
-        if (e.pointerType !== "mouse") to(null);
-      }}
-      onPointerCancelCapture={() => { down.current = false; to(null); }}
-      onPointerLeave={() => { if (!down.current) to(null); }}
-    >
-      {DOCK.map(({ key, label, icon }, i) => {
+          down.current = false;
+          if (e.pointerType !== "mouse") to(null);
+        }}
+        onPointerCancelCapture={() => { down.current = false; to(null); }}
+        onPointerLeave={() => { if (!down.current) to(null); }}
+      >
+        {DOCK.map(({ key, label, icon }, i) => {
         const d = hover === null ? 99 : Math.abs(i - hover);
         /* A raised cosine over the reach, rather than the three
            hand-picked steps this used to carry. Those could not
@@ -388,8 +559,8 @@ export function MagnifyingDock({
            aunque el ratón ande lejos. */
         const glow = active === key ? 1 : f;
         const lit = touchOf(key, glow);
-        return (
-          <button
+          return (
+            <button
             key={key}
             type="button"
             className="gdock-item"
@@ -407,7 +578,7 @@ export function MagnifyingDock({
               choose(i);
             }}
             onPointerDown={(e) => e.stopPropagation()}
-          >
+            >
             {/* the glyph magnifies, not the button. Scaling the
                 whole item dragged the dot and the label along
                 with it — the label ended up 15px further from
@@ -445,10 +616,11 @@ export function MagnifyingDock({
                 {label}
               </span>
             )}
-          </button>
-        );
-      })}
-    </nav>
+            </button>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { formatAchievementValue, type Achievement } from "@/data/achievements";
 
@@ -66,6 +66,43 @@ export function AchievementList({ rows }: AchievementListProps) {
   const [sort, setSort] = useState<"progress" | "name">("progress");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<AchievementRow | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+
+    const dialog = dialogRef.current;
+    const focusable = dialog?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    const first = focusable?.[0];
+    const last = focusable?.[focusable.length - 1];
+    first?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelected(null);
+        triggerRef.current?.focus();
+      } else if (event.key === "Tab" && first && last) {
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [selected]);
+
+  function closeDialog() {
+    setSelected(null);
+    triggerRef.current?.focus();
+  }
   const totalTiers = rows.reduce((sum, item) => sum + item.tiers.length, 0);
   const unlockedTiers = rows.reduce((sum, item) => sum + item.unlocked, 0);
   const completed = rows.filter((item) => item.unlocked === item.tiers.length).length;
@@ -97,14 +134,14 @@ export function AchievementList({ rows }: AchievementListProps) {
 
   return (
     <div>
-      <div className="mb-6 grid grid-cols-3 divide-x divide-vector-line border-y border-vector-line">
+      <div className="mb-6 grid grid-cols-3 gap-px border-y border-vector-line bg-vector-line">
         {[
           { label: "LEVELS UNLOCKED", value: `${String(unlockedTiers).padStart(2, "0")} / ${totalTiers}` },
           { label: "MASTERED", value: `${String(completed).padStart(2, "0")} / ${rows.length}` },
           { label: "COMPLETION", value: `${totalTiers === 0 ? 0 : Math.round((unlockedTiers / totalTiers) * 100)}%` },
         ].map((stat) => (
-          <div key={stat.label} className="px-3 py-4 sm:px-5">
-            <p className="hud-chip text-vector-dim">{stat.label}</p>
+          <div key={stat.label} className="flex min-w-0 flex-col items-center bg-void px-1.5 py-3 text-center sm:px-5 sm:py-4">
+            <p className="achievement-stat-label text-vector-dim">{stat.label}</p>
             <p className="achievement-stat-value mt-2 text-vector tabular-nums">{stat.value}</p>
           </div>
         ))}
@@ -122,10 +159,10 @@ export function AchievementList({ rows }: AchievementListProps) {
             className="hud-chip min-w-0 flex-1 bg-transparent text-vector outline-none placeholder:text-vector-mid"
           />
         </label>
-        <div className="flex min-w-0 overflow-x-auto border border-vector-line" role="tablist" aria-label="Filter achievements">
+        <div className="grid min-w-0 grid-cols-3 border border-vector-line" role="tablist" aria-label="Filter achievements">
           {([
             ["all", "ALL"],
-            ["progress", "IN PROGRESS"],
+            ["progress", "PROGRESS"],
             ["complete", "MASTERED"],
           ] as const).map(([value, label]) => (
             <button
@@ -134,7 +171,7 @@ export function AchievementList({ rows }: AchievementListProps) {
               role="tab"
               aria-selected={filter === value}
               onClick={() => setFilter(value)}
-              className={`hud-chip min-h-11 shrink-0 px-3 transition-colors ${
+              className={`hud-chip flex min-h-11 min-w-0 items-center justify-center px-1 text-[0.75rem] transition-colors sm:px-3 sm:text-[0.875rem] ${
                 filter === value ? "bg-neon text-void" : "text-vector-mid hover:text-neon"
               }`}
             >
@@ -142,17 +179,20 @@ export function AchievementList({ rows }: AchievementListProps) {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
           <label className="hud-chip text-vector-dim" htmlFor="achievement-sort">SORT</label>
-          <select
-            id="achievement-sort"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as "progress" | "name")}
-            className="hud-chip min-h-11 border border-vector-line bg-void px-2 text-vector-mid outline-none focus:border-neon"
-          >
-            <option value="progress">PROGRESS: HIGH → LOW</option>
-            <option value="name">NAME: A → Z</option>
-          </select>
+          <div className="achievement-sort-control relative min-w-0">
+            <select
+              id="achievement-sort"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as "progress" | "name")}
+              className="hud-chip min-h-11 w-full appearance-none border border-vector-line bg-void py-2 pl-3 pr-10 text-vector outline-none transition-colors hover:border-vector-mid focus:border-neon focus-visible:ring-1 focus-visible:ring-neon"
+            >
+              <option value="progress">PROGRESS ↓</option>
+              <option value="name">NAME A–Z</option>
+            </select>
+            <span aria-hidden="true" className="achievement-sort-chevron pointer-events-none absolute inset-y-0 right-3 flex items-center text-vector-mid transition-colors">⌄</span>
+          </div>
         </div>
       </div>
 
@@ -168,7 +208,10 @@ export function AchievementList({ rows }: AchievementListProps) {
             <li key={item.code}>
               <button
                 type="button"
-                onClick={() => setSelected(item)}
+                onClick={(event) => {
+                  triggerRef.current = event.currentTarget;
+                  setSelected(item);
+                }}
                 aria-label={`View ${item.title} achievement details`}
                 className={`achievement-tile group relative flex h-full w-full min-h-52 flex-col overflow-hidden border p-4 text-left transition duration-200 hover:-translate-y-0.5 focus-visible:border-neon ${
                   complete ? "achievement-tile-complete" : item.unlocked > 0 ? "achievement-tile-active" : ""
@@ -181,7 +224,7 @@ export function AchievementList({ rows }: AchievementListProps) {
                 <div className="flex items-start gap-3">
                   <PixelDiamond locked={!inProgress && !complete} />
                   <div className="min-w-0 pt-1">
-                    <h3 className={`hud mt-2 line-clamp-2 text-sm leading-relaxed ${complete ? "text-neon" : "text-vector-mid"}`}>{item.title}</h3>
+                    <h3 className={`hud mt-2 line-clamp-2 text-base font-bold leading-relaxed ${complete ? "text-neon" : inProgress ? "achievement-title-progress" : "text-vector-mid"}`}>{item.title}</h3>
                   </div>
                 </div>
 
@@ -216,11 +259,11 @@ export function AchievementList({ rows }: AchievementListProps) {
       {selected && (
         <div
           className="achievement-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4 sm:p-6"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}
+          onPointerDown={(event) => { if (event.target === event.currentTarget) closeDialog(); }}
           role="presentation"
         >
-          <section role="dialog" aria-modal="true" aria-labelledby="achievement-detail-title" className="achievement-dialog wire glow-ring relative my-auto">
-            <button type="button" onClick={() => setSelected(null)} aria-label="Close achievement details" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-vector-line text-vector-mid transition hover:border-neon hover:text-neon"><X size={18} /></button>
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="achievement-detail-title" tabIndex={-1} className="achievement-dialog wire glow-ring relative my-auto">
+            <button type="button" onClick={closeDialog} aria-label="Close achievement details" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center border border-vector-line text-vector-mid transition hover:border-neon hover:text-neon"><X size={18} aria-hidden="true" /></button>
             <div className="flex items-center justify-between gap-4 pr-12">
               <p className={`hud-chip ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector-mid"}`}>
                 {selected.unlocked === selected.tiers.length
