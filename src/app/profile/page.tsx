@@ -43,25 +43,6 @@ const stats = [
   { label: "FUEL LEFT AVG", value: "23%" },
 ];
 
-const runs = [
-  { mode: "ENDLESS", score: "01240", result: "LANDED", time: "2:18" },
-  { mode: "TIME ATTACK", score: "00890", result: "LANDED", time: "0:47" },
-  { mode: "ENDLESS", score: "00310", result: "CRASHED", time: "1:02" },
-  { mode: "ENDLESS", score: "00975", result: "LANDED", time: "3:41" },
-];
-
-// Mismo template en la cabecera y en cada fila: es lo que garantiza que las
-// columnas caigan unas bajo otras en lugar de repartirse con justify-between.
-const runGrid =
-  "grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)] items-center gap-x-4";
-
-const runColumns = [
-  { label: "MODE", align: "left" },
-  { label: "SCORE", align: "right" },
-  { label: "TIME", align: "right" },
-  { label: "RESULT", align: "right" },
-] as const;
-
 export default async function ProfilePage() {
   const user = await requireUser();
   const progress = await getAchievements();
@@ -118,44 +99,6 @@ export default async function ProfilePage() {
         ))}
       </section>
 
-      <section className="mt-4 wire p-5 sm:p-6">
-        <div className="mb-5 flex items-baseline justify-between border-b border-vector-line pb-3">
-          <h2 className="hud text-vector">RECENT RUNS</h2>
-          <span className="hud text-vector-mid">LAST 4</span>
-        </div>
-        <div className={`${runGrid} hud hud-label border-b border-vector-line pb-3`}>
-          {runColumns.map((column) => (
-            <span
-              key={column.label}
-              className={column.align === "right" ? "text-right" : "text-left"}
-            >
-              {column.label}
-            </span>
-          ))}
-        </div>
-
-        <ul className="divide-y divide-vector-line">
-          {runs.map((run) => (
-            <li key={`${run.mode}-${run.time}`} className={`${runGrid} py-3`}>
-              <span className="hud truncate text-vector">{run.mode}</span>
-              <span className="hud text-right text-vector-dim tabular-nums">
-                {run.score}
-              </span>
-              <span className="hud text-right text-vector-mid tabular-nums">
-                {run.time}
-              </span>
-              <span
-                className={`hud text-right ${
-                  run.result === "LANDED" ? "glow-text" : "text-vector-mid"
-                }`}
-              >
-                {run.result}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
           margen para la cabecera fija.
@@ -202,8 +145,8 @@ export default async function ProfilePage() {
       </section>
 
       <p className="hud mt-10 text-vector-mid">
-        STATS AND RUNS ARE PLACEHOLDER — REPLACED BY PLAYER DATA ONCE THE
-        GAME MODULE LANDS
+        STATS ARE PLACEHOLDER — REPLACED BY PLAYER DATA ONCE THE GAME MODULE
+        LANDS
       </p>
     </main>
   );
