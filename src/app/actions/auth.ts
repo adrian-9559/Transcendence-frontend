@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { apiLogin, apiRegister, ApiError } from "@/lib/api";
-import { unmetPasswordRule } from "@/lib/password";
+import { isValidEmail } from "@/lib/input-validation";
+import { PASSWORD_MAX_LENGTH, unmetPasswordRule } from "@/lib/password";
 import { createSession, destroySession } from "@/lib/session";
 
 /**
@@ -153,8 +154,20 @@ export async function signInAction(
     return { intent: "signin", error: "Email is required", notice: null };
   }
 
+  if (!isValidEmail(trimmed)) {
+    return { intent: "signin", error: "Enter a valid email address", notice: null };
+  }
+
   if (!password) {
     return { intent: "signin", error: "Password is required", notice: null };
+  }
+
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return {
+      intent: "signin",
+      error: `Password must be ${PASSWORD_MAX_LENGTH} characters or fewer`,
+      notice: null,
+    };
   }
 
   try {
@@ -217,8 +230,20 @@ export async function registerAction(
     return { intent: "register", error: "Email is required", notice: null };
   }
 
+  if (!isValidEmail(email)) {
+    return { intent: "register", error: "Enter a valid email address", notice: null };
+  }
+
   if (!password) {
     return { intent: "register", error: "Password is required", notice: null };
+  }
+
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return {
+      intent: "register",
+      error: `Password must be ${PASSWORD_MAX_LENGTH} characters or fewer`,
+      notice: null,
+    };
   }
 
   /* La política entera —longitud, mayúscula, minúscula y número— sale de
@@ -236,14 +261,6 @@ export async function registerAction(
     return {
       intent: "register",
       error: `Password must have ${unmet.requirement}`,
-      notice: null,
-    };
-  }
-
-  if (password.length > 200) {
-    return {
-      intent: "register",
-      error: "Password must be 200 characters or fewer",
       notice: null,
     };
   }
