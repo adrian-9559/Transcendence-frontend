@@ -1,14 +1,13 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
-import { Check, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { registerAction, signInAction, type SignInState } from "@/app/actions/auth";
 import { EMAIL_MAX_LENGTH } from "@/lib/input-validation";
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_PATTERN,
-  PASSWORD_REQUIREMENTS,
   PASSWORD_RULES,
   passwordHint,
   satisfiesRule,
@@ -49,7 +48,7 @@ import {
    y aquí son las tuyas. Un correo escrito en minúscula tiene que seguir
    pareciendo escrito en minúscula. */
 const inputClass =
-  "pixel-case w-full normal-case border border-vector-line bg-transparent px-3 py-2.5 text-vector outline-none transition-colors focus:border-neon/70 disabled:opacity-50";
+  "pixel-case auth-input w-full normal-case bg-transparent px-3 py-2.5 !text-[0.75rem] text-vector disabled:opacity-50";
 
 /* El estado inicial de `useActionState`. Va aquí y no en el archivo de
    la Action porque ese archivo es "use server", y un "use server" solo
@@ -144,13 +143,10 @@ function RevealToggle({
 
 export function SignInForm({ next }: { next: string }) {
   const [register, setRegister] = useState(false);
-  /* Lo que hay escrito en la contraseña, solo para pintar los requisitos.
-     El campo no es controlado —no lleva `value`— a propósito: el DOM es
-     el dueño del valor y esto es su espejo. Un input controlado pelea con
-     los gestores de contraseñas, que escriben en el campo por su cuenta y
-     no siempre pasan por el estado de React; el síntoma sería un
-     formulario que se queda en "Password is required" con el campo
-     claramente lleno. */
+  const [showPasswordIssues, setShowPasswordIssues] = useState(false);
+  /* Copia de la contraseña tomada solo al intentar enviar un formulario
+     inválido. No se actualiza mientras se escribe, para que los avisos
+     cambien únicamente al pulsar Enter o el botón de envío. */
   const [password, setPassword] = useState("");
   /* Un booleano por campo y no uno compartido: son dos contraseñas
      distintas, y quien escribe la primera para copiarla en la segunda
@@ -167,17 +163,32 @@ export function SignInForm({ next }: { next: string }) {
   );
   const intent = register ? "register" : "signin";
   const mine = state.intent === intent;
+  const invalidPasswordRules = showPasswordIssues
+    ? PASSWORD_RULES.filter((rule) => !satisfiesRule(rule, password))
+    : [];
+  const passwordInvalid = register && invalidPasswordRules.length > 0;
 
   return (
     <>
-      <h1 className="hud glow-text">
+      <h1 className="hud glow-text w-full text-center !text-[1rem]">
         {register ? "CREATE ACCOUNT" : "SIGN IN"}
       </h1>
-      <p className="hud mt-2 text-vector-mid">
+      <p className="hud blink mt-2 w-full text-center text-vector-mid">
         {register ? "NEW PILOT ACCOUNT" : "PILOT ACCOUNT"}
       </p>
 
-      <form className="mt-6" action={formAction} autoComplete="on">
+      <div className="wire glow-ring mt-6 p-6 sm:p-8">
+      <form
+        action={formAction}
+        autoComplete="on"
+        onInvalidCapture={(event) => {
+          if (!register) return;
+          const submittedPassword = new FormData(event.currentTarget).get("password");
+          setPassword(typeof submittedPassword === "string" ? submittedPassword : "");
+          setShowPasswordIssues(true);
+        }}
+        onSubmit={() => setShowPasswordIssues(false)}
+      >
       <input type="hidden" name="next" value={next} />
 
       {/* El orden es el que se lee de arriba abajo: nombre, correo,
@@ -189,7 +200,7 @@ export function SignInForm({ next }: { next: string }) {
             el nombre del input, que no es el del contrato, y por eso
             la Action nunca encontraba el valor. */}
         <label className="mt-5 block space-y-2">
-          <span className="hud text-vector-dim">USERNAME</span>
+          <span className="hud text-vector-dim !text-[0.7rem]">USERNAME</span>
           <input
             name="name"
             type="text"
@@ -204,8 +215,9 @@ export function SignInForm({ next }: { next: string }) {
       </Slide>
 
       <label className="mt-5 block space-y-2">
-        <span className="hud text-vector-dim">EMAIL</span>
+        <span className="hud text-vector-dim !text-[0.7rem]">USERNAME OR E-MAIL ADDRESS</span>
         <input
+          id="username"
           name="email"
           type="email"
           required
@@ -218,7 +230,7 @@ export function SignInForm({ next }: { next: string }) {
       </label>
 
       <div className="mt-5 space-y-2">
-        <label htmlFor="password" className="hud block text-vector-dim">
+        <label htmlFor="password" className="hud block text-vector-dim !text-[0.7rem]">
           PASSWORD
         </label>
         {/* El `relative` y el `pr-11` son la mitad de la mitad de este
@@ -239,7 +251,6 @@ export function SignInForm({ next }: { next: string }) {
             type={shown.password ? "text" : "password"}
             required
             maxLength={PASSWORD_MAX_LENGTH}
-            onChange={(event) => setPassword(event.target.value)}
             /* `new-password` en el alta y `current-password` al entrar no
                es un detalle: el gestor de contraseñas no ofrece guardar
                una contraseña "nueva" si el campo dice lo contrario, y el
@@ -254,8 +265,9 @@ export function SignInForm({ next }: { next: string }) {
                reglas existieran, y un aviso de "falta una mayúscula" sobre
                un campo que sí es el suyo no ayuda a entrar. */
             pattern={register ? PASSWORD_PATTERN : undefined}
-            title={register ? PASSWORD_REQUIREMENTS : undefined}
             minLength={register ? PASSWORD_MIN_LENGTH : undefined}
+            aria-invalid={passwordInvalid}
+            aria-describedby={passwordInvalid ? "password-issues" : undefined}
             className={`${inputClass} pr-11`}
           />
           <RevealToggle
@@ -267,50 +279,21 @@ export function SignInForm({ next }: { next: string }) {
           />
         </div>
 
-        {/* Los requisitos, a la vista siempre que se está dando de alta, y
-            marcados en cuanto se cumplen. Sin ellos, las reglas solo
-            aparecen cuando el navegador bloquea el envío con un texto
-            suyo, y quien está escribiendo no sabe qué le falta hasta
-            entonces; con ellos se ve la falta mientras se corrige, que es
-            lo que hace el aviso por regla superada. */}
-        {register && (
-          <ul className="space-y-1 pt-1">
-            {PASSWORD_RULES.map((rule) => {
-              const met = satisfiesRule(rule, password);
-
-              return (
-                <li
-                  key={rule.id}
-                  /* El acento del tema para lo cumplido y el gris de
-                     reposo para lo que falta. Nunca `alert`, que en esta
-                     paleta está reservado a "esto es un error": un campo
-                     vacío con cuatro requisitos rojos se lee como un
-                     formulario roto en vez de como uno que aún no ha
-                     empezado. */
-                  className={`flex items-center gap-2 text-[0.6875rem] uppercase tracking-[0.18em] transition-colors ${
-                    met ? "text-neon-soft" : "text-vector-off"
-                  }`}
-                >
-                  {met ? (
-                    <Check size={12} strokeWidth={3} aria-hidden className="shrink-0" />
-                  ) : (
-                    <span aria-hidden className="inline-block h-1 w-1 shrink-0 bg-current" />
-                  )}
-                  {passwordHint(rule)}
-                  {/* El estado también en texto, no solo en el color y el
-                      icono, para que se lea con un lector de pantalla y no
-                      dependa de distinguir un cian de un gris. */}
-                  <span className="sr-only">{met ? " — done" : " — pending"}</span>
-                </li>
-              );
-            })}
+        {passwordInvalid && (
+          <ul id="password-issues" aria-live="polite" className="space-y-1 pt-1">
+            {invalidPasswordRules.map((rule) => (
+              <li key={rule.id} className="flex items-center gap-2 text-[0.6875rem] uppercase tracking-[0.18em] text-alert-soft">
+                <span aria-hidden className="inline-block h-1 w-1 shrink-0 bg-current" />
+                {passwordHint(rule)}
+              </li>
+            ))}
           </ul>
         )}
       </div>
 
       <Slide open={register}>
         <div className="mt-5 space-y-2">
-          <label htmlFor="confirmPassword" className="hud block text-vector-dim">
+          <label htmlFor="confirmPassword" className="hud block text-vector-dim !text-[0.7rem]">
             CONFIRM PASSWORD
           </label>
           <div className="relative">
@@ -374,13 +357,18 @@ export function SignInForm({ next }: { next: string }) {
         <button
           type="button"
           disabled={pending}
-          onClick={() => setRegister((value) => !value)}
+          onClick={() => {
+            setRegister((value) => !value);
+            setShowPasswordIssues(false);
+            setPassword("");
+          }}
           className="hud cursor-pointer text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {register ? "HAVE AN ACCOUNT? SIGN IN" : "NO ACCOUNT? REGISTER"}
+          {register ? "GOT AN ACCOUNT? SIGN IN" : "NO ACCOUNT? REGISTER"}
         </button>
       </div>
       </form>
+      </div>
     </>
   );
 }

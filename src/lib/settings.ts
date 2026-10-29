@@ -103,6 +103,7 @@ export function encodeSettings(settings: StoredSettings): string {
 export const settingsScript = [
   "(function(){try{",
   "var r=document.documentElement;",
+  "if(r.getAttribute('data-theme'))return;",
   `var s=JSON.parse(localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})||'null');`,
   "if(!s)return;",
   `if(${JSON.stringify(themes.map((theme) => theme.id))}.indexOf(s.theme)>-1){r.setAttribute("data-theme",s.theme)}`,
