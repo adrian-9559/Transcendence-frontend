@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 /**
@@ -26,24 +26,55 @@ export function Sheet({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  const closeAndRestoreFocus = useCallback(() => {
+    onClose();
+    previousFocusRef.current?.focus();
+  }, [onClose]);
+
   /* Escape cierra, igual que en el widget. Un panel que no se puede
      cerrar con el teclado no es un panel, es una pantalla. */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        closeAndRestoreFocus();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const nodes = panelRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!nodes?.length) return;
+
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
 
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
     document.addEventListener("keydown", onKey);
 
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [closeAndRestoreFocus]);
 
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-void/80 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby="sheet-title"
       /* Pulsar en el fondo —que es el `div` de fuera, no el panel—
          cierra. Comparar `target` con `currentTarget` es lo que
          distingue «pulsé el velo» de «pulsé dentro del panel» sin
@@ -52,14 +83,14 @@ export function Sheet({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="wire max-h-[82svh] w-full max-w-md overflow-y-auto bg-void p-5">
+      <div ref={panelRef} className="wire max-h-[min(82svh,48rem)] w-full max-w-md overflow-y-auto overscroll-contain bg-void p-5">
         <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
-          <h2 className="pixel-case truncate text-vector">{title}</h2>
+          <h2 id="sheet-title" className="pixel-case truncate text-vector">{title}</h2>
 
           <button
             type="button"
-            autoFocus
-            onClick={onClose}
+            ref={closeButtonRef}
+            onClick={closeAndRestoreFocus}
             className="hud -mr-1 shrink-0 cursor-pointer p-1 text-vector-dim transition-colors hover:text-neon"
             aria-label={`Close ${title}`}
           >

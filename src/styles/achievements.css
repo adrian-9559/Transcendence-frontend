@@ -21,6 +21,11 @@
     #050708;
 }
 
+.achievement-title-progress {
+  color: color-mix(in oklab, var(--color-neon) 68%, white);
+  text-shadow: 0 0 12px color-mix(in oklab, var(--color-neon) 32%, transparent);
+}
+
 .achievement-tile-complete {
   border-color: color-mix(in oklab, var(--color-neon) 35%, var(--color-vector-line));
   background:
@@ -290,6 +295,30 @@
   line-height: 1.8;
   -webkit-font-smoothing: none;
   font-smooth: never;
+}
+
+.achievement-stat-label {
+  display: block;
+  min-height: 2.8em;
+  font-family: var(--font-pixel-case);
+  font-size: clamp(0.48rem, 1.5vw, 0.625rem);
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (max-width: 380px) {
+  .achievement-stat-label {
+    font-size: 0.42rem;
+    letter-spacing: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .achievement-stat-value {
+    font-size: clamp(0.65rem, 2.8vw, 0.8rem);
+    line-height: 1.5;
+  }
 }
 
 .recent-achievement-title {

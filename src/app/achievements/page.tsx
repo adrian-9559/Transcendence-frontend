@@ -22,19 +22,19 @@ export default async function AchievementsPage() {
   }));
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
-      <section className="wire p-5 sm:p-7">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+      <section className="wire p-4 sm:p-7">
         <div className="mb-6 border-b border-vector-line pb-4">
           <div>
             <p className="hud-chip text-neon">PILOT RECORD</p>
-            <h1 className="hud mt-2 text-2xl text-vector sm:text-3xl">ACHIEVEMENTS</h1>
+            <h1 className="hud mt-2 text-3xl leading-tight text-neon sm:text-4xl">ACHIEVEMENTS UNLOCKED</h1>
             <p className="hud mt-2 text-sm text-vector-dim">EVERY GOAL, LEVEL, AND UNLOCK IN ONE PLACE.</p>
           </div>
         </div>
 
         {progress.status !== "ok" && (
           <p
-            className={`hud mb-6 border-l-2 pl-3 text-[0.8125rem] leading-relaxed ${
+            className={`hud mb-6 break-words border-l-2 pl-3 text-xs leading-relaxed sm:text-[0.8125rem] ${
               progress.status === "down"
                 ? "border-vector-line text-vector-mid"
                 : "border-alert/60 text-alert"

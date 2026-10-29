@@ -204,14 +204,14 @@ export function ProfileEditor({ user }: { user: SessionUser }) {
 
   return (
     <div data-editing="true" className="lg:min-w-0 lg:flex-1">
-      <div className="flex items-center gap-6">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         {/* Como la vista previa de /settings: el marco del watcher es
             de 200px y la bola pequeña flotaba en aire. */}
-        <div className="shrink-0 [--eyt-size:120px] [&_.eyt]:size-[132px]">
+        <div className="shrink-0 self-center [--eyt-size:120px] [&_.eyt]:size-[132px] sm:self-auto">
           <Watcher size={120} shape={eyeShape} eyes={eyeLook} within="main" />
         </div>
 
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="w-full min-w-0 flex-1 space-y-2">
           <label htmlFor="profile-name" className="hud hud-label block">
             CALLSIGN
           </label>

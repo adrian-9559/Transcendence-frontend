@@ -80,6 +80,21 @@ export function GameHero() {
 
     return () => cancelAnimationFrame(id);
   }, []);
+
+  /* La intro tapa el menú mientras corre. Si el piloto empieza a
+     navegar con Tab, se quita enseguida para que el foco nunca avance
+     por controles invisibles detrás de la pantalla de arranque. */
+  useEffect(() => {
+    if (booted) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") finishBoot();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [booted, finishBoot]);
+
   return (
     <section
       aria-label="Lunar Lander — Vector Edition"

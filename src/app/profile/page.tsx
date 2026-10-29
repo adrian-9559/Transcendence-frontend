@@ -66,7 +66,7 @@ export default async function ProfilePage() {
   const totalTiers = rows.reduce((sum, row) => sum + row.tiers.length, 0);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
       {/* La cabecera es un panel de lecturas, no un héroe: quién eres
           (con su edición y su salida) y dónde estás. La sesión ya no
           tiene zona propia; salir vive junto a EDITAR y borrar al

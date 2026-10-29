@@ -51,7 +51,12 @@ export function Leaderboard() {
         </span>
       </div>
 
-      <div className="wire overflow-x-auto">
+      <div
+        className="wire hidden overflow-x-auto overscroll-x-contain lg:block"
+        role="region"
+        aria-label="Leaderboard table. Scroll horizontally to see all columns."
+        tabIndex={0}
+      >
         <table className="w-full min-w-[640px] border-collapse">
           <thead>
             <tr className="border-b border-vector-line">
@@ -100,6 +105,7 @@ export function Leaderboard() {
                         className="pilot-mark"
                         data-theme={accent ?? undefined}
                         style={{ "--pilot": "28px" } as CSSProperties}
+                        aria-hidden="true"
                       >
                         <Watcher
                           size={28}
@@ -131,6 +137,85 @@ export function Leaderboard() {
           </tbody>
         </table>
       </div>
+
+      <ol
+        className="wire divide-y divide-vector-line lg:hidden"
+        aria-label="Pilot rankings"
+      >
+        {rows.map((entry, index) => {
+          const isYou = entry.pilot === "PILOT_001";
+          const mark =
+            readPilotAvatar(entry.avatar) ?? { shape: "Cube", eyes: "Slant" };
+          const accent = isThemeId(entry.hue) ? entry.hue : null;
+
+          return (
+            <li
+              key={`${entry.pilot}-${entry.mode}-mobile`}
+              className={`p-3 sm:p-4 ${isYou ? "bg-neon/10" : ""}`}
+            >
+              <article aria-label={`Rank ${index + 1}: ${entry.pilot}`}>
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                  <span
+                    className={`hud w-7 shrink-0 tabular-nums sm:w-8 ${
+                      index < 3 ? "glow-text" : "text-vector-dim"
+                    }`}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className="pilot-mark shrink-0"
+                    data-theme={accent ?? undefined}
+                    style={{ "--pilot": "28px" } as CSSProperties}
+                    aria-hidden="true"
+                  >
+                    <Watcher
+                      size={28}
+                      frameSize={28}
+                      shape={mark.shape}
+                      eyes={mark.eyes}
+                      idle
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate text-[0.7rem] sm:text-xs ${
+                        isYou ? "glow-text" : "text-vector"
+                      }`}
+                      style={{ fontFamily: "var(--font-pixel-case)" }}
+                    >
+                      {entry.pilot}{isYou ? " (YOU)" : ""}
+                    </p>
+                    <p className="hud-chip mt-1 truncate text-vector-mid">
+                      {entry.mode}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="hud-chip text-vector-mid">SCORE</p>
+                    <p className="hud glow-text tabular-nums text-vector">
+                      {entry.score.toLocaleString("en-US")}
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-vector-line pt-3 pl-10 sm:pl-11">
+                  <div className="min-w-0">
+                    <dt className="hud-chip text-vector-mid">LANDINGS</dt>
+                    <dd className="hud mt-1 tabular-nums text-vector-dim">
+                      {entry.landings}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 text-right">
+                    <dt className="hud-chip text-vector-mid">FLIGHT TIME</dt>
+                    <dd className="hud mt-1 tabular-nums text-vector-dim">
+                      {entry.flightTime}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            </li>
+          );
+        })}
+      </ol>
     </>
   );
 }

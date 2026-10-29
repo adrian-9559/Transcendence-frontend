@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
       {/* El `LOCAL` que iba en la cabecera se ha ido: dónde viven estos
           ajustes ya no es una constante —depende de si hay sesión y de si
           el último cambio ha llegado ya al backend—, y esa respuesta la
