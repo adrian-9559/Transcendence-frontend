@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
 import Script from "next/script";
+import { getSession } from "@/lib/dal";
 import { AuthProvider } from "@/components/auth-provider";
 import { SettingsProvider } from "@/components/settings-provider";
 import { ChatWidget } from "@/components/chat-widget";
@@ -52,13 +53,21 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // El tema del piloto autenticado se conoce en el servidor a partir de la
+  // cookie de sesión, así que se pinta ya en el primer HTML y no hay que
+  // esperar al fetch del cliente para que el color deje de ser el azul por
+  // defecto.
+  const session = await getSession();
+  const theme = session?.user?.theme ?? null;
+
   return (
     // `data-theme` / `data-motion` los fija el script de abajo antes de hidratar,
     // así que el servidor no puede conocerlos: se silencia el aviso de
     // desajuste de atributos en <html>.
     <html
       lang="en"
+      data-theme={theme ?? undefined}
       className={`${vector.variable} ${pixel.variable} ${pixelCase.variable} h-full antialiased`}
       suppressHydrationWarning
     >

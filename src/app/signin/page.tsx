@@ -31,9 +31,7 @@ export default async function SignInPage({
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-16 sm:px-8">
-      <div className="wire glow-ring p-6 sm:p-8">
-        <SignInForm next={safeNext(next)} />
-      </div>
+      <SignInForm next={safeNext(next)} />
 
       <div className="mt-6 text-center">
         <Link

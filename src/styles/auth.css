@@ -1,0 +1,26 @@
+.auth-input {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--color-vector-line);
+  box-shadow: none;
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.auth-input:hover {
+  border-color: var(--color-vector-mid);
+}
+
+.auth-input:focus,
+.auth-input:focus-visible {
+  border-color: color-mix(in oklab, var(--color-neon) 58%, var(--color-vector-line));
+  box-shadow: none;
+  outline: none;
+}
+
+.auth-input[aria-invalid="true"],
+.auth-input[aria-invalid="true"]:hover,
+.auth-input[aria-invalid="true"]:focus,
+.auth-input[aria-invalid="true"]:focus-visible {
+  border-color: var(--color-alert);
+}

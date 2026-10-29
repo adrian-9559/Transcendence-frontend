@@ -9,7 +9,7 @@ import { MagnifyingDock } from "@/components/magnifying-dock";
 export function SiteHeader() {
   const pathname = usePathname();
 
-  if (pathname === "/") return null;
+  if (pathname === "/" || pathname === "/signin") return null;
 
   return (
     <header className="sticky top-0 z-30 py-2 sm:py-4">

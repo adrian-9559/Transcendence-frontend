@@ -34,15 +34,6 @@ export const metadata = {
   title: "PROFILE — LUNAR LANDER",
 };
 
-const stats = [
-  { label: "FLIGHTS", value: "047" },
-  { label: "LANDINGS", value: "031" },
-  { label: "CRASHES", value: "016" },
-  { label: "BEST SCORE", value: "01240" },
-  { label: "FLIGHT TIME", value: "18:42" },
-  { label: "FUEL LEFT AVG", value: "23%" },
-];
-
 export default async function ProfilePage() {
   const user = await requireUser();
   const progress = await getAchievements();
@@ -86,17 +77,6 @@ export default async function ProfilePage() {
             <p className="hud mt-3 text-vector-mid">TOP 12%</p>
           </div>
         </div>
-      </section>
-
-      <section className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {stats.map((stat) => (
-          <div key={stat.label} className="wire p-5">
-            <p className="hud text-vector-dim">{stat.label}</p>
-            <p className="pixel-case glow-text mt-3 text-base leading-relaxed tabular-nums sm:text-lg">
-              {stat.value}
-            </p>
-          </div>
-        ))}
       </section>
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
@@ -144,10 +124,6 @@ export default async function ProfilePage() {
         <RecentAchievements rows={rows} />
       </section>
 
-      <p className="hud mt-10 text-vector-mid">
-        STATS ARE PLACEHOLDER — REPLACED BY PLAYER DATA ONCE THE GAME MODULE
-        LANDS
-      </p>
     </main>
   );
 }
