@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 /**
@@ -29,10 +29,19 @@ export function Sheet({
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closingRef = useRef(false);
+  const [isClosing, setIsClosing] = useState(false);
 
   const closeAndRestoreFocus = useCallback(() => {
-    onClose();
-    previousFocusRef.current?.focus();
+    if (closingRef.current) return;
+
+    closingRef.current = true;
+    setIsClosing(true);
+    closeTimerRef.current = setTimeout(() => {
+      onClose();
+      previousFocusRef.current?.focus();
+    }, 360);
   }, [onClose]);
 
   /* Escape cierra, igual que en el widget. Un panel que no se puede
@@ -66,12 +75,17 @@ export function Sheet({
     closeButtonRef.current?.focus();
     document.addEventListener("keydown", onKey);
 
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
   }, [closeAndRestoreFocus]);
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-void/80 p-4"
+      className={`achievement-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4 sm:p-6 ${
+        isClosing ? "achievement-overlay-closing" : ""
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="sheet-title"
@@ -80,10 +94,13 @@ export function Sheet({
          distingue «pulsé el velo» de «pulsé dentro del panel» sin
          tener que parar la propagación en cada cosa de dentro. */
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) closeAndRestoreFocus();
       }}
     >
-      <div ref={panelRef} className="wire max-h-[min(82svh,48rem)] w-full max-w-md overflow-y-auto overscroll-contain bg-void p-5">
+      <div
+        ref={panelRef}
+        className="achievement-dialog wire relative my-auto max-h-[min(82svh,48rem)] w-full max-w-md overflow-y-auto overscroll-contain p-5"
+      >
         <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
           <h2 id="sheet-title" className="pixel-case truncate text-vector">{title}</h2>
 

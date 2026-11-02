@@ -23,13 +23,11 @@ export default async function AchievementsPage() {
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
-      <section className="wire p-4 sm:p-7">
-        <div className="mb-6 border-b border-vector-line pb-4">
-          <div>
-            <p className="hud-chip text-neon">PILOT RECORD</p>
-            <h1 className="hud mt-2 text-3xl leading-tight text-neon sm:text-4xl">ACHIEVEMENTS UNLOCKED</h1>
-            <p className="hud mt-2 text-sm text-vector-dim">EVERY GOAL, LEVEL, AND UNLOCK IN ONE PLACE.</p>
-          </div>
+      <section className="wire bg-void p-4 sm:p-7">
+        <div className="mb-6">
+          <h1 className="hud text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+            ACHIEVEMENTS
+          </h1>
         </div>
 
         {progress.status !== "ok" && (
