@@ -92,12 +92,13 @@ export function toPilot(value: unknown): Pilot | null {
 
   const email = typeof user.email === "string" ? user.email : "";
   const name = text(user.name);
+  const avatar = readPilotAvatar(user.avatar);
 
   return {
     id,
     name: name ?? (email || id),
-    hue: isThemeId(user.theme) ? user.theme : null,
-    avatar: readPilotAvatar(user.avatar),
+    hue: avatar?.color ?? (isThemeId(user.theme) ? user.theme : null),
+    avatar,
     lastSeenAt: instant(user.lastSignInAt),
   };
 }

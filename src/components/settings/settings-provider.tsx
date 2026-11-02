@@ -407,7 +407,8 @@ function adopt(theme: unknown, avatar: { shape?: unknown; eyes?: unknown; color?
   if (
     now.theme === settings.theme &&
     now.eyeShape === settings.eyeShape &&
-    now.eyeLook === settings.eyeLook
+    now.eyeLook === settings.eyeLook &&
+    now.avatarColor === settings.avatarColor
   ) {
     return;
   }
