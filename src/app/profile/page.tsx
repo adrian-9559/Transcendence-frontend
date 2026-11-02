@@ -61,12 +61,15 @@ export default async function ProfilePage() {
   const totalTiers = rows.reduce((sum, row) => sum + row.tiers.length, 0);
 
   return (
-    <PageShell>
+    <PageShell className="flex-none pb-4 sm:pb-6">
       {/* La cabecera es un panel de lecturas, no un héroe: quién eres
           (con su edición y su salida) y dónde estás. La sesión ya no
           tiene zona propia; salir vive junto a EDITAR y borrar al
           fondo, cada uno donde un clic equivocado duele menos. */}
       <PagePanel compact className="border-b-0">
+        <h1 className="hud mb-6 text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+          PROFILE
+        </h1>
         <div className="profile-card flex flex-col gap-6 lg:flex-row">
           {/* La ficha de identidad con su edición dentro: en reposo es
               avatar, nombre, correo e ID; EDIT PROFILE abre el modo
