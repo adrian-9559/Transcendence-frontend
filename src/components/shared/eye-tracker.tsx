@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
-import { useSettings } from "@/components/settings-provider";
+import { useSettings } from "@/components/settings/settings-provider";
 
 /* ══ Eye tracker ═══════════════════════════════════════════
    A ball with two eyes that watches your cursor, wherever it is

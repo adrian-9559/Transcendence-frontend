@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, MessageSquare, Users, X } from "lucide-react";
-import { useAuth } from "@/components/auth-provider";
-import { ConversationMark } from "@/components/conversation-mark";
-import { ChatIcon } from "@/components/pixel-icons";
+import { useAuth } from "@/components/auth/auth-provider";
+import { ConversationMark } from "@/components/chat/conversation-mark";
+import { ChatIcon } from "@/components/shared/pixel-icons";
 import { listConversations, listenChat, threadIdFor, type Conversation } from "@/lib/chat";
 import { stamp } from "@/lib/chat-time";
 

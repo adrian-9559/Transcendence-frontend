@@ -2,12 +2,12 @@ import {
   achievements,
   tiersUnlocked,
 } from "@/data/achievements";
-import { DeleteAccountButton } from "@/components/delete-account-button";
-import { PilotAvatar } from "@/components/pilot-avatar";
+import { DeleteAccountButton } from "@/components/settings/delete-account-button";
+import { PilotAvatar } from "@/components/profile/pilot-avatar";
 import { signOutAction } from "@/app/actions/auth";
 
 import Link from "next/link";
-import { RecentAchievements } from "@/components/recent-achievements";
+import { RecentAchievements } from "@/components/achievements/recent-achievements";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 

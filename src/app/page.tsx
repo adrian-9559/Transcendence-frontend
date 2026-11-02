@@ -1,4 +1,4 @@
-import { GameHero } from "@/components/game-hero";
+import { GameHero } from "@/components/game/game-hero";
 
 export default function Home() {
   return (

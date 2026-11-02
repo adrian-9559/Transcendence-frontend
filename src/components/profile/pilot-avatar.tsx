@@ -1,7 +1,7 @@
 "use client";
 
-import { Watcher } from "@/components/eye-tracker";
-import { useSettings } from "@/components/settings-provider";
+import { Watcher } from "@/components/shared/eye-tracker";
+import { useSettings } from "@/components/settings/settings-provider";
 
 /**
  * El avatar del piloto: el mismo ojo que se elige en /settings, con la

@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { Mode } from "@/data/modes";
-import { useSettings } from "@/components/settings-provider";
+import { useSettings } from "@/components/settings/settings-provider";
 import { Lander, Ridge, Stars } from "./vector-scene";
 
 type SplitHeroProps = {

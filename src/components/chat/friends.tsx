@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, UserPlus, UserX, X } from "lucide-react";
-import { PilotMark } from "@/components/pilot-mark";
-import { PresenceDot } from "@/components/presence-dot";
-import { useAuth } from "@/components/auth-provider";
+import { PilotMark } from "@/components/profile/pilot-mark";
+import { PresenceDot } from "@/components/chat/presence-dot";
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   acceptRequest,
   askToBeFriends,

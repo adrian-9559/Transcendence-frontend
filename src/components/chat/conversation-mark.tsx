@@ -1,6 +1,6 @@
 import { Users } from "lucide-react";
-import { PilotMark } from "@/components/pilot-mark";
-import { PresenceDot } from "@/components/presence-dot";
+import { PilotMark } from "@/components/profile/pilot-mark";
+import { PresenceDot } from "@/components/chat/presence-dot";
 import type { Conversation } from "@/lib/chat";
 import { presenceOf, usePresence } from "@/lib/presence";
 

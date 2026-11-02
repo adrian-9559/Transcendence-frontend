@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
 import Script from "next/script";
 import { getSession } from "@/lib/dal";
-import { AuthProvider } from "@/components/auth-provider";
-import { SettingsProvider } from "@/components/settings-provider";
-import { ChatWidget } from "@/components/chat-widget";
-import { SiteHeader } from "@/components/site-header";
+import { AuthProvider } from "@/components/auth/auth-provider";
+import { SettingsProvider } from "@/components/settings/settings-provider";
+import { ChatWidget } from "@/components/chat/chat-widget";
+import { SiteHeader } from "@/components/layout/site-header";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
 

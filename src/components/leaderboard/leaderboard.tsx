@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Watcher } from "@/components/eye-tracker";
+import { Watcher } from "@/components/shared/eye-tracker";
 import { leaderboard } from "@/data/leaderboard";
 import { readPilotAvatar } from "@/data/eye";
 import { isThemeId } from "@/data/themes";

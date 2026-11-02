@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { leaderboard } from "@/data/leaderboard";
 import { modes } from "@/data/modes";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 import { BootSequence } from "./boot-sequence";
 import { Lander, Ridge, Stars } from "./vector-scene";
 

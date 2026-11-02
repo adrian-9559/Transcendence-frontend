@@ -1,4 +1,4 @@
-import { ProfileEditor } from "@/components/profile-editor";
+import { ProfileEditor } from "@/components/profile/profile-editor";
 import { requireUser } from "@/lib/dal";
 
 export const metadata = {

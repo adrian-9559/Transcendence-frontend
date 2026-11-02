@@ -1,9 +1,9 @@
 "use client";
 
 import { themes } from "@/data/themes";
-import { useSettings, type SettingsSync } from "@/components/settings-provider";
-import { useAuth } from "@/components/auth-provider";
-import { DeleteAccountButton } from "@/components/delete-account-button";
+import { useSettings, type SettingsSync } from "@/components/settings/settings-provider";
+import { useAuth } from "@/components/auth/auth-provider";
+import { DeleteAccountButton } from "@/components/settings/delete-account-button";
 
 function Section({
   title,

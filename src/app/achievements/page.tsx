@@ -1,5 +1,5 @@
 import { achievements, tiersUnlocked } from "@/data/achievements";
-import { AchievementList } from "@/components/achievement-list";
+import { AchievementList } from "@/components/achievements/achievement-list";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 

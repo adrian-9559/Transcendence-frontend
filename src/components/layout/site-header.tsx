@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { MagnifyingDock } from "@/components/magnifying-dock";
+import { MagnifyingDock } from "@/components/layout/magnifying-dock";
 
 /* En el menú principal no hay barra: ni logo ni dock. El menú ya
    trae sus propios caminos (PLAY, RANKING, CREATE ONE) y la

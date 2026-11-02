@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SignInForm } from "@/components/signin-form";
+import { SignInForm } from "@/components/auth/signin-form";
 
 /**
  * La pantalla de entrada.
