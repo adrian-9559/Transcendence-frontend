@@ -168,7 +168,7 @@ export async function signInAction(
 
   try {
     const { user, accessToken, refreshToken, expiresAt } = await apiLogin({
-      email: trimmed,
+      identifier: trimmed,
       password,
     });
 
