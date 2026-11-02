@@ -2,7 +2,7 @@
 
 import type { Mode } from "@/data/modes";
 import { modes } from "@/data/modes";
-import { flightHud, Hud } from "./hud";
+import { flightHud, Hud } from "@/components/shared/hud";
 import { ModeCards } from "./mode-cards";
 
 /* The board reads the same selection the split hero writes, so both
