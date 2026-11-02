@@ -11,10 +11,10 @@ import {
   PersonIcon,
   SlidersIcon,
   TrophyIcon,
-} from "@/components/pixel-icons";
-import { useAuth } from "@/components/auth-provider";
-import { Watcher } from "@/components/eye-tracker";
-import { useSettings } from "@/components/settings-provider";
+} from "@/components/shared/pixel-icons";
+import { useAuth } from "@/components/auth/auth-provider";
+import { Watcher } from "@/components/shared/eye-tracker";
+import { useSettings } from "@/components/settings/settings-provider";
 
 type Item = { key: string; label: string; href: string; icon: ReactNode };
 

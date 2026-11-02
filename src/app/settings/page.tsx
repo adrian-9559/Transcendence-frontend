@@ -1,4 +1,4 @@
-import { SettingsPanel } from "@/components/settings-panel";
+import { SettingsPanel } from "@/components/settings/settings-panel";
 
 export const metadata = {
   title: "SETTINGS — LUNAR LANDER",

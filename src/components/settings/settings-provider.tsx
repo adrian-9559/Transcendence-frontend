@@ -9,7 +9,7 @@ import {
 } from "react";
 import { isEyeLook, isEyeShape, type EyeLook, type EyeShape } from "@/data/eye";
 import { defaultTheme, isThemeId, type ThemeId } from "@/data/themes";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 import {
   decodeSettings,
   encodeSettings,

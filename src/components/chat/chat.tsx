@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Info, MessageSquare, Plus, Send, UserPlus } from "lucide-react";
-import { ConversationMark } from "@/components/conversation-mark";
-import { Friends } from "@/components/friends";
-import { FriendsIcon } from "@/components/pixel-icons";
-import { GroupPanel } from "@/components/group-panel";
-import { NewGroupPanel } from "@/components/new-group-panel";
+import { ConversationMark } from "@/components/chat/conversation-mark";
+import { Friends } from "@/components/chat/friends";
+import { FriendsIcon } from "@/components/shared/pixel-icons";
+import { GroupPanel } from "@/components/chat/group-panel";
+import { NewGroupPanel } from "@/components/chat/new-group-panel";
 import {
   authorIn,
   listConversations,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/chat";
 import { dayLine, stamp } from "@/lib/chat-time";
 import { presenceOf, usePresence } from "@/lib/presence";
-import { useAuth } from "@/components/auth-provider";
+import { useAuth } from "@/components/auth/auth-provider";
 
 /**
  * El chat: la lista de conversaciones a un lado, el hilo al otro.

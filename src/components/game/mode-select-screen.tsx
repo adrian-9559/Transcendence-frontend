@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { modes } from "@/data/modes";
-import { SplitHero } from "./split-hero";
+import { SplitHero } from "@/components/layout/split-hero";
 
 /* ══ mode select ═══════════════════════════════════════════════
    La selección vive aquí y no dentro del SplitHero: `launched` es

@@ -1,4 +1,4 @@
-import { Watcher } from "@/components/eye-tracker";
+import { Watcher } from "@/components/shared/eye-tracker";
 import { readPilotAvatar, type PilotAvatar } from "@/data/eye";
 import { isThemeId, type ThemeId } from "@/data/themes";
 

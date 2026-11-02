@@ -1,4 +1,4 @@
-import { ModeSelectScreen } from "@/components/mode-select-screen";
+import { ModeSelectScreen } from "@/components/game/mode-select-screen";
 
 export const metadata = {
   title: "GAME MODES — LUNAR LANDER",

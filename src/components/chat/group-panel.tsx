@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut, Trash2, UserX } from "lucide-react";
-import { PilotMark } from "@/components/pilot-mark";
-import { Sheet } from "@/components/sheet";
+import { PilotMark } from "@/components/profile/pilot-mark";
+import { Sheet } from "@/components/shared/sheet";
 import {
   addGroupMember,
   deleteGroup,

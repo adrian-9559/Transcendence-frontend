@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
-import { PilotMark } from "@/components/pilot-mark";
-import { Sheet } from "@/components/sheet";
+import { PilotMark } from "@/components/profile/pilot-mark";
+import { Sheet } from "@/components/shared/sheet";
 import { createGroup } from "@/lib/groups";
 import { loadCircle } from "@/lib/friends";
 import type { Pilot } from "@/lib/social-wire";
