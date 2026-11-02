@@ -70,7 +70,7 @@ function MotionToggle() {
   const { reduceMotion, setReduceMotion } = useSettings();
 
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-6 border border-vector-line px-4 py-3 transition-colors hover:border-neon/60">
+    <label className="flex cursor-pointer items-center justify-between gap-6 px-1 py-1 transition-colors">
       <span className="min-w-0">
         <span className="hud block text-vector">REDUCIR MOVIMIENTO</span>
         <span className="hud mt-1 block text-vector-mid">
