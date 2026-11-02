@@ -2,7 +2,7 @@
 
 import type { Mode } from "@/data/modes";
 import { modes } from "@/data/modes";
-import { flightHud, Hud } from "./hud";
+import { flightHud, Hud } from "@/components/shared/hud";
 import { ModeCards } from "./mode-cards";
 
 /* The board reads the same selection the split hero writes, so both
@@ -26,7 +26,7 @@ export function GameBoard({
 
   return (
     <section id="game" className="space-y-4" aria-label="Game modes">
-      <div className="wire glow-ring px-5 py-5 sm:px-8 sm:py-6">
+      <div className="wire px-5 py-5 sm:px-8 sm:py-6">
         <Hud
           left={flightHud.left}
           right={flightHud.right}
