@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { leaderboard } from "@/data/leaderboard";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
-import { BootSequence } from "./boot-sequence";
-import { Lander, Ridge, Stars } from "./vector-scene";
+import { BootSequence } from "@/components/layout/boot-sequence";
+import { Lander, Ridge, Stars } from "@/components/layout/vector-scene";
 
 /* ══ game hero: el mueble ═════════════════════════════════════
     La portada es una recreativa: arriba la tira de 1UP/HI-SCORE, en
