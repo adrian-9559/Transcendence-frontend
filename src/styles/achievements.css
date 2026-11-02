@@ -243,11 +243,17 @@
 }
 
 .achievement-overlay-closing {
-  animation: achievement-overlay-out 280ms ease-in both;
+  animation-name: achievement-overlay-out;
+  animation-duration: 280ms;
+  animation-timing-function: ease-in;
+  animation-fill-mode: both;
 }
 
 .achievement-overlay-closing .achievement-dialog {
-  animation: achievement-dialog-out 360ms cubic-bezier(0.55, 0, 0.78, 0) both;
+  animation-name: achievement-dialog-out !important;
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.55, 0, 0.78, 0);
+  animation-fill-mode: both;
 }
 
 @keyframes achievement-overlay-in {
