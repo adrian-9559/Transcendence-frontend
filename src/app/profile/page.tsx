@@ -10,6 +10,7 @@ import Link from "next/link";
 import { RecentAchievements } from "@/components/achievements/recent-achievements";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
+import { PagePanel, PageShell } from "@/components/layout/page-shell";
 
 /**
  * La pantalla del piloto.
@@ -60,12 +61,15 @@ export default async function ProfilePage() {
   const totalTiers = rows.reduce((sum, row) => sum + row.tiers.length, 0);
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+    <PageShell>
       {/* La cabecera es un panel de lecturas, no un héroe: quién eres
           (con su edición y su salida) y dónde estás. La sesión ya no
           tiene zona propia; salir vive junto a EDITAR y borrar al
           fondo, cada uno donde un clic equivocado duele menos. */}
-      <section className="wire glow-ring p-6 sm:p-8">
+      <PagePanel compact className="border-b-0">
+        <h1 className="hud mb-6 text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+          PROFILE
+        </h1>
         <div className="profile-card flex flex-col gap-6 lg:flex-row">
           {/* La ficha de identidad con su edición dentro: en reposo es
               avatar, nombre, correo e ID; EDIT PROFILE abre el modo
@@ -86,9 +90,9 @@ export default async function ProfilePage() {
             )}
 
             <div className="min-w-0 flex-1 space-y-2">
-              <h1 className="pixel-case truncate text-base leading-relaxed text-vector sm:text-lg">
+              <h2 className="pixel-case truncate text-base leading-relaxed text-vector sm:text-lg">
                 {user.name || user.email || "PILOT"}
-              </h1>
+              </h2>
               <p className="hud mt-1 text-vector-mid">
                 LEVEL {user.level != null ? String(user.level).padStart(2, "0") : "01"}
               </p>
@@ -112,7 +116,7 @@ export default async function ProfilePage() {
             </div>
           </div>
         </div>
-      </section>
+      </PagePanel>
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
@@ -124,7 +128,7 @@ export default async function ProfilePage() {
           Y se dice: un cero sin explicar es indistinguible de «no has
           conseguido nada», y esa mentira es justo la que hay que
           evitar en una pantalla de logros. */}
-      <section id="achievements" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
+      <section id="achievements" className="scroll-mt-24 wire bg-void p-4 sm:p-6">
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line pb-3">
           <h2 className="hud text-vector">ACHIEVEMENTS</h2>
           <div className="flex flex-wrap items-center gap-3">
@@ -159,7 +163,6 @@ export default async function ProfilePage() {
 
         <RecentAchievements rows={rows} />
       </section>
-
-    </main>
+    </PageShell>
   );
 }

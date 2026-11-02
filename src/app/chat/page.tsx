@@ -26,12 +26,13 @@ export default async function ChatPage() {
   await requireUser();
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
-      <div className="mb-8 flex items-baseline justify-between border-b border-vector-line pb-3">
-        <h1 className="hud glow-text">CHAT</h1>
+    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+      <div className="wire bg-void p-4 sm:p-6">
+        <h1 className="hud mb-6 text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+          CHAT
+        </h1>
+        <Chat />
       </div>
-
-      <Chat />
     </main>
   );
 }

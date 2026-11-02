@@ -264,6 +264,20 @@ html {
   filter: drop-shadow(0 0 7px var(--glow-mid));
 }
 
+/* Fondo de estrellas fijo: queda detrás del contenido. */
+.starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.starfield-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* Component styles: effects and stateful visuals that need coordinated selectors. */
 @import "../styles/selection.css";
 @import "../styles/dock.css";

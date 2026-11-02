@@ -15,7 +15,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="border border-vector-line">
+    <section className="border border-vector-line bg-void">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line px-4 py-3">
         <h2 className="hud glow-text">{title}</h2>
         <p className="hud text-vector-mid">{hint}</p>
@@ -66,28 +66,6 @@ function ThemeSwatches() {
   );
 }
 
-function MotionToggle() {
-  const { reduceMotion, setReduceMotion } = useSettings();
-
-  return (
-    <label className="flex cursor-pointer items-center justify-between gap-6 border border-vector-line px-4 py-3 transition-colors hover:border-neon/60">
-      <span className="min-w-0">
-        <span className="hud block text-vector">REDUCIR MOVIMIENTO</span>
-        <span className="hud mt-1 block text-vector-mid">
-          DESACTIVA PARPADEO, TRANSICIONES Y DESPLAZAMIENTO SUAVE
-        </span>
-      </span>
-
-      <input
-        type="checkbox"
-        checked={reduceMotion}
-        onChange={(event) => setReduceMotion(event.target.checked)}
-        className="h-5 w-5 shrink-0 cursor-pointer accent-[var(--color-neon)]"
-      />
-    </label>
-  );
-}
-
 /**
  * Dónde se guarda lo que hay en pantalla ahora mismo.
  *
@@ -105,7 +83,7 @@ const STORAGE_LABEL: Record<SettingsSync, string> = {
 };
 
 export function SettingsPanel() {
-  const { theme, reduceMotion, reset, sync } = useSettings();
+  const { theme, reset, sync } = useSettings();
   const { status } = useAuth();
   const active = themes.find((item) => item.id === theme) ?? themes[0];
 
@@ -115,27 +93,17 @@ export function SettingsPanel() {
         <ThemeSwatches />
       </Section>
 
-      <Section title="MOVIMIENTO" hint="ACCESIBILIDAD">
-        <MotionToggle />
-      </Section>
-
       {status === "authenticated" && (
         <Section title="DELETE ACCOUNT" hint="NO UNDO">
           <DeleteAccountButton />
         </Section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line bg-void px-4 py-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
           <div>
             <dt className="hud hud-label">THEME</dt>
             <dd className="hud glow-text mt-1">{active.label}</dd>
-          </div>
-          <div>
-            <dt className="hud hud-label">MOTION</dt>
-            <dd className="hud hud-value mt-1">
-              {reduceMotion ? "REDUCED" : "FULL"}
-            </dd>
           </div>
           <div>
             <dt className="hud hud-label">STORAGE</dt>

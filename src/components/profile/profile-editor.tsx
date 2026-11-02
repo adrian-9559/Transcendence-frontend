@@ -257,8 +257,8 @@ export function ProfileEditor({
 
   return (
     <div data-editing="true" className="pixel-case lg:min-w-0 lg:flex-1">
-      <div className="grid gap-6 md:h-[28rem] md:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.2fr)] md:gap-4">
-        <section className="flex min-h-[18rem] flex-col items-center justify-center gap-4 p-4 text-center sm:p-5 md:min-h-0 md:overflow-y-auto">
+      <div className="grid gap-6 md:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.2fr)] md:gap-4">
+        <section className="flex flex-col items-center justify-center gap-4 p-4 text-center sm:p-5">
           <div
             data-theme={avatarColor}
             className="[--eyt-size:140px] [&_.eyt]:size-[152px] md:[--eyt-size:160px] md:[&_.eyt]:size-[172px]"
@@ -322,7 +322,7 @@ export function ProfileEditor({
           </div>
         </section>
 
-        <section className="flex min-h-[20rem] flex-col justify-center gap-3 p-4 sm:p-5 md:min-h-0 md:overflow-y-auto">
+        <section className="flex flex-col justify-center gap-3 p-4 sm:p-5">
           {avatarEditing ? (
             <>
               <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
@@ -416,7 +416,7 @@ export function ProfileEditor({
             type="button"
             onClick={saveProfile}
             disabled={saving}
-            className={`${secondaryButton} w-full text-center disabled:cursor-wait disabled:opacity-50 sm:w-auto`}
+            className={`${secondaryButton} ${hasUnsavedChanges ? "border-neon bg-neon text-void hover:border-neon hover:bg-void hover:text-neon" : ""} w-full text-center transition-colors disabled:cursor-wait disabled:opacity-50 sm:w-auto`}
           >
             {saving ? "SAVING" : hasUnsavedChanges ? "SAVE CHANGES" : "SAVED"}
           </button>

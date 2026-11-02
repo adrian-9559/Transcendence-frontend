@@ -52,7 +52,7 @@ export function Leaderboard() {
       </div>
 
       <div
-        className="wire hidden overflow-x-auto overscroll-x-contain lg:block"
+        className="wire hidden overflow-x-auto overscroll-x-contain bg-void lg:block"
         role="region"
         aria-label="Leaderboard table. Scroll horizontally to see all columns."
         tabIndex={0}
@@ -139,7 +139,7 @@ export function Leaderboard() {
       </div>
 
       <ol
-        className="wire divide-y divide-vector-line lg:hidden"
+        className="wire divide-y divide-vector-line bg-void lg:hidden"
         aria-label="Pilot rankings"
       >
         {rows.map((entry, index) => {

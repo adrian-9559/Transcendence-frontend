@@ -35,7 +35,7 @@
   max-height: min(26rem, 58svh);
   flex-direction: column;
   overflow: hidden;
-  background: color-mix(in oklab, var(--color-void) 94%, var(--color-neon));
+  background: var(--color-void);
   border: 1px solid var(--color-vector-line);
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--color-neon) 14%, transparent),

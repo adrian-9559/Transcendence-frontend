@@ -375,10 +375,9 @@
 
 .split-play-chip {
   border: 1px solid var(--color-vector-line);
-  background: rgb(0 0 0 / 0.8);
+  background: var(--color-void);
   color: var(--color-vector-mid);
   padding: 0.8rem 1.4rem;
-  backdrop-filter: blur(4px);
 }
 
 /* ── the seam ─────────────────────────────────────────────────
