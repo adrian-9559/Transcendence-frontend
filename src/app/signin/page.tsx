@@ -35,10 +35,10 @@ export default async function SignInPage({
 
       <div className="absolute inset-x-5 bottom-12 text-center sm:bottom-16">
         <Link
-          href="/"
-          className="hud text-vector-dim transition-colors hover:text-neon"
+          href="/game"
+          className="hud text-vector transition-colors hover:text-neon"
         >
-          BACK TO GAME
+          PLAY AS GUEST
         </Link>
       </div>
     </main>
