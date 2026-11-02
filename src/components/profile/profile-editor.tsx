@@ -256,7 +256,7 @@ export function ProfileEditor({
   }
 
   return (
-    <div data-editing="true" className="lg:min-w-0 lg:flex-1">
+    <div data-editing="true" className="pixel-case lg:min-w-0 lg:flex-1">
       <div className="grid gap-6 md:h-[28rem] md:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.2fr)] md:gap-4">
         <section className="flex min-h-[18rem] flex-col items-center justify-center gap-4 p-4 text-center sm:p-5 md:min-h-0 md:overflow-y-auto">
           <div
@@ -430,7 +430,7 @@ export function ProfileEditor({
               setAvatarEditing(false);
               setStatus(null);
               setFailed(false);
-              if (!forceEditing) setEditing(false);
+              router.push("/profile");
             }}
             className={`${secondaryButton} w-full text-center sm:w-auto`}
           >
