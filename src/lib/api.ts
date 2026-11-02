@@ -25,6 +25,7 @@
    que tampoco necesitan el suyo. */
 import { toSessionUser, type SessionUser } from "@/lib/session-keys";
 import { ApiError, call } from "@/lib/api-client";
+import { isValidEmail } from "@/lib/input-validation";
 
 /* El transporte —la URL, el sobre `{ success, data, error }` y el
    `ApiError`— está en `api-client.ts`, no aquí: el cliente de amigos y
@@ -135,23 +136,25 @@ function toAuthResult(
 }
 
 /**
- * `POST /api/auth/login` — `{ email, password }` a cambio de `{ user, session }`.
+ * `POST /api/auth/login` — `{ email|username, password }` a cambio de `{ user, session }`.
  *
- * El valor se recorta aquí y no en el formulario porque en login puede
- * ser un email o un username. El backend decide cómo resolverlo y
- * normalizarlo, así que no se debe forzar lowercase a un username.
+ * El backend distingue las dos formas por la clave del cuerpo, así que
+ * no basta con mandar siempre `{ email: valor }`: un username sería
+ * rechazado antes de comprobar la contraseña.
  */
 export async function apiLogin(credentials: {
-  email: string;
+  identifier: string;
   password: string;
 }): Promise<AuthResult> {
+  const identifier = credentials.identifier.trim();
+  const body = isValidEmail(identifier)
+    ? { email: identifier.toLowerCase(), password: credentials.password }
+    : { username: identifier, password: credentials.password };
+
   const data = await call<Record<string, unknown>>("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: credentials.email.trim(),
-      password: credentials.password,
-    }),
+    body: JSON.stringify(body),
   });
 
   return toAuthResult(data, "login");
