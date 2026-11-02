@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { formatAchievementValue, type Achievement } from "@/data/achievements";
 
@@ -66,8 +66,21 @@ export function AchievementList({ rows }: AchievementListProps) {
   const [sort, setSort] = useState<"progress" | "name">("progress");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<AchievementRow | null>(null);
+  const [isClosing, setIsClosing] = useState(false);
   const dialogRef = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const closeDialog = useCallback(() => {
+    if (!selected || isClosing) return;
+
+    setIsClosing(true);
+    closeTimerRef.current = setTimeout(() => {
+      setSelected(null);
+      setIsClosing(false);
+      triggerRef.current?.focus();
+    }, 360);
+  }, [isClosing, selected]);
 
   useEffect(() => {
     if (!selected) return;
@@ -82,8 +95,7 @@ export function AchievementList({ rows }: AchievementListProps) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setSelected(null);
-        triggerRef.current?.focus();
+        closeDialog();
       } else if (event.key === "Tab" && first && last) {
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
@@ -97,12 +109,14 @@ export function AchievementList({ rows }: AchievementListProps) {
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [selected]);
+  }, [closeDialog, selected]);
 
-  function closeDialog() {
-    setSelected(null);
-    triggerRef.current?.focus();
-  }
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
   const totalTiers = rows.reduce((sum, item) => sum + item.tiers.length, 0);
   const unlockedTiers = rows.reduce((sum, item) => sum + item.unlocked, 0);
   const completed = rows.filter((item) => item.unlocked === item.tiers.length).length;
@@ -210,6 +224,7 @@ export function AchievementList({ rows }: AchievementListProps) {
                 type="button"
                 onClick={(event) => {
                   triggerRef.current = event.currentTarget;
+                  setIsClosing(false);
                   setSelected(item);
                 }}
                 aria-label={`View ${item.title} achievement details`}
@@ -260,11 +275,13 @@ export function AchievementList({ rows }: AchievementListProps) {
 
       {selected && (
         <div
-          className="achievement-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4 sm:p-6"
-          onPointerDown={(event) => { if (event.target === event.currentTarget) closeDialog(); }}
+          className={`achievement-overlay fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4 sm:p-6 ${
+            isClosing ? "achievement-overlay-closing" : ""
+          }`}
+          onClick={(event) => { if (event.target === event.currentTarget) closeDialog(); }}
           role="presentation"
         >
-          <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="achievement-detail-title" tabIndex={-1} className="achievement-dialog wire glow-ring relative my-auto">
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="achievement-detail-title" tabIndex={-1} className="achievement-dialog wire relative my-auto">
             <button type="button" onClick={closeDialog} aria-label="Close achievement details" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center border border-vector-line text-vector-mid transition hover:border-neon hover:text-neon"><X size={18} aria-hidden="true" /></button>
             <div className="flex items-center justify-between gap-4 pr-12">
               <p className={`hud-chip ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector-mid"}`}>
