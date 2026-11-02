@@ -1,4 +1,5 @@
 import { Chat } from "@/components/chat/chat";
+import { PageShell } from "@/components/layout/page-shell";
 import { requireUser } from "@/lib/dal";
 
 /**
@@ -26,12 +27,11 @@ export default async function ChatPage() {
   await requireUser();
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
-      <div className="mb-8 flex items-baseline justify-between border-b border-vector-line pb-3">
-        <h1 className="hud glow-text">CHAT</h1>
-      </div>
-
+    <PageShell className="flex-none pb-4 sm:pb-6">
+      <h1 className="hud mb-4 text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+        CHAT
+      </h1>
       <Chat />
-    </main>
+    </PageShell>
   );
 }
