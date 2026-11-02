@@ -4,8 +4,9 @@ import Script from "next/script";
 import { getSession } from "@/lib/dal";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { SettingsProvider } from "@/components/settings/settings-provider";
-import { ChatWidget } from "@/components/chat/chat-widget";
+import { ChatWidget } from "@/components/layout/chat-widget";
 import { SiteHeader } from "@/components/layout/site-header";
+import { Starfield } from "@/components/layout/starfield";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
 
@@ -83,6 +84,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             último que se ve: cubre cabecera y contenido con las
             scanlines. No toca el puntero, así que todo sigue clicándose
             a su través. */}
+        <Starfield />
         <div aria-hidden="true" className="crt-glass" />
         <a
           href="#main-content"
@@ -97,7 +99,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <AuthProvider>
           <SettingsProvider>
             <SiteHeader />
-            {children}
+            <div className="relative z-10 flex flex-1 flex-col">
+              {children}
+            </div>
             {/* El círculo va DENTRO del provider de ajustes y no fuera
                 por cambiar una cosa: se lee como que solo necesita la
                 sesión, pero sus filas pintan avatares y un `PilotMark`

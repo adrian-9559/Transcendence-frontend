@@ -1,7 +1,7 @@
 "use client";
 
 import type { Mode } from "@/data/modes";
-import { Lander, Ridge, Stars } from "./vector-scene";
+import { Lander, Ridge, Stars } from "@/components/layout/vector-scene";
 
 type ModeCardsProps = {
   modes: Mode[];
