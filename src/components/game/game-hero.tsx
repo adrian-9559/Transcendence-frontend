@@ -3,17 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { leaderboard } from "@/data/leaderboard";
-import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
-import { BootSequence } from "./boot-sequence";
-import { Lander, Ridge, Stars } from "./vector-scene";
+import { BootSequence } from "@/components/layout/boot-sequence";
+import { Stars } from "@/components/layout/vector-scene";
 
 /* ══ game hero: el mueble ═════════════════════════════════════
     La portada es una recreativa: arriba la tira de 1UP/HI-SCORE, en
     medio la marquesina iluminada con el título, y debajo la botonera
-    —botones gordos redondos que se hunden al pulsarlos—. PLAY abre
-    el selector (o el login); invitado y crear cuenta, al lado en
-    pequeño. Sin sesión parpadea INSERT COIN; con ella hay crédito.
+    —botón gordo redondo que se hunde al pulsarlo—. PLAY abre el
+    selector (o el login). Sin sesión parpadea INSERT COIN; con ella hay crédito.
     La estética (tokens, escena vectorial, píxel) es la misma de
     siempre. Sin barra arriba: el mueble ya trae sus caminos.
 
@@ -101,24 +99,12 @@ export function GameHero() {
       className="relative isolate overflow-hidden"
     >
       {!booted && <BootSequence onDone={finishBoot} />}
-      {/* escena vectorial del juego, solo fondo: estrellas, la nave
-          cruzando y la cresta abajo */}
+      {/* fondo: solo estrellas */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 text-neon-soft"
       >
         <Stars />
-        <span className="absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_42%,var(--glow-soft),transparent_70%)]" />
-        <span className="hero-cross absolute left-0 top-[16%] block text-neon opacity-80">
-          <span className="hero-lander block">
-            <Lander className="h-10 w-9 sm:h-12 sm:w-11" />
-          </span>
-        </span>
-        <Ridge
-          variant="peak"
-          className="absolute inset-x-0 bottom-0 h-[30%] w-full opacity-70"
-        />
-        <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-void via-void/60 to-transparent" />
       </div>
 
       {/* el mueble: tira arcade, marquesina y botonera, todo centrado
@@ -155,39 +141,16 @@ export function GameHero() {
             <span aria-hidden="true" className="cab-bulbs mt-5 block" />
           </div>
 
-          {/* la botonera: PLAY grande en medio, invitado y crear a los
-              lados. Redondos que se hunden al pulsarlos, como los de
-              verdad. */}
-          <nav aria-label="Main" className="mt-10 flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+          {/* la botonera: PLAY grande en medio, como el de una recreativa. */}
+          <nav aria-label="Main" className="mt-10 flex items-center justify-center">
             <Link
-              href={isSignedIn ? "/game" : "/signin"}
-              className="cab-btn cab-btn-big hud order-first sm:order-2"
+              href={isSignedIn ? "/game" : "/signin?from=play"}
+              className="cab-btn cab-btn-big hud"
             >
               PLAY
             </Link>
-            {!isSignedIn && (
-              <Link href="/game" className="cab-btn hud sm:order-1" aria-label="Play as guest">
-                GUEST
-              </Link>
-            )}
-            {!isSignedIn && (
-              <Link href="/signin?mode=register" className="cab-btn hud sm:order-3" aria-label="Create account">
-                JOIN
-              </Link>
-            )}
           </nav>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-            <Link
-              href="/leaderboard"
-              className="hud text-vector underline-offset-4 transition-colors hover:underline"
-            >
-              VIEW RANKING →
-            </Link>
-            <span className="hud text-vector-mid">
-              {String(modes.length).padStart(2, "0")} GAME MODES
-            </span>
-          </div>
         </div>
       </div>
     </section>

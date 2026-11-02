@@ -170,14 +170,19 @@ export function SignInForm({ next }: { next: string }) {
 
   return (
     <>
-      <h1 className="hud glow-text w-full text-center !text-[1rem]">
-        {register ? "CREATE ACCOUNT" : "SIGN IN"}
-      </h1>
-      <p className="hud blink mt-2 w-full text-center text-vector-mid">
-        {register ? "NEW PILOT ACCOUNT" : "PILOT ACCOUNT"}
-      </p>
+      <div className="wire bg-void p-6 sm:p-8">
+        <h1
+          key={register ? "create-account" : "sign-in"}
+          className="login-heading hud glow-text w-full text-center !text-[1rem]"
+        >
+          {register ? "CREATE ACCOUNT" : "SIGN IN"}
+        </h1>
+        {register && (
+          <p className="hud blink mt-2 w-full text-center text-vector-mid">
+            NEW PILOT ACCOUNT
+          </p>
+        )}
 
-      <div className="wire glow-ring mt-6 p-6 sm:p-8">
       <form
         action={formAction}
         autoComplete="on"
@@ -215,15 +220,18 @@ export function SignInForm({ next }: { next: string }) {
       </Slide>
 
       <label className="mt-5 block space-y-2">
-        <span className="hud text-vector-dim !text-[0.7rem]">USERNAME OR E-MAIL ADDRESS</span>
+        <span className="hud text-vector-dim !text-[0.7rem]">
+          {register ? "EMAIL ADDRESS" : "USERNAME OR E-MAIL ADDRESS"}
+        </span>
         <input
-          id="username"
-          name="email"
-          type="email"
+          id={register ? "email" : "username"}
+          name={register ? "email" : "identifier"}
+          type={register ? "email" : "text"}
           required
-          maxLength={EMAIL_MAX_LENGTH}
-          autoComplete={register ? "email" : "username"}
+          maxLength={register ? EMAIL_MAX_LENGTH : 50}
+          autoComplete={register ? "email" : "username webauthn"}
           autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
           className={inputClass}
         />

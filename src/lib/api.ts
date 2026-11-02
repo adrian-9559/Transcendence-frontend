@@ -137,11 +137,9 @@ function toAuthResult(
 /**
  * `POST /api/auth/login` — `{ email, password }` a cambio de `{ user, session }`.
  *
- * El `email` se normaliza aquí y no en el formulario para que coincida
- * con lo que hace el backend antes de validar: escribir
- * "  Ada@Example.COM " tiene que funcionar igual, y si la diferencia
- * de mayúsculas llegara al servidor produciría un 401 puzzling en vez
- * de un error de formato que sí se entiende.
+ * El valor se recorta aquí y no en el formulario porque en login puede
+ * ser un email o un username. El backend decide cómo resolverlo y
+ * normalizarlo, así que no se debe forzar lowercase a un username.
  */
 export async function apiLogin(credentials: {
   email: string;
@@ -151,7 +149,7 @@ export async function apiLogin(credentials: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      email: credentials.email.trim().toLowerCase(),
+      email: credentials.email.trim(),
       password: credentials.password,
     }),
   });

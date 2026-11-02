@@ -144,18 +144,14 @@ export async function signInAction(
      validar. Un campo que se envíe como array —`?email=a&email=b`— llega
      aquí como `FormDataEntryValue[]`, y sin esta normalización se
      colaría un array en el cuerpo JSON hacia el backend. */
-  const email = field(formData, "email");
+  const identifier = field(formData, "identifier");
   const password = field(formData, "password");
   const next = safeNext(formData.get("next"));
 
-  const trimmed = email.trim();
+  const trimmed = identifier.trim();
 
   if (!trimmed) {
-    return { intent: "signin", error: "Email is required", notice: null };
-  }
-
-  if (!isValidEmail(trimmed)) {
-    return { intent: "signin", error: "Enter a valid email address", notice: null };
+    return { intent: "signin", error: "Username or email is required", notice: null };
   }
 
   if (!password) {

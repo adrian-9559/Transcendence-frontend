@@ -27,18 +27,25 @@ export default async function SignInPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { next } = await searchParams;
+  const { next, from } = await searchParams;
+  const fromPlay = from === "play";
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-16 sm:px-8">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className={`login-page mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col justify-center overflow-y-auto px-5 py-8 sm:px-8 sm:py-12 ${
+        fromPlay ? "login-page-transition" : ""
+      }`}
+    >
       <SignInForm next={safeNext(next)} />
 
-      <div className="mt-6 text-center">
+      <div className="mt-4 flex flex-col items-center gap-4 text-center">
         <Link
-          href="/"
-          className="hud text-vector-dim transition-colors hover:text-neon"
+          href="/game"
+          className="hud text-vector transition-colors hover:text-neon"
         >
-          BACK TO GAME
+          PLAY AS GUEST
         </Link>
       </div>
     </main>

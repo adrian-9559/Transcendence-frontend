@@ -1,3 +1,61 @@
+body:has(.login-page) .starfield {
+  filter: blur(1px);
+}
+
+.login-heading {
+  animation: login-heading-change 300ms ease-out both;
+}
+
+@keyframes login-heading-change {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+body:has(.login-page-transition) .starfield {
+  animation: login-stars-blur 700ms ease-out both;
+}
+
+.login-page-transition {
+  animation: login-panel-enter 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes login-stars-blur {
+  from {
+    filter: blur(0);
+  }
+
+  to {
+    filter: blur(1px);
+  }
+}
+
+@keyframes login-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(.login-page-transition) .starfield,
+  .login-page-transition,
+  .login-heading {
+    animation: none;
+  }
+}
+
 .auth-input {
   appearance: none;
   -webkit-appearance: none;
