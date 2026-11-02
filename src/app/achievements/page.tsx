@@ -24,7 +24,7 @@ export default async function AchievementsPage() {
 
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
-      <h1 className="hud mb-4 text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+      <h1 className="hud mb-4 text-vector !text-[1.35rem] sm:!text-[1.65rem]">
         ACHIEVEMENTS
       </h1>
       {progress.status !== "ok" && (

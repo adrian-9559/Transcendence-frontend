@@ -224,7 +224,9 @@ export function AchievementList({ rows }: AchievementListProps) {
                 <div className="flex items-start gap-3">
                   <PixelDiamond locked={!inProgress && !complete} />
                   <div className="min-w-0 pt-1">
-                    <h3 className={`hud mt-2 line-clamp-2 text-base font-bold leading-relaxed ${complete ? "text-neon" : inProgress ? "achievement-title-progress" : "text-vector-mid"}`}>{item.title}</h3>
+                    <h3 className="hud mt-2 line-clamp-2 text-base font-bold leading-relaxed text-vector">
+                      {item.title}
+                    </h3>
                   </div>
                 </div>
 
