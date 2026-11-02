@@ -30,7 +30,7 @@ export default async function SignInPage({
   const { next } = await searchParams;
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-16 sm:px-8">
+    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-start px-5 pt-16 pb-12 sm:px-8 sm:pt-20">
       <SignInForm next={safeNext(next)} />
 
       <div className="mt-6 text-center">
