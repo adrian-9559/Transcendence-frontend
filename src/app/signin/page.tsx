@@ -30,10 +30,10 @@ export default async function SignInPage({
   const { next } = await searchParams;
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-start px-5 pt-16 pb-12 sm:px-8 sm:pt-20">
+    <main id="main-content" tabIndex={-1} className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12 sm:px-8 sm:py-16">
       <SignInForm next={safeNext(next)} />
 
-      <div className="mt-6 text-center">
+      <div className="absolute inset-x-5 bottom-12 text-center sm:bottom-16">
         <Link
           href="/"
           className="hud text-vector-dim transition-colors hover:text-neon"
