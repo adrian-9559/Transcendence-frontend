@@ -10,6 +10,7 @@ import Link from "next/link";
 import { RecentAchievements } from "@/components/achievements/recent-achievements";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
+import { PagePanel, PageShell } from "@/components/layout/page-shell";
 
 /**
  * La pantalla del piloto.
@@ -60,12 +61,12 @@ export default async function ProfilePage() {
   const totalTiers = rows.reduce((sum, row) => sum + row.tiers.length, 0);
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-5 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
+    <PageShell>
       {/* La cabecera es un panel de lecturas, no un héroe: quién eres
           (con su edición y su salida) y dónde estás. La sesión ya no
           tiene zona propia; salir vive junto a EDITAR y borrar al
           fondo, cada uno donde un clic equivocado duele menos. */}
-      <section className="wire glow-ring p-6 sm:p-8">
+      <PagePanel compact className="border-b-0">
         <div className="profile-card flex flex-col gap-6 lg:flex-row">
           {/* La ficha de identidad con su edición dentro: en reposo es
               avatar, nombre, correo e ID; EDIT PROFILE abre el modo
@@ -112,7 +113,7 @@ export default async function ProfilePage() {
             </div>
           </div>
         </div>
-      </section>
+      </PagePanel>
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
@@ -160,6 +161,6 @@ export default async function ProfilePage() {
         <RecentAchievements rows={rows} />
       </section>
 
-    </main>
+    </PageShell>
   );
 }

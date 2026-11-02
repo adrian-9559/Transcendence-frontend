@@ -2,6 +2,7 @@ import { achievements, tiersUnlocked } from "@/data/achievements";
 import { AchievementList } from "@/components/achievements/achievement-list";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
+import { PagePanel, PageShell } from "@/components/layout/page-shell";
 
 export const metadata = {
   title: "ACHIEVEMENTS — LUNAR LANDER",
@@ -22,8 +23,8 @@ export default async function AchievementsPage() {
   }));
 
   return (
-    <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-10 sm:px-8 sm:pt-4 sm:pb-14">
-      <section className="wire p-4 sm:p-7">
+    <PageShell>
+      <PagePanel className="sm:p-7">
         <div className="mb-6 border-b border-vector-line pb-4">
           <div>
             <p className="hud-chip text-neon">PILOT RECORD</p>
@@ -49,7 +50,7 @@ export default async function AchievementsPage() {
         )}
 
         <AchievementList rows={rows} />
-      </section>
-    </main>
+      </PagePanel>
+    </PageShell>
   );
 }
