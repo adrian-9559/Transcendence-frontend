@@ -255,6 +255,7 @@ html {
 
 @utility wire {
   border: 1px solid var(--color-vector-line);
+  background-color: var(--color-void);
 }
 
 @utility glow-text {
