@@ -10,9 +10,11 @@ export default async function EditProfilePage() {
   const user = await requireUser();
 
   return (
-    <PageShell>
+    <PageShell className="flex-none pb-4 sm:pb-6">
+      <h1 className="hud mb-4 text-neon !text-[1.35rem] sm:!text-[1.65rem]">
+        EDIT PROFILE
+      </h1>
       <PagePanel>
-        <h1 className="hud mb-6 text-neon !text-[1.35rem] sm:!text-[1.65rem]">EDIT PROFILE</h1>
         <ProfileEditor user={user} forceEditing />
       </PagePanel>
     </PageShell>
