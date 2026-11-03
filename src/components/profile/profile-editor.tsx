@@ -165,14 +165,14 @@ export function ProfileEditor({
 
     const trimmed = name.trim();
     const normalizedEmail = email.trim().toLowerCase();
+    const profileChanged =
+      trimmed !== (shownName ?? "") || normalizedEmail !== shownEmail;
+    const avatarChanged =
+      eyeShape !== shownAvatar.shape ||
+      eyeLook !== shownAvatar.eyes ||
+      avatarColor !== shownTheme;
 
-    if (trimmed === (shownName ?? "") && normalizedEmail === shownEmail && !hasUnsavedChanges) {
-      if (avatarEditing) {
-        saveAvatarDraft();
-        setShownAvatar({ shape: eyeShape, eyes: eyeLook });
-        setShownPhoto(photoPreview);
-        setShownTheme(avatarColor);
-      }
+    if (!profileChanged && !avatarChanged && photoPreview === shownPhoto) {
       setStatus(null);
       setFailed(false);
       setAvatarEditing(false);
@@ -184,25 +184,28 @@ export function ProfileEditor({
     setFailed(false);
 
     try {
-      const response = await fetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed, email: normalizedEmail }),
-      });
+      if (profileChanged) {
+        const response = await fetch("/api/auth/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmed, email: normalizedEmail }),
+        });
 
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as {
-          error?: unknown;
-        } | null;
-        throw new Error(
-          typeof body?.error === "string" ? body.error : "THE PROFILE COULD NOT BE SAVED",
-        );
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: unknown;
+          } | null;
+          throw new Error(
+            typeof body?.error === "string" ? body.error : "THE PROFILE COULD NOT BE SAVED",
+          );
+        }
+
+        setShownName(trimmed);
+        setShownEmail(normalizedEmail);
       }
 
-      setShownName(trimmed);
-      setShownEmail(normalizedEmail);
       setShownPhoto(photoPreview);
-      if (avatarEditing || hasUnsavedChanges) {
+      if (avatarChanged) {
         saveAvatarDraft();
         setShownAvatar({ shape: eyeShape, eyes: eyeLook });
         setShownTheme(avatarColor);
@@ -211,7 +214,7 @@ export function ProfileEditor({
       setStatus(null);
       /* La página es de servidor: se vuelve a pedir para que el resto
          —dock, ajustes— lea el nombre nuevo, no el de la prop vieja. */
-      router.refresh();
+      if (profileChanged) router.refresh();
     } catch (error) {
       setStatus(
         error instanceof Error ? error.message : "THE PROFILE COULD NOT BE SAVED",
