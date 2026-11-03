@@ -29,6 +29,8 @@ export interface WireUser {
   name: string | null;
   theme: unknown;
   avatar: unknown;
+  avatarUrl?: unknown;
+  avatar_url?: unknown;
   createdAt: string | null;
   lastSignInAt: string | null;
 }
@@ -52,6 +54,7 @@ export interface Pilot {
   name: string;
   hue: ThemeId | null;
   avatar: PilotAvatar | null;
+  avatarUrl: string | null;
   /** Último inicio de sesión en ms, o `null` si nunca entró. */
   lastSeenAt: number | null;
 }
@@ -93,12 +96,14 @@ export function toPilot(value: unknown): Pilot | null {
   const email = typeof user.email === "string" ? user.email : "";
   const name = text(user.name);
   const avatar = readPilotAvatar(user.avatar);
+  const avatarUrl = text(user.avatarUrl) ?? text(user.avatar_url);
 
   return {
     id,
     name: name ?? (email || id),
     hue: avatar?.color ?? (isThemeId(user.theme) ? user.theme : null),
     avatar,
+    avatarUrl,
     lastSeenAt: instant(user.lastSignInAt),
   };
 }

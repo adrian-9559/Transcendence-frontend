@@ -182,7 +182,7 @@ export function GroupPanel({
               key={pilot.id}
               className="flex items-center gap-2.5 border border-vector-line px-2.5 py-1.5"
             >
-              <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={24} />
+              <PilotMark avatar={pilot.avatar} avatarUrl={pilot.avatarUrl} hue={pilot.hue} size={24} />
               <span className="pixel-case min-w-0 flex-1 truncate text-[0.6875rem] text-vector">
                 {pilot.id === me ? "YOU" : pilot.name}
               </span>
@@ -229,7 +229,7 @@ export function GroupPanel({
                     disabled={busy.has(key)}
                     className="hud flex cursor-pointer items-center gap-1.5 border border-vector-line px-2 py-1.5 text-[0.625rem] text-vector-dim transition-colors hover:border-neon/60 hover:text-neon disabled:cursor-not-allowed disabled:text-vector-off"
                   >
-                    <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={18} />
+                    <PilotMark avatar={pilot.avatar} avatarUrl={pilot.avatarUrl} hue={pilot.hue} size={18} />
                     {pilot.name}
                   </button>
                 </li>

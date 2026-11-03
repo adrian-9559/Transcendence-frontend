@@ -96,6 +96,7 @@ export interface Conversation {
   title: string;
   hue: ThemeId | null;
   avatar: PilotAvatar | null;
+  avatarUrl: string | null;
   /**
    * Último inicio de sesión del piloto, en ms, o `null` si nunca
    * entró o si es un grupo.
@@ -171,6 +172,7 @@ function toDirect(peer: unknown, lastMessage: unknown): Conversation | null {
     title: other.name,
     hue: other.hue,
     avatar: other.avatar,
+    avatarUrl: other.avatarUrl,
     lastSeenAt: other.lastSeenAt,
     members: [],
     lastMessage: lastOf(lastMessage),
@@ -198,6 +200,7 @@ function toGroupRow(group: unknown, lastMessage: unknown): Conversation | null {
     title: found.name,
     hue: null,
     avatar: null,
+    avatarUrl: null,
     lastSeenAt: null,
     members: found.members,
     lastMessage: lastOf(lastMessage),

@@ -167,7 +167,7 @@ export function NewGroupPanel({
                       : "border-vector-line text-vector-dim hover:border-neon/60 hover:text-neon"
                   }`}
                 >
-                  <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={18} />
+                  <PilotMark avatar={pilot.avatar} avatarUrl={pilot.avatarUrl} hue={pilot.hue} size={18} />
                   {pilot.name}
                 </button>
               </li>

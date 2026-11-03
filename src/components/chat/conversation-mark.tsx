@@ -70,7 +70,13 @@ export function ConversationMark({
 
   return (
     <span className="relative inline-grid shrink-0 place-items-center leading-none">
-      <PilotMark avatar={conversation.avatar} hue={conversation.hue} size={size} live={live} />
+      <PilotMark
+        avatar={conversation.avatar}
+        avatarUrl={conversation.avatarUrl}
+        hue={conversation.hue}
+        size={size}
+        live={live}
+      />
       <PresenceDot presence={presenceOf(conversation, presence)} />
     </span>
   );
