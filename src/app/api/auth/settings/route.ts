@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 /** Lo que el navegador envía: theme y/o avatar, al menos uno. */
 type Patch = {
   theme?: string | null;
-  avatar?: { shape?: unknown; eyes?: unknown } | null;
+  avatar?: { shape?: unknown; eyes?: unknown; color?: unknown } | null;
 };
 
 function refuse(status: number, error: string): Response {

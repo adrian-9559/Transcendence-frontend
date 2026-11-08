@@ -270,7 +270,7 @@ export async function apiUpdateProfile(
     }),
   });
 
-  return toUser(data);
+  return toUser(data.user ?? data);
 }
 
 /**

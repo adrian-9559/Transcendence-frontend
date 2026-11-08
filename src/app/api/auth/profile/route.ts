@@ -1,4 +1,4 @@
-import { apiUpdateProfile } from "@/lib/api";
+import { apiUpdateProfile, ApiError } from "@/lib/api";
 import { getSession } from "@/lib/dal";
 import { readAccessToken, updateSessionUser } from "@/lib/session";
 import { isValidEmail } from "@/lib/input-validation";
@@ -67,10 +67,18 @@ export async function PATCH(request: Request): Promise<Response> {
     }
 
     return Response.json(user, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    /* Sin detalle, igual que en ajustes: un 404 aquí significa que el
-       backend aún no expone el renombre, y eso lo tiene que ver quien
-       escribe el backend, no quien está editando su ficha. */
+  } catch (error) {
+    if (error instanceof ApiError) {
+      console.error(
+        `[profile] update failed: ${error.code} (status ${error.status}): ${error.message}`,
+      );
+      return refuse(error.status, error.message);
+    }
+
+    console.error(
+      "[profile] update failed: unexpected error",
+      error instanceof Error ? error.message : String(error),
+    );
     return refuse(503, "The name could not be saved");
   }
 }

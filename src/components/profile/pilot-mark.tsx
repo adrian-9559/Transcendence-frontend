@@ -28,6 +28,7 @@ import { isThemeId, type ThemeId } from "@/data/themes";
 type Props = {
   /** El par `{ shape, eyes }`, o lo que llegue de donde venga. */
   avatar?: unknown;
+  avatarUrl?: string | null;
   /**
    * El acento con el que se dibuja. Sin él, el de la página —que es lo
    * que quiere un avatar propio—. El color lo pone el padre, no esta
@@ -50,6 +51,7 @@ type Props = {
 
 export function PilotMark({
   avatar,
+  avatarUrl = null,
   hue = null,
   size = 40,
   live = false,
@@ -70,20 +72,30 @@ export function PilotMark({
       data-theme={accent ?? undefined}
       style={{ "--pilot": `${size}px` } as React.CSSProperties}
     >
-      <Watcher
-        size={size}
-        frameSize={size}
-        shape={mark.shape}
-        eyes={mark.eyes}
-        idle={!live}
-        follow={live ? 70 : 0}
-        /* Sin `within`, el `Watcher` mide el alcance contra su propio
-           marco, que aquí es una casilla de la lista: con la casilla
-           debajo, la mirada llegaría al borde en cuanto el cursor la
-           rozara. Midiendo contra la fila entera la cara se vuelve
-           despacio mientras el puntero va cruzando la lista. */
-        within={live ? ".chat-thread" : undefined}
-      />
+      {avatarUrl ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          width={size}
+          height={size}
+          className="rounded-full object-cover"
+        />
+      ) : (
+        <Watcher
+          size={size}
+          frameSize={size}
+          shape={mark.shape}
+          eyes={mark.eyes}
+          idle={!live}
+          follow={live ? 70 : 0}
+          /* Sin `within`, el `Watcher` mide el alcance contra su propio
+             marco, que aquí es una casilla de la lista: con la casilla
+             debajo, la mirada llegaría al borde en cuanto el cursor la
+             rozara. Midiendo contra la fila entera la cara se vuelve
+             despacio mientras el puntero va cruzando la lista. */
+          within={live ? ".chat-thread" : undefined}
+        />
+      )}
     </div>
   );
 }

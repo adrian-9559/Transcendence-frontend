@@ -547,7 +547,7 @@ function ResultRow({
           nada de presencia, y envolverlo es lo que permite añadirle el
           estado sin tocar el avatar del resto de pantallas. */}
       <div className="relative shrink-0">
-        <PilotMark avatar={pilot.avatar} hue={pilot.hue} size={38} />
+        <PilotMark avatar={pilot.avatar} avatarUrl={pilot.avatarUrl} hue={pilot.hue} size={38} />
         <PresenceDot presence={presence} />
       </div>
 

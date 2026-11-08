@@ -107,13 +107,23 @@ export function Leaderboard() {
                         style={{ "--pilot": "28px" } as CSSProperties}
                         aria-hidden="true"
                       >
-                        <Watcher
-                          size={28}
-                          frameSize={28}
-                          shape={mark.shape}
-                          eyes={mark.eyes}
-                          idle
-                        />
+                        {entry.avatarUrl ? (
+                          <img
+                            src={entry.avatarUrl}
+                            alt=""
+                            width={28}
+                            height={28}
+                            className="rounded-full object-cover"
+                          />
+                        ) : (
+                          <Watcher
+                            size={28}
+                            frameSize={28}
+                            shape={mark.shape}
+                            eyes={mark.eyes}
+                            idle
+                          />
+                        )}
                       </span>
                       <span className={isYou ? "glow-text" : "text-vector"} style={{ fontFamily: 'var(--font-pixel-case)' }}>
                         {entry.pilot}
@@ -168,13 +178,23 @@ export function Leaderboard() {
                     style={{ "--pilot": "28px" } as CSSProperties}
                     aria-hidden="true"
                   >
-                    <Watcher
-                      size={28}
-                      frameSize={28}
-                      shape={mark.shape}
-                      eyes={mark.eyes}
-                      idle
-                    />
+                    {entry.avatarUrl ? (
+                      <img
+                        src={entry.avatarUrl}
+                        alt=""
+                        width={28}
+                        height={28}
+                        className="rounded-full object-cover"
+                      />
+                    ) : (
+                      <Watcher
+                        size={28}
+                        frameSize={28}
+                        shape={mark.shape}
+                        eyes={mark.eyes}
+                        idle
+                      />
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p
