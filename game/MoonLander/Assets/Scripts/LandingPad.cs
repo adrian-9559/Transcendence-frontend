@@ -1,8 +1,14 @@
+
 using UnityEngine;
 
 public class LandingPad : MonoBehaviour
 {
-    [SerializeField] private int scoreMultiplier = 2;
+    public float Width { get; private set; }
+    public int ScoreMultiplier { get; private set; }
 
-    public int ScoreMultiplier => scoreMultiplier;
+    public void Configure(float width, int multiplier)
+    {
+        Width = width;
+        ScoreMultiplier = multiplier;
+    }
 }

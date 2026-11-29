@@ -13,110 +13,97 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float maxLandingAngle = 10f;
 
     [Header("Scoring")]
-    [SerializeField] private int baseLandingPoints = 1000;
-    [SerializeField] private int perfectLandingBonus = 500;
-    [SerializeField] private float speedScoreMultiplier = 100f;
-    [SerializeField] private float angleScoreMultiplier = 20f;
+    [SerializeField] private int baseLandingPoints = 100;
+    [SerializeField] private TMP_Text pointsText;
 
     [Header("UI")]
     [SerializeField] private TMP_Text resultText;
-    [SerializeField] private TMP_Text scoreText;
     [SerializeField] private GameObject restartButton;
 
+    private int currentScore;
     private bool gameEnded;
-    private int score;
 
     private void Awake()
     {
         Instance = this;
+
         Physics2D.gravity = new Vector2(0f, -1.62f);
     }
 
     private void Start()
     {
-        score = 0;
-        UpdateScore();
+        currentScore = 0;
 
         if (resultText != null)
             resultText.text = "";
 
         if (restartButton != null)
             restartButton.SetActive(false);
-    }
 
-    public void FinishLanding(
-        LanderController lander,
-        bool onPad)
-    {
-        if (gameEnded)
-            return;
-
-        gameEnded = true;
-
-        Vector2 velocity = lander.Velocity;
-
-        float verticalSpeed = Mathf.Abs(velocity.y);
-        float horizontalSpeed = Mathf.Abs(velocity.x);
-        float angle = lander.Angle;
-
-        bool success =
-            onPad &&
-            verticalSpeed <= maxVerticalSpeed &&
-            horizontalSpeed <= maxHorizontalSpeed &&
-            angle <= maxLandingAngle;
-
-        if (success)
-        {
-            CalculateScore(verticalSpeed, horizontalSpeed, angle);
-
-            lander.Freeze();
-            ShowResult("LANDING SUCCESSFUL!\n+" + score + " POINTS");
-        }
-        else
-        {
-            lander.DisableControls();
-
-            if (!onPad)
-                ShowResult("CRASH!");
-            else
-                ShowResult("HARD LANDING!");
-        }
-    }
-
-    private void CalculateScore(
-        float verticalSpeed,
-        float horizontalSpeed,
-        float angle)
-    {
-        float speedPenalty =
-            (verticalSpeed + horizontalSpeed) * speedScoreMultiplier;
-
-        float anglePenalty =
-            angle * angleScoreMultiplier;
-
-        int earnedPoints = Mathf.Max(
-            0,
-            baseLandingPoints -
-            Mathf.RoundToInt(speedPenalty) -
-            Mathf.RoundToInt(anglePenalty)
-        );
-
-        bool perfectLanding =
-            verticalSpeed <= 0.5f &&
-            horizontalSpeed <= 0.5f &&
-            angle <= 2f;
-
-        if (perfectLanding)
-            earnedPoints += perfectLandingBonus;
-
-        score += earnedPoints;
         UpdateScore();
     }
 
+	public void FinishLanding(
+		LanderController lander,
+		LandingPad pad,
+		Vector2 impactVelocity)
+	{
+		if (gameEnded)
+			return;
+
+		gameEnded = true;
+
+		float verticalSpeed = Mathf.Abs(impactVelocity.y);
+		float horizontalSpeed = Mathf.Abs(impactVelocity.x);
+		float angle = lander.Angle;
+
+		bool success =
+			pad != null &&
+			verticalSpeed <= maxVerticalSpeed &&
+			horizontalSpeed <= maxHorizontalSpeed &&
+			angle <= maxLandingAngle;
+
+		Debug.Log(
+			$"LANDING CHECK | Vertical: {verticalSpeed:F2} | " +
+			$"Horizontal: {horizontalSpeed:F2} | " +
+			$"Angle: {angle:F2} | " +
+			$"Pad: {pad != null} | Success: {success}"
+		);
+
+		lander.Freeze();
+
+		if (success)
+		{
+			int multiplier = pad.ScoreMultiplier;
+
+			int earnedPoints = baseLandingPoints * multiplier;
+
+			currentScore += earnedPoints;
+
+			UpdateScore();
+
+			ShowResult(
+				"LANDING SUCCESSFUL! +" +
+				earnedPoints + " (" + multiplier + "X)"
+			);
+		}
+		else if (pad != null)
+		{
+			ShowResult("HARD LANDING!");
+		}
+		else
+		{
+			ShowResult("CRASH!");
+		}
+	}
+
     private void UpdateScore()
     {
-        if (scoreText != null)
-            scoreText.text = "SCORE: " + score;
+        if (pointsText != null)
+        {
+            pointsText.text =
+                "POINTS: " + currentScore.ToString("0000");
+        }
     }
 
     private void ShowResult(string message)
@@ -130,7 +117,8 @@ public class GameManager : MonoBehaviour
 
     public void RestartGame()
     {
-        Scene currentScene = SceneManager.GetActiveScene();
-        SceneManager.LoadScene(currentScene.name);
+        SceneManager.LoadScene(
+            SceneManager.GetActiveScene().name
+        );
     }
 }

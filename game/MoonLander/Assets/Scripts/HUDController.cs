@@ -9,6 +9,7 @@ public class HUDController : MonoBehaviour
     [SerializeField] private TMP_Text verticalText;
     [SerializeField] private TMP_Text altitudeText;
     [SerializeField] private float groundLevel;
+	[SerializeField] private TerrainGenerator terrainGenerator;
 
     private void Update()
     {
@@ -20,10 +21,16 @@ public class HUDController : MonoBehaviour
         float horizontalSpeed = Mathf.Abs(velocity.x);
         float verticalSpeed = Mathf.Max(0f, -velocity.y);
 
-        float altitude = Mathf.Max(
-            0f,
-            lander.transform.position.y - groundLevel
-        );
+		float groundY = terrainGenerator != null
+			? terrainGenerator.GetHeightAt(
+				lander.transform.position.x
+			)
+			: groundLevel;
+
+		float altitude = Mathf.Max(
+			0f,
+			lander.transform.position.y - groundY
+		);
 
         fuelText.text = $"FUEL: {lander.Fuel:0}";
         horizontalText.text = $"H-SPEED: {horizontalSpeed:0.00}";

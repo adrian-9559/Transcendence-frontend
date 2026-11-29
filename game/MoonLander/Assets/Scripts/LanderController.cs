@@ -97,19 +97,32 @@ public class LanderController : MonoBehaviour
         rb.bodyType = RigidbodyType2D.Static;
     }
 
-    private void OnCollisionEnter2D(Collision2D collision)
-    {
-        if (!controlsEnabled)
-            return;
 
-        LandingPad pad =
-            collision.collider.GetComponent<LandingPad>();
+	private void OnCollisionEnter2D(Collision2D collision)
+	{
+		if (!controlsEnabled)
+			return;
 
-        DisableControls();
+		LandingPad pad =
+			collision.collider.GetComponent<LandingPad>();
 
-        GameManager.Instance.FinishLanding(
-            this,
-            pad != null
-        );
-    }
+		// Capture velocity at the moment of impact.
+		Vector2 impactVelocity = collision.relativeVelocity;
+
+		DisableControls();
+
+		if (GameManager.Instance != null)
+		{
+			GameManager.Instance.FinishLanding(
+				this,
+				pad,
+				impactVelocity
+			);
+		}
+		else
+		{
+			Freeze();
+		}
+	}
+
 }
