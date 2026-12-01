@@ -238,7 +238,7 @@ function MobileNavigation({
       )
     : null;
   const profileItem = items.find((item) => item.key === "you");
-  const pageTitle: Record<string, string> = {
+  const pageTitle: string = {
     "/game": "GAME",
     "/leaderboard": "RANKING",
     "/profile": "PROFILE",
