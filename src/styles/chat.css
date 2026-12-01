@@ -1,0 +1,35 @@
+/* La lista no se lleva el scroll de la página cuando se llega al
+   final. Sin esto, el dedo que recorre los últimos mensajes acaba
+   empujando la página entera detrás, que es el salto más
+   desconcertante que hay en un panel de altura fija. */
+.chat-list,
+.chat-thread [role="log"] {
+  overscroll-behavior: contain;
+}
+
+/* ── un panel o dos ───────────────────────────────────────────
+   En una pantalla estrecha no caben los dos: la lista se lleva la
+   mitad de arriba y el hilo se queda con el resto, y un hilo de
+   cuatro mensajes con su campo de escritura apretados en 200px es
+   un panel inútil. Así que por debajo del breakpoint se ve UNO —
+   `data-pane` dice cuál— y la vuelta vive en la cabecera del hilo.
+
+   Por encima los dos se ven siempre, y `data-pane` deja de
+   importar: es por eso que el selector de abajo está dentro de la
+   media query y no al revés. El estado existe igual y en el
+   escritorio no cuesta nada, porque no hay nada que leer de él. */
+@media (max-width: 1023px) {
+  .chat-shell[data-pane="list"] .chat-thread {
+    display: none;
+  }
+
+  .chat-shell[data-pane="thread"] .chat-list {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .chat-back {
+    display: none;
+  }
+}

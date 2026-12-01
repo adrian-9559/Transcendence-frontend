@@ -14,6 +14,7 @@ export type LeaderboardEntry = {
      avatar por defecto y no rompe la tabla. */
   avatar: PilotAvatar;
   hue: ThemeId | null;
+  avatarUrl?: string | null;
 };
 
 export const leaderboard: LeaderboardEntry[] = [

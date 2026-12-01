@@ -1,0 +1,48 @@
+/* ══ Eye tracker ═══════════════════════════════════════════
+   See components/eye-tracker.tsx. Bencho's, MIT —
+   bencho.dev/licence.
+
+   ── token map ─────────────────────────────────────────────
+     --fill-slab  -> --color-neon    the ball is this project's
+                                     accent, so it retints itself
+                                     with the theme; the eyes are
+                                     the void punched back out of
+                                     it, which is the same
+                                     inverted chip the buttons use
+     --fill-on    -> --color-void    see above
+     --ink        -> --color-vector  the page's own foreground
+     --bg         -> --color-void    the page's own ground
+
+   None of them is defined as a new global — all four are mapped,
+   and the mapping is what makes the ball follow /settings. */
+
+/* the frame holds the largest ball the Size knob allows, so the
+   wall never rescales it */
+.eyt {
+  --fill-slab: var(--color-neon);
+  --fill-on: var(--color-void);
+  --ink: var(--color-vector);
+  --bg: var(--color-void);
+
+  width: 200px;
+  height: 200px;
+  display: grid;
+  place-items: center;
+}
+
+.eyt-ball {
+  width: var(--eyt-size, 100px);
+  height: var(--eyt-size, 100px);
+  overflow: visible;
+}
+
+/* the ball is the Fill's own slab and the eyes its ink: white
+   with dark eyes on a light fill, near-black with light eyes on
+   a dark one */
+.eyt-body {
+  fill: var(--fill-slab);
+}
+
+.eyt-eye {
+  fill: var(--fill-on);
+}

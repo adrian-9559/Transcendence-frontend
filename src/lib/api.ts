@@ -25,6 +25,7 @@
    que tampoco necesitan el suyo. */
 import { toSessionUser, type SessionUser } from "@/lib/session-keys";
 import { ApiError, call } from "@/lib/api-client";
+import { isValidEmail } from "@/lib/input-validation";
 
 /* El transporte —la URL, el sobre `{ success, data, error }` y el
    `ApiError`— está en `api-client.ts`, no aquí: el cliente de amigos y
@@ -135,25 +136,25 @@ function toAuthResult(
 }
 
 /**
- * `POST /api/auth/login` — `{ email, password }` a cambio de `{ user, session }`.
+ * `POST /api/auth/login` — `{ email|username, password }` a cambio de `{ user, session }`.
  *
- * El `email` se normaliza aquí y no en el formulario para que coincida
- * con lo que hace el backend antes de validar: escribir
- * "  Ada@Example.COM " tiene que funcionar igual, y si la diferencia
- * de mayúsculas llegara al servidor produciría un 401 puzzling en vez
- * de un error de formato que sí se entiende.
+ * El backend distingue las dos formas por la clave del cuerpo, así que
+ * no basta con mandar siempre `{ email: valor }`: un username sería
+ * rechazado antes de comprobar la contraseña.
  */
 export async function apiLogin(credentials: {
-  email: string;
+  identifier: string;
   password: string;
 }): Promise<AuthResult> {
+  const identifier = credentials.identifier.trim();
+  const body = isValidEmail(identifier)
+    ? { email: identifier.toLowerCase(), password: credentials.password }
+    : { username: identifier, password: credentials.password };
+
   const data = await call<Record<string, unknown>>("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: credentials.email.trim().toLowerCase(),
-      password: credentials.password,
-    }),
+    body: JSON.stringify(body),
   });
 
   return toAuthResult(data, "login");
@@ -244,7 +245,7 @@ export async function apiUpdateSettings(
 }
 
 /**
- * `PATCH /api/auth/profile` — cambia el nombre visible de esta cuenta.
+ * `PATCH /api/auth/profile` — cambia el nombre y/o el correo de esta cuenta.
  *
  * El nombre se recorta aquí igual que en el registro: el backend lo
  * exige ya recortado (1 a 50 caracteres) y un espacio al final solo
@@ -258,15 +259,18 @@ export async function apiUpdateSettings(
  */
 export async function apiUpdateProfile(
   accessToken: string,
-  input: { name: string },
+  input: { name: string; email: string },
 ): Promise<SessionUser> {
   const data = await call<Record<string, unknown>>("/api/auth/profile", {
     method: "PATCH",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: input.name.trim() }),
+    body: JSON.stringify({
+      name: input.name.trim(),
+      email: input.email.trim().toLowerCase(),
+    }),
   });
 
-  return toUser(data);
+  return toUser(data.user ?? data);
 }
 
 /**

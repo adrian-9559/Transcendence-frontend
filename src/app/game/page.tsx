@@ -1,4 +1,4 @@
-import { ModeSelectScreen } from "@/components/mode-select-screen";
+import { ModeSelectScreen } from "@/components/game/mode-select-screen";
 
 export const metadata = {
   title: "GAME MODES — LUNAR LANDER",
@@ -6,7 +6,7 @@ export const metadata = {
 
 export default function GamePage() {
   return (
-    <main className="flex-1">
+    <main id="main-content" tabIndex={-1} className="flex-1">
       <ModeSelectScreen />
     </main>
   );

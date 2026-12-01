@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
 import Script from "next/script";
-import { AuthProvider } from "@/components/auth-provider";
-import { SettingsProvider } from "@/components/settings-provider";
-import { ChatWidget } from "@/components/chat-widget";
-import { SiteHeader } from "@/components/site-header";
+import { getSession } from "@/lib/dal";
+import { AuthProvider } from "@/components/auth/auth-provider";
+import { SettingsProvider } from "@/components/settings/settings-provider";
+import { ChatWidget } from "@/components/layout/chat-widget";
+import { SiteHeader } from "@/components/layout/site-header";
+import { Starfield } from "@/components/layout/starfield";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
 
@@ -52,13 +54,21 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // El tema del piloto autenticado se conoce en el servidor a partir de la
+  // cookie de sesión, así que se pinta ya en el primer HTML y no hay que
+  // esperar al fetch del cliente para que el color deje de ser el azul por
+  // defecto.
+  const session = await getSession();
+  const theme = session?.user?.theme ?? null;
+
   return (
     // `data-theme` / `data-motion` los fija el script de abajo antes de hidratar,
     // así que el servidor no puede conocerlos: se silencia el aviso de
     // desajuste de atributos en <html>.
     <html
       lang="en"
+      data-theme={theme ?? undefined}
       className={`${vector.variable} ${pixel.variable} ${pixelCase.variable} h-full antialiased`}
       suppressHydrationWarning
     >
@@ -74,7 +84,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             último que se ve: cubre cabecera y contenido con las
             scanlines. No toca el puntero, así que todo sigue clicándose
             a su través. */}
+        <Starfield />
         <div aria-hidden="true" className="crt-glass" />
+        <a
+          href="#main-content"
+          className="skip-link"
+        >
+          Skip to main content
+        </a>
         {/* El orden es el inverso al que se lee: los ajustes necesitan
             saber quién es para ir a preguntar al backend qué tiene
             guardado ese piloto, y la autenticación no necesita ningún
@@ -82,7 +99,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AuthProvider>
           <SettingsProvider>
             <SiteHeader />
-            {children}
+            <div className="relative z-10 flex flex-1 flex-col">
+              {children}
+            </div>
             {/* El círculo va DENTRO del provider de ajustes y no fuera
                 por cambiar una cosa: se lee como que solo necesita la
                 sesión, pero sus filas pintan avatares y un `PilotMark`

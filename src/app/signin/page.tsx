@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SignInForm } from "@/components/signin-form";
+import { SignInForm } from "@/components/auth/signin-form";
 
 /**
  * La pantalla de entrada.
@@ -30,17 +30,15 @@ export default async function SignInPage({
   const { next } = await searchParams;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-16 sm:px-8">
-      <div className="wire glow-ring p-6 sm:p-8">
-        <SignInForm next={safeNext(next)} />
-      </div>
+    <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12 sm:px-8 sm:py-16">
+      <SignInForm next={safeNext(next)} />
 
-      <div className="mt-6 text-center">
+      <div className="mt-5 text-center">
         <Link
-          href="/"
-          className="hud text-vector-dim transition-colors hover:text-neon"
+          href="/game"
+          className="hud text-vector transition-colors hover:text-neon"
         >
-          BACK TO GAME
+          PLAY AS GUEST
         </Link>
       </div>
     </main>
