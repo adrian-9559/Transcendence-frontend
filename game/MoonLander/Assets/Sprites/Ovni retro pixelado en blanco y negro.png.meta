@@ -1,0 +1,470 @@
+fileFormatVersion: 2
+guid: ba4b85702a70d764993e37e03a013348
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 9048705969903633004
+    second: Ovni retro pixelado en blanco y negro_0
+  - first:
+      213: -6406531964799779217
+    second: Ovni retro pixelado en blanco y negro_1
+  - first:
+      213: 1442632248247675127
+    second: Ovni retro pixelado en blanco y negro_2
+  - first:
+      213: 3478771057656533043
+    second: Ovni retro pixelado en blanco y negro_3
+  - first:
+      213: 8901120575451676381
+    second: Ovni retro pixelado en blanco y negro_4
+  - first:
+      213: -6361712140235153510
+    second: Ovni retro pixelado en blanco y negro_5
+  - first:
+      213: -5468134076719815451
+    second: Ovni retro pixelado en blanco y negro_6
+  - first:
+      213: 6365942652425084788
+    second: Ovni retro pixelado en blanco y negro_7
+  - first:
+      213: -6027388497935380277
+    second: Ovni retro pixelado en blanco y negro_8
+  - first:
+      213: 4287389577317603237
+    second: Ovni retro pixelado en blanco y negro_9
+  - first:
+      213: -3998255733970063309
+    second: Ovni retro pixelado en blanco y negro_10
+  - first:
+      213: 1078587796148284569
+    second: Ovni retro pixelado en blanco y negro_11
+  - first:
+      213: -2640808153759699825
+    second: Ovni retro pixelado en blanco y negro_12
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationMethod: 0
+  spriteTessellationDetail: -1
+  spriteGeometrySubdivision: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_0
+      rect:
+        serializedVersion: 2
+        x: 161
+        y: 13
+        width: 1219
+        height: 915
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c6200153326739d70800000000000000
+      internalID: 9048705969903633004
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_1
+      rect:
+        serializedVersion: 2
+        x: 826
+        y: 912
+        width: 21
+        height: 68
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f6e7ceb0f1d6717a0800000000000000
+      internalID: -6406531964799779217
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_2
+      rect:
+        serializedVersion: 2
+        x: 808
+        y: 873
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7f8635ae262450410800000000000000
+      internalID: 1442632248247675127
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_3
+      rect:
+        serializedVersion: 2
+        x: 814
+        y: 870
+        width: 7
+        height: 10
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 330178a78d3174030800000000000000
+      internalID: 3478771057656533043
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_4
+      rect:
+        serializedVersion: 2
+        x: 942
+        y: 820
+        width: 9
+        height: 14
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ddeb7b2d002278b70800000000000000
+      internalID: 8901120575451676381
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_5
+      rect:
+        serializedVersion: 2
+        x: 954
+        y: 817
+        width: 9
+        height: 12
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a9f5ef5a388a6b7a0800000000000000
+      internalID: -6361712140235153510
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_6
+      rect:
+        serializedVersion: 2
+        x: 968
+        y: 810
+        width: 23
+        height: 23
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5e428e457094d14b0800000000000000
+      internalID: -5468134076719815451
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_7
+      rect:
+        serializedVersion: 2
+        x: 679
+        y: 807
+        width: 7
+        height: 8
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 47f1e4a3d1f585850800000000000000
+      internalID: 6365942652425084788
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_8
+      rect:
+        serializedVersion: 2
+        x: 1157
+        y: 597
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bc05949781a6a5ca0800000000000000
+      internalID: -6027388497935380277
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_9
+      rect:
+        serializedVersion: 2
+        x: 1166
+        y: 586
+        width: 11
+        height: 18
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5a75ab1ea1edf7b30800000000000000
+      internalID: 4287389577317603237
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_10
+      rect:
+        serializedVersion: 2
+        x: 464
+        y: 231
+        width: 7
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 330bb87f7975388c0800000000000000
+      internalID: -3998255733970063309
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_11
+      rect:
+        serializedVersion: 2
+        x: 964
+        y: 239
+        width: 7
+        height: 12
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 99c6d70d2e9e7fe00800000000000000
+      internalID: 1078587796148284569
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Ovni retro pixelado en blanco y negro_12
+      rect:
+        serializedVersion: 2
+        x: 862
+        y: 80
+        width: 9
+        height: 14
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f8ca23bc9f6f95bd0800000000000000
+      internalID: -2640808153759699825
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 0904379b105b76643be23132277df14f
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Ovni retro pixelado en blanco y negro_0: 9048705969903633004
+      Ovni retro pixelado en blanco y negro_1: -6406531964799779217
+      Ovni retro pixelado en blanco y negro_10: -3998255733970063309
+      Ovni retro pixelado en blanco y negro_11: 1078587796148284569
+      Ovni retro pixelado en blanco y negro_12: -2640808153759699825
+      Ovni retro pixelado en blanco y negro_2: 1442632248247675127
+      Ovni retro pixelado en blanco y negro_3: 3478771057656533043
+      Ovni retro pixelado en blanco y negro_4: 8901120575451676381
+      Ovni retro pixelado en blanco y negro_5: -6361712140235153510
+      Ovni retro pixelado en blanco y negro_6: -5468134076719815451
+      Ovni retro pixelado en blanco y negro_7: 6365942652425084788
+      Ovni retro pixelado en blanco y negro_8: -6027388497935380277
+      Ovni retro pixelado en blanco y negro_9: 4287389577317603237
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
