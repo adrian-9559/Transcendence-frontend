@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth/auth-provider";
 import { SettingsProvider } from "@/components/settings/settings-provider";
 import { ChatWidget } from "@/components/layout/chat-widget";
 import { SiteHeader } from "@/components/layout/site-header";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { Starfield } from "@/components/layout/starfield";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
@@ -102,6 +103,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <div className="relative z-10 flex flex-1 flex-col">
               {children}
             </div>
+            <SiteFooter />
             {/* El círculo va DENTRO del provider de ajustes y no fuera
                 por cambiar una cosa: se lee como que solo necesita la
                 sesión, pero sus filas pintan avatares y un `PilotMark`
