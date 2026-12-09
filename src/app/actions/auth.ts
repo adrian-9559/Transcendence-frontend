@@ -1,7 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { apiGoogleLogin, apiLogin, apiRegister, ApiError } from "@/lib/api";
+import {
+  apiGoogleLogin,
+  apiLogin,
+  apiRegister,
+  apiRequestRecovery,
+  apiResetPassword,
+  ApiError,
+} from "@/lib/api";
 import { isValidEmail } from "@/lib/input-validation";
 import { PASSWORD_MAX_LENGTH, unmetPasswordRule } from "@/lib/password";
 import { createSession, destroySession } from "@/lib/session";
@@ -380,4 +387,192 @@ export async function signOutAction(): Promise<void> {
   await destroySession();
 
   redirect("/");
+}
+
+/** Lo que pinta el formulario de "he olvidado mi contraseña". */
+export interface RecoveryState {
+  error: string | null;
+  notice: string | null;
+}
+
+/** Lo que pinta el formulario de contraseña nueva. */
+export interface ResetState {
+  error: string | null;
+  notice: string | null;
+  /**
+   * El enlace no vale o caducó y hay que pedir otro. Separa el caso del
+   * error de formulario: un `401` no se arregla reescribiendo la
+   * contraseña, solo volviendo a `/forgot-password`.
+   */
+  needsResend: boolean;
+}
+
+/**
+ * El `redirectTo` que recibe Supabase con el enlace de recuperación.
+ *
+ * Sale de `NEXT_PUBLIC_SITE_URL` + `/reset-password`: es explícito y no
+ * depende del `origin` que mande el cliente ni de cabeceras detrás de un
+ * proxy. Supabase lo valida contra su allowlist (`Redirect URLs`), así
+ * que un valor manipulado se rechaza en el proveedor. Sin la variable se
+ * omite y el backend usa la `Site URL` del proyecto.
+ */
+function recoveryRedirectTo(): string | undefined {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+
+  return site ? `${site}/reset-password` : undefined;
+}
+
+function recoveryMessageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400) {
+      return error.message;
+    }
+
+    if (error.status === 429) {
+      return "Too many attempts, wait a moment and try again";
+    }
+
+    if (error.status >= 500 || error.code === "API_UNREACHABLE") {
+      return "The authentication service is unavailable";
+    }
+
+    return error.message;
+  }
+
+  return "The authentication service is unavailable";
+}
+
+function resetMessageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return "This link is invalid or expired, request a new one";
+    }
+
+    if (error.status === 400) {
+      return error.message;
+    }
+
+    if (error.status === 429) {
+      return "Too many attempts, wait a moment and try again";
+    }
+
+    return error.message;
+  }
+
+  return "The authentication service is unavailable";
+}
+
+/**
+ * Pide el email de recuperación: `POST /api/auth/password/recover`.
+ *
+ * Responde siempre `200` exista o no la cuenta, así que el aviso de éxito
+ * es genérico a propósito —un "este correo no existe" anularía la
+ * protección contra enumeración del backend—.
+ */
+export async function requestRecoveryAction(
+  _previous: RecoveryState,
+  formData: FormData,
+): Promise<RecoveryState> {
+  const email = field(formData, "email").trim();
+
+  if (!email) {
+    return { error: "Email is required", notice: null };
+  }
+
+  if (!isValidEmail(email)) {
+    return { error: "Enter a valid email address", notice: null };
+  }
+
+  try {
+    await apiRequestRecovery({ email, redirectTo: recoveryRedirectTo() });
+  } catch (error) {
+    logCause("signin", error);
+    return { error: recoveryMessageFor(error), notice: null };
+  }
+
+  return {
+    error: null,
+    notice: "IF THIS EMAIL IS REGISTERED, WE HAVE SENT YOU THE LINK",
+  };
+}
+
+/**
+ * Fija la contraseña nueva: `POST /api/auth/password/reset`.
+ *
+ * El `token` es el `access_token` del fragmento del enlace y demuestra la
+ * propiedad del correo, así que no se pide la contraseña anterior. La
+ * política es la misma que la del registro (`lib/password`) y se
+ * comprueba antes de llamar al backend por el mismo motivo: respuesta
+ * rápida sin gastar rate limit. La confirmación es local, el backend no
+ * sabe nada de formularios.
+ */
+export async function resetPasswordAction(
+  _previous: ResetState,
+  formData: FormData,
+): Promise<ResetState> {
+  const token = field(formData, "token").trim();
+  const newPassword = field(formData, "newPassword");
+  const confirm = field(formData, "confirmPassword");
+
+  if (!token || token.length > 8000) {
+    return {
+      error: "This link is invalid or expired, request a new one",
+      notice: null,
+      needsResend: true,
+    };
+  }
+
+  if (!newPassword) {
+    return {
+      error: "Password is required",
+      notice: null,
+      needsResend: false,
+    };
+  }
+
+  if (newPassword.length > PASSWORD_MAX_LENGTH) {
+    return {
+      error: `Password must be ${PASSWORD_MAX_LENGTH} characters or fewer`,
+      notice: null,
+      needsResend: false,
+    };
+  }
+
+  const unmet = unmetPasswordRule(newPassword);
+
+  if (unmet) {
+    return {
+      error: `Password must have ${unmet.requirement}`,
+      notice: null,
+      needsResend: false,
+    };
+  }
+
+  if (newPassword !== confirm) {
+    return {
+      error: "Passwords do not match",
+      notice: null,
+      needsResend: false,
+    };
+  }
+
+  try {
+    await apiResetPassword({ token, newPassword });
+  } catch (error) {
+    logCause("signin", error);
+    const expired =
+      error instanceof ApiError && error.status === 401;
+
+    return {
+      error: resetMessageFor(error),
+      notice: null,
+      needsResend: expired,
+    };
+  }
+
+  return {
+    error: null,
+    notice: "PASSWORD CHANGED — SIGN IN WITH THE NEW ONE",
+    needsResend: false,
+  };
 }
