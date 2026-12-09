@@ -24,7 +24,7 @@ import { hasSessionCookie, SESSION_COOKIE } from "@/lib/session";
 const PRIVATE = ["/profile", "/chat", "/friends"];
 
 /** Rutas sin sentido con sesión abierta: el login ya está hecho. */
-const GUEST_ONLY = ["/signin"];
+const GUEST_ONLY = ["/signin", "/forgot-password", "/reset-password"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
