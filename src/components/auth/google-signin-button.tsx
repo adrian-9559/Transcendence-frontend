@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Script from "next/script";
 import { googleSignInAction } from "@/app/actions/auth";
 
 /**
@@ -14,6 +15,15 @@ import { googleSignInAction } from "@/app/actions/auth";
  * Client Component porque GIS vive en `window.google` y el callback es
  * JS puro. La sesión, en cambio, se crea en el servidor para que el
  * `refreshToken` no pase por el bundle del navegador.
+ *
+ * El script de GIS se carga con `next/script` y no con un
+ * `document.createElement("script")` a mano: un script colgado en
+ * `<head>` a espaldas de React hace que React lo encuentre al
+ * reconciliar y avise ("Encountered a script tag while rendering React
+ * component..."). Registrado en Next, el script es suyo y no hay aviso.
+ * Por el mismo motivo el botón se pinta en un nodo creado por efecto
+ * (`mount`) y no directamente en el `div` de React: lo que GIS inyecte
+ * ahí dentro no forma parte del árbol que React concilia.
  */
 
 declare global {
@@ -38,93 +48,70 @@ declare global {
 
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
-function loadGis(): Promise<void> {
-  if (typeof document === "undefined") return Promise.resolve();
-
-  const existing = document.querySelector<HTMLScriptElement>(
-    `script[src="${GIS_SRC}"]`,
-  );
-
-  if (existing) {
-    if (existing.dataset.loaded === "true") return Promise.resolve();
-
-    return new Promise((resolve, reject) => {
-      existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("gis-load")), {
-        once: true,
-      });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = GIS_SRC;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      script.dataset.loaded = "true";
-      resolve();
-    };
-    script.onerror = () => reject(new Error("gis-load"));
-    document.head.appendChild(script);
-  });
-}
-
 export function GoogleSignInButton({ next }: { next: string }) {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? "";
-  const buttonRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [gisReady, setGisReady] = useState(false);
   const [gisFailed, setGisFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    if (!clientId) return;
+    if (!clientId || !gisReady) return;
 
-    let cancelled = false;
+    const slot = slotRef.current;
 
-    loadGis()
-      .then(() => {
-        if (cancelled || !buttonRef.current || !window.google) return;
+    if (!slot || !window.google) {
+      setGisFailed(true);
+      return;
+    }
 
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response) => {
-            const idToken = response.credential;
+    /* Nodo de montaje fuera de la conciliación de React: se crea y se
+       destruye por efecto, así que los `<script>`/iframes que GIS
+       inyecte al pintar el botón nunca aparecen como hijos de un
+       componente React. Se vacía antes de pintar para que una
+       re-inicialización (`next` distinto) no duplique botones. */
+    slot.innerHTML = "";
 
-            if (!idToken) {
-              setError("Could not sign in with Google, try again");
-              return;
-            }
+    const mount = document.createElement("div");
 
-            setError(null);
-            startTransition(async () => {
-              const result = await googleSignInAction(idToken);
+    slot.appendChild(mount);
 
-              if (result.error) {
-                setError(result.error);
-                return;
-              }
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: (response) => {
+        const idToken = response.credential;
 
-              window.location.assign(next);
-            });
-          },
+        if (!idToken) {
+          setError("Could not sign in with Google, try again");
+          return;
+        }
+
+        setError(null);
+        startTransition(async () => {
+          const result = await googleSignInAction(idToken);
+
+          if (result.error) {
+            setError(result.error);
+            return;
+          }
+
+          window.location.assign(next);
         });
+      },
+    });
 
-        window.google.accounts.id.renderButton(buttonRef.current, {
-          theme: "outline",
-          size: "large",
-          text: "signin_with",
-          width: "320",
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setGisFailed(true);
-      });
+    window.google.accounts.id.renderButton(mount, {
+      theme: "outline",
+      size: "large",
+      text: "signin_with",
+      width: "320",
+    });
 
     return () => {
-      cancelled = true;
+      slot.innerHTML = "";
     };
-  }, [clientId, next]);
+  }, [clientId, gisReady, next]);
 
   if (!clientId) {
     return (
@@ -136,6 +123,12 @@ export function GoogleSignInButton({ next }: { next: string }) {
 
   return (
     <div className="mt-5">
+      <Script
+        src={GIS_SRC}
+        strategy="afterInteractive"
+        onLoad={() => setGisReady(true)}
+        onError={() => setGisFailed(true)}
+      />
       <div
         className="flex items-center gap-3"
         aria-hidden={isPending ? undefined : false}
@@ -147,7 +140,7 @@ export function GoogleSignInButton({ next }: { next: string }) {
 
       <div className="mt-4 flex justify-center">
         <div
-          ref={buttonRef}
+          ref={slotRef}
           aria-busy={isPending}
           className={isPending ? "pointer-events-none opacity-60" : undefined}
         />

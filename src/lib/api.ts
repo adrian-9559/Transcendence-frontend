@@ -12,7 +12,8 @@
  * error }`—, pero desenvolverlo ya no es cosa de este archivo: vive en
  * `api-client.ts`, compartido con el cliente de amigos y chat.
  *
- * Cuatro rutas: `login`, `register`, `me` y `settings`. Las dos
+ * Cuatro rutas: `login`, `register`, `me` y `settings`, más `recover` y
+ * `reset`. Las dos
  * primeras comparten `toAuthResult` porque el backend devuelve la
  * misma forma de sesión en ambas, y separarlas sería copiar la
  * normalización de la caducidad —
@@ -230,6 +231,56 @@ export async function apiGoogleLogin(input: {
   });
 
   return toAuthResult(data, "login");
+}
+
+/**
+ * `POST /api/auth/password/recover` — pide el email de recuperación.
+ *
+ * Responde siempre `200 { sent: true }`, exista o no la cuenta: es lo que
+ * impide enumerar correos. Solo el rate limit (429) y la caída del
+ * proveedor (503) se revelan, más el 400 de validación (email mal,
+ * `redirectTo` no-URL, campo extra).
+ */
+export async function apiRequestRecovery(input: {
+  email: string;
+  redirectTo?: string;
+}): Promise<void> {
+  const body: Record<string, string> = {
+    email: input.email.trim().toLowerCase(),
+  };
+
+  if (input.redirectTo) {
+    body.redirectTo = input.redirectTo;
+  }
+
+  await call<{ sent: true }>("/api/auth/password/recover", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * `POST /api/auth/password/reset` — fija la contraseña nueva con el token
+ * del enlace de recuperación (el `access_token` del fragmento
+ * `#access_token=…&type=recovery`).
+ *
+ * La contraseña sigue la misma política que el registro. Al resetear se
+ * revocan además las demás sesiones. `401` si el token no vale o caducó
+ * (~1 h de vida).
+ */
+export async function apiResetPassword(input: {
+  token: string;
+  newPassword: string;
+}): Promise<void> {
+  await call<{ reset: true }>("/api/auth/password/reset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      token: input.token,
+      newPassword: input.newPassword,
+    }),
+  });
 }
 
 /**
