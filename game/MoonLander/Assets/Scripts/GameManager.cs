@@ -23,6 +23,13 @@ public class GameManager : MonoBehaviour
     private int currentScore;
     private bool gameEnded;
 
+    // Estadísticas de la partida, para POST /api/matches. Se muestrean
+    // cada frame mientras se vuela y se congelan al terminar.
+    private LanderController lander;
+    private float startTime;
+    private float maxSpeed;
+    private float distance;
+
     private void Awake()
     {
         Instance = this;
@@ -34,6 +41,15 @@ public class GameManager : MonoBehaviour
     {
         currentScore = 0;
 
+        lander = FindAnyObjectByType<LanderController>();
+        startTime = Time.time;
+        maxSpeed = 0f;
+        distance = 0f;
+
+        // La APIManager vive fuera de la escena (se crea aquí para
+        // que la web pueda mandarle el modo nada más arrancar).
+        APIManager.Ensure();
+
         if (resultText != null)
             resultText.text = "";
 
@@ -41,6 +57,25 @@ public class GameManager : MonoBehaviour
             restartButton.SetActive(false);
 
         UpdateScore();
+    }
+
+    private void Update()
+    {
+        if (gameEnded || lander == null)
+            return;
+
+        float dt = Time.deltaTime;
+        if (dt <= 0f)
+            return;
+
+        // Velocidad instantánea: de aquí sale la punta y la media
+        // (media = distancia / tiempo, pesada por frame).
+        float speed = lander.Velocity.magnitude;
+
+        distance += speed * dt;
+
+        if (speed > maxSpeed)
+            maxSpeed = speed;
     }
 
 	public void FinishLanding(
@@ -95,6 +130,51 @@ public class GameManager : MonoBehaviour
 		{
 			ShowResult("CRASH!");
 		}
+
+		// Toda partida terminada —buena, dura o crash— se registra en
+		// el backend antes de que nadie vea el podio: el leaderboard y
+		// los logros se alimentan de aquí.
+		SendResult(lander);
+	}
+
+	/**
+	 * Monta el payload con las stats congeladas al terminar y lo
+	 * manda al puente. Un solo envío por partida: `gameEnded` ya
+	 * está en true y FinishLanding no vuelve a entrar.
+	 */
+	private void SendResult(LanderController finished)
+	{
+		float elapsed = Time.time - startTime;
+
+		if (elapsed < 0.001f)
+			elapsed = 0.001f;
+
+		long timeMs = (long)(elapsed * 1000f);
+
+		if (timeMs < 1)
+			timeMs = 1;
+
+		MatchPayload payload = new MatchPayload
+		{
+			mode = APIManager.ResolveMode(),
+			score = currentScore,
+			maxSpeed = maxSpeed,
+			// Media pesada por tiempo: distancia recorrida / segundos.
+			avgSpeed = distance / elapsed,
+			distance = distance,
+			// El terreno todavía no se destruye en el juego: 0.
+			terrainTons = 0f,
+			asteroidsDestroyed = 0,
+			playerHits = 0,
+			hitAllPlayers = false,
+			// Lo que se consumió: tanque lleno - lo que queda.
+			fuel = finished != null
+				? finished.MaxFuel - finished.Fuel
+				: 0f,
+			timeMs = timeMs,
+		};
+
+		APIManager.Ensure().SendMatch(payload);
 	}
 
     private void UpdateScore()

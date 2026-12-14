@@ -3,12 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { modes } from "@/data/modes";
 
-/* ── Unity WebGL player (solo visual) ──────────────────────────
+/* ── Unity WebGL player ────────────────────────────────────────
    Carga el build copiado en `public/unity/moonlander/Build/` con el
    loader oficial (`build.loader.js` → `createUnityInstance`).
-   Sin puente de resultados todavía: el `APIManager` del compañero
-   está sin llamar y el build ni lo incluye, así que esto solo
-   muestra el juego y lo descarga con `Quit()` al salir. */
+
+   Al arrancar escribe el modo elegido en el hash de la URL
+   (`#mode=landing|race`) y se lo manda con `SendMessage` a la
+   `APIManager` de la escena: con eso, al terminar cada partida el
+   juego manda sus stats al puente `POST /api/matches` del mismo
+   origen (la cookie httpOnly viaja sola) y el backend guarda la
+   partida, el progreso de los logros y el nivel. */
 
 type UnityGameProps = {
   modeId: string;
@@ -18,6 +22,7 @@ type UnityGameProps = {
 type UnityInstance = {
   SetFullscreen: (mode: number) => void;
   Quit: () => Promise<void>;
+  SendMessage: (objectName: string, methodName: string, param: string) => void;
 };
 
 declare global {
@@ -41,10 +46,31 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   const mode = modes.find((m) => m.id === modeId);
   const title = mode?.title ?? modeId.toUpperCase();
+  /* El modo que el backend registra: el id de la tarjeta no es el
+     del contrato (`time-attack` se juega como `race`). */
+  const backendMode = modeId === "time-attack" ? "race" : "landing";
 
   useEffect(() => {
     let cancelled = false;
     let script: HTMLScriptElement | null = null;
+
+    /* El modo viaja al juego escrito en el hash de la URL, antes de
+       arrancar Unity: así no depende de cuándo esté lista la escena. */
+    const writeModeHash = () => {
+      const url = new URL(window.location.href);
+      url.hash = `mode=${backendMode}`;
+      history.replaceState(null, "", url);
+    };
+
+    const clearModeHash = () => {
+      const url = new URL(window.location.href);
+      if (url.hash.includes("mode=")) {
+        url.hash = "";
+        history.replaceState(null, "", url);
+      }
+    };
+
+    writeModeHash();
 
     const boot = async () => {
       try {
@@ -106,6 +132,16 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
         instanceRef.current = instance;
         setReady(true);
+
+        /* Refuerzo del hash: si la escena ya está corriendo, la
+           `APIManager` recibe el modo por mensaje directo. Si el
+           objeto aún no existe Unity lo descarta en silencio y
+           decide el hash, que sigue en la URL. */
+        try {
+          instance.SendMessage("APIManager", "SetMode", backendMode);
+        } catch {
+          // Sin escena lista: el hash es el respaldo.
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -119,6 +155,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
     return () => {
       cancelled = true;
+      clearModeHash();
       const instance = instanceRef.current;
       instanceRef.current = null;
       if (instance) {
@@ -131,7 +168,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         script = null;
       }
     };
-  }, []);
+  }, [backendMode]);
 
   const fullscreen = () => {
     try {
@@ -216,7 +253,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         </p>
         <p className="hud text-vector-dim">
           {ready
-            ? "SCORE SYNC PENDING — SOLO VISUAL"
+            ? "SCORE SYNC ACTIVE — RESULTS ARE SAVED"
             : "BUILD LOCAL 1.0 — SIN COMPRESIÓN"}
         </p>
       </div>
