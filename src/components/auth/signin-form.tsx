@@ -1,8 +1,10 @@
 "use client";
 
 import { useActionState, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { registerAction, signInAction, type SignInState } from "@/app/actions/auth";
+import { GoogleSignInButton } from "@/components/auth/google-signin-button";
 import { EMAIL_MAX_LENGTH } from "@/lib/input-validation";
 import {
   PASSWORD_MAX_LENGTH,
@@ -361,6 +363,16 @@ export function SignInForm({ next }: { next: string }) {
       </button>
 
       <div className="mt-6 border-t border-vector-line pt-5 text-center">
+        {!register && (
+          <div className="mb-3">
+            <Link
+              href="/forgot-password"
+              className="hud text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline"
+            >
+              FORGOT PASSWORD?
+            </Link>
+          </div>
+        )}
         <button
           type="button"
           disabled={pending}
@@ -375,6 +387,11 @@ export function SignInForm({ next }: { next: string }) {
         </button>
       </div>
       </form>
+
+      {/* Fuera del `<form>`: GIS pinta su propio botón y su callback no es
+          un submit. Comparte el `next` ya saneado por la página, así un
+          `?next=https://otro-sitio` tampoco cuela por aquí. */}
+      <GoogleSignInButton next={next} />
     </div>
   );
 }

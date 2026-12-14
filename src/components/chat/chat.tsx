@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Info, MessageSquare, Plus, Send, UserPlus } from "lucide-react";
 import { ConversationMark } from "@/components/chat/conversation-mark";
 import { Friends } from "@/components/chat/friends";
-import { FriendsIcon } from "@/components/shared/pixel-icons";
 import { GroupPanel } from "@/components/chat/group-panel";
 import { NewGroupPanel } from "@/components/chat/new-group-panel";
 import {
@@ -575,67 +574,38 @@ export function Chat() {
         className="relative flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
         aria-label="Conversations"
       >
-        <div className="flex items-baseline justify-between border-b border-vector-line px-4 py-3">
-          <h2 className="hud text-vector">CONVERSATIONS</h2>
-          <span className="hud text-vector-mid">
-            {conversations ? String(conversations.length).padStart(2, "0") : "··"}
-          </span>
+        <div className="border-b border-vector-line px-4 py-3">
+          <h2 className="hud mb-3 text-center text-[1.15rem] text-vector">FRIENDS</h2>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setView("friends");
+                setThreadOnly(true);
+              }}
+              aria-current={view === "friends" ? "true" : undefined}
+              className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
+            >
+              <UserPlus size={14} strokeWidth={2} aria-hidden />
+              ADD FRIEND
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden />
+              NEW GROUP
+            </button>
+          </div>
         </div>
 
-        {/* ── las acciones, al estilo de Discord ────────────────
-            Los dos botones de arriba de la lista de chats: añadir
-            amigo y empezar un grupo. El primero cambia el panel
-            principal a la vista de amigos —el buscador, las
-            solicitudes— sin navegar fuera, y el segundo abre el
-            panel de crear, que era el `+` flotante de abajo: un
-            botón que flota sobre filas que pueden no existir dice
-            lo mismo que uno en la cabecera, y este se ve siempre. */}
-        <div className="flex gap-2 border-b border-vector-line px-4 py-3">
-          <button
-            type="button"
-            onClick={() => {
-              setView("friends");
-              setThreadOnly(true);
-            }}
-            aria-current={view === "friends" ? "true" : undefined}
-            className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
-          >
-            <UserPlus size={14} strokeWidth={2} aria-hidden />
-            ADD FRIEND
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
-          >
-            <Plus size={14} strokeWidth={2} aria-hidden />
-            NEW GROUP
-          </button>
+        {/* Las conversaciones siguen debajo de las acciones de amigos.
+            No llevan un contador decorativo: la lista ya comunica su
+            contenido y el espacio queda más limpio para los hilos. */}
+        <div className="border-b border-vector-line px-4 py-2">
+          <span className="hud text-vector-mid">CONVERSATIONS</span>
         </div>
-
-        {/* ── la entrada de amigos, fija arriba de la lista ─────
-            Lo que hace Discord con «Amigos» sobre la lista de DMs:
-            una fila que no es una conversación y que cambia el
-            panel principal a la gestión de amistades —buscar,
-            aceptar, quitar— sin salir de esta pantalla. Al lado de
-            una conversación se comporta como cualquier otra fila:
-            la que está en pantalla es la que arde. */}
-        <button
-          type="button"
-          onClick={() => {
-            setView("friends");
-            setThreadOnly(true);
-          }}
-          aria-current={view === "friends" ? "true" : undefined}
-          className={`${listClass} flex items-center gap-3 border-b border-vector-line ${
-            view === "friends" ? "border-l-neon bg-neon/10" : ""
-          }`}
-        >
-          <FriendsIcon size={30} />
-          <span className={`pixel-case ${view === "friends" ? "text-vector" : "text-vector-dim"}`}>
-            FRIENDS
-          </span>
-        </button>
 
         {/* Sin `aria-live` aquí a propósito: la lista se anuncia entera
             cuando llega —seis filas de golpe mientras el esqueleto se

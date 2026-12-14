@@ -280,7 +280,7 @@ export function Friends() {
       )}
 
       {/* ── el buscador ─────────────────────────────────────── */}
-      <section className="wire p-5 sm:p-6">
+      <section className="p-5 sm:p-6">
         <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
           <h2 className="hud text-vector">FIND PILOTS</h2>
           <span className="hud text-vector-mid">SEARCH</span>
@@ -410,7 +410,7 @@ export function Friends() {
       )}
 
       {/* ── los amigos ──────────────────────────────────────── */}
-      <section className="wire p-5 sm:p-6">
+      <section className="p-5 sm:p-6">
         <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
           <h2 className="hud text-vector">FRIENDS</h2>
           <span className="hud text-vector-mid">
@@ -468,7 +468,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="wire p-5 sm:p-6">
+    <section className="p-5 sm:p-6">
       <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
         <h2 className="hud text-vector">{title}</h2>
         <span className="hud text-vector-mid">{String(count).padStart(2, "0")}</span>
