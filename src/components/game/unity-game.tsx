@@ -1,0 +1,755 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Menu, X } from "lucide-react";
+import { modes } from "@/data/modes";
+
+/* ── Unity WebGL player ────────────────────────────────────────
+   Carga el build copiado en `public/unity/moonlander/Build/` con el
+   loader oficial (`build.loader.js` → `createUnityInstance`).
+
+   Al arrancar escribe el modo elegido en el hash de la URL
+   (`#mode=landing|race`) y se lo manda con `SendMessage` a la
+   `APIManager` de la escena: con eso, al terminar cada partida el
+   juego manda sus stats al puente `POST /api/matches` del mismo
+   origen (la cookie httpOnly viaja sola) y el backend guarda la
+   partida, el progreso de los logros y el nivel.
+
+   Mientras se juega, este módulo **es** la página (el héroe de
+   selección de modo queda oculto a su favor) y lleva su propio
+   menú: pausa, opciones con rebind de teclas y salida al menú,
+   todo con el estilo `hud`/`wire` del resto del sitio. */
+
+type UnityGameProps = {
+  modeId: string;
+  onClose: () => void;
+};
+
+type UnityInstance = {
+  SetFullscreen: (mode: number) => void;
+  Quit: () => Promise<void>;
+  SendMessage: (objectName: string, methodName: string, param: string) => void;
+};
+
+declare global {
+  interface Window {
+    createUnityInstance?: (
+      canvas: HTMLCanvasElement,
+      config: Record<string, unknown>,
+      onProgress?: (progress: number) => void,
+    ) => Promise<UnityInstance>;
+  }
+}
+
+const BASE = "/unity/moonlander/Build";
+
+/* Versión de la build servida. OBLIGATORIO subirla en cada build que
+   se copie a `public/`: Unity cachea los artefactos en IndexedDB
+   bajo company+product+version, y con la versión congelada el
+   navegador sirve archivos viejos que ya no casan con el loader
+   nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
+   El `?v=` además rompe la caché HTTP del navegador/CDN. */
+const GAME_BUILD_VERSION = "1.1.2";
+
+/* ── Bindings (teclas) ────────────────────────────────────────
+   Una acción = una o varias teclas (los mismos defaults que traía
+   el juego: flechas, WASD y espacio). Se capturan con `event.code`
+   (tecla física, independiente del layout), se guardan en
+   `localStorage` y viajan a Unity por `SendMessage("SetBindings",
+   json)` — Unity las aplica en `LanderController`. */
+
+type BindingAction = "left" | "right" | "thrust";
+type Bindings = Record<BindingAction, string[]>;
+
+const DEFAULT_BINDINGS: Bindings = {
+  left: ["ArrowLeft", "KeyA"],
+  right: ["ArrowRight", "KeyD"],
+  thrust: ["Space", "ArrowUp", "KeyW"],
+};
+
+const BINDINGS_STORAGE = "moonlander.bindings";
+
+/** Teclas que Unity sabe traducir (hay que mantenerlas en sincronía
+    con `APIManager.ControlFor`, §docs/UNITY.md). */
+const SUPPORTED_CODES = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Space",
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+]);
+
+const KEY_LABELS: Record<string, string> = {
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  Space: "SPACE",
+};
+
+function keyLabel(code: string): string {
+  return KEY_LABELS[code] ?? code.replace(/^Key/, "").replace(/^Digit/, "");
+}
+
+function loadBindings(): Bindings {
+  if (typeof window === "undefined") return { ...DEFAULT_BINDINGS };
+  try {
+    const raw = window.localStorage.getItem(BINDINGS_STORAGE);
+    if (!raw) return { ...DEFAULT_BINDINGS };
+    const saved = JSON.parse(raw) as Partial<Bindings>;
+    const merged = { ...DEFAULT_BINDINGS };
+    for (const action of ["left", "right", "thrust"] as const) {
+      const codes = saved[action];
+      if (Array.isArray(codes)) {
+        const valid = codes.filter(
+          (c): c is string => typeof c === "string" && SUPPORTED_CODES.has(c),
+        );
+        if (valid.length > 0) merged[action] = valid;
+      }
+    }
+    return merged;
+  } catch {
+    return { ...DEFAULT_BINDINGS };
+  }
+}
+
+function saveBindings(bindings: Bindings): void {
+  try {
+    window.localStorage.setItem(BINDINGS_STORAGE, JSON.stringify(bindings));
+  } catch {
+    // localStorage lleno o bloqueado: los bindings viven en esta sesión.
+  }
+}
+
+export function UnityGame({ modeId, onClose }: UnityGameProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const instanceRef = useRef<UnityInstance | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
+     opciones (rebind de teclas). Abrirlo pausa la partida. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuView, setMenuView] = useState<"root" | "options">("root");
+  const [bindings, setBindings] = useState<Bindings>(loadBindings);
+  const [capturing, setCapturing] = useState<{
+    action: BindingAction;
+    index: number;
+  } | null>(null);
+
+  /* Espejo de `bindings` para que el `pushState` del arranque (en un
+     closure viejo) mande siempre las teclas actuales. */
+  const bindingsRef = useRef<Bindings>(bindings);
+  useEffect(() => {
+    bindingsRef.current = bindings;
+  }, [bindings]);
+
+  /* Espejo del menú: si el jugador abre el menú antes de que la
+     escena exista, el `pushState` reenvía la pausa perdida. */
+  const menuRef = useRef(false);
+  useEffect(() => {
+    menuRef.current = menuOpen;
+  }, [menuOpen]);
+
+  const mode = modes.find((m) => m.id === modeId);
+  const title = mode?.title ?? modeId.toUpperCase();
+  /* El modo que el backend registra: el id de la tarjeta no es el
+     del contrato (`time-attack` se juega como `race`). */
+  const backendMode = modeId === "time-attack" ? "race" : "landing";
+
+  /** `SendMessage` tolerante: si la escena aún no existe, Unity
+      descarta el mensaje (y lo loguea); el hash cubre el modo. */
+  const sendToGame = (method: string, param: string) => {
+    try {
+      instanceRef.current?.SendMessage("APIManager", method, param);
+    } catch {
+      // Sin escena lista todavía.
+    }
+  };
+
+  /* Modo inmersivo: la página es SOLO juego — sin scroll, sin el
+     dock de arriba ni el orbe del chat (CSS en
+     `styles/game-immersive.css`). Se quita al desmontar. */
+  useEffect(() => {
+    document.body.classList.add("game-immersive");
+    window.scrollTo({ top: 0 });
+    return () => document.body.classList.remove("game-immersive");
+  }, []);
+
+  /* Pausa del juego: abrir el menú congela la partida en Unity
+     (`Time.timeScale = 0`); cerrarlo la reanuda. El cronómetro usa
+     tiempo escalado, así que el tiempo en pausa no cuenta en
+     `timeMs`.
+
+     Los reintentos existen porque si el menú se abre nada más
+     arrancar, la escena aún no ha creado la `APIManager` (2-5 s en
+     SwiftShader) y Unity descarta los primeros mensajes ("object not
+     found"); se reenvía el estado en una ventana de 10 s y en Unity
+     `SetPaused` es idempotente, así que los que llegan de más no
+     duplican nada. */
+  useEffect(() => {
+    if (!ready) return;
+    /* Ventana larga (10s): en SwiftShader la escena tarda entre 2 y
+       5s en crear la APIManager y un intento que llegue antes se
+       pierde. Los que lleguen de más son no-ops en Unity. */
+    const attempts = [
+      0, 250, 500, 1_000, 1_500, 2_000, 3_000, 4_000, 5_000, 6_000,
+      8_000, 10_000,
+    ].map((delay) =>
+      window.setTimeout(
+        () => sendToGame("SetPaused", menuOpen ? "1" : "0"),
+        delay,
+      ),
+    );
+    return () => attempts.forEach(window.clearTimeout);
+  }, [ready, menuOpen]);
+
+  /* Cada cambio de teclas se guarda en localStorage y viaja al
+     juego si ya está corriendo (si no, la empuja `pushState`). */
+  useEffect(() => {
+    saveBindings(bindings);
+    if (ready) sendToGame("SetBindings", JSON.stringify(bindings));
+  }, [bindings, ready]);
+
+  /* Teclado del menú mientras la partida está lista: la captura de
+     teclas manda sobre todo (ESC cancela), y ESC abre el menú de
+     pausa cuando está cerrado y lo cierra cuando está abierto —
+     el comportamiento clásico del menú de pausa. Sin fullscreen
+     automático a propósito: el navegador reserva ESC para salir
+     del fullscreen y se comería la tecla. */
+  useEffect(() => {
+    if (!ready) return;
+
+    const onKey = (event: KeyboardEvent) => {
+      if (capturing) {
+        event.preventDefault();
+        if (event.code === "Escape") {
+          setCapturing(null);
+          return;
+        }
+        const { action, index } = capturing;
+        /* Intercambio en vez de duplicado: si la tecla ya la usa
+           otra acción, esa ranura hereda la tecla desplazada. Así
+           no hay dos acciones con la misma tecla y el lander no
+           recibe órdenes contradictorias. */
+        setBindings((previous) => {
+          const next: Bindings = {
+            left: [...previous.left],
+            right: [...previous.right],
+            thrust: [...previous.thrust],
+          };
+          const displaced = next[action][index];
+          if (displaced !== event.code) {
+            for (const other of ["left", "right", "thrust"] as const) {
+              for (let i = 0; i < next[other].length; i++) {
+                if (next[other][i] === event.code) next[other][i] = displaced;
+              }
+            }
+            next[action][index] = event.code;
+          }
+          return next;
+        });
+        setCapturing(null);
+        return;
+      }
+
+      if (event.key === "Escape") {
+        setMenuView("root");
+        setCapturing(null);
+        setMenuOpen((currentlyOpen) => !currentlyOpen);
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, menuOpen, capturing]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let script: HTMLScriptElement | null = null;
+    const modeTimers: number[] = [];
+
+    /* El modo viaja al juego escrito en el hash de la URL, antes de
+       arrancar Unity: así no depende de cuándo esté lista la escena. */
+    const writeModeHash = () => {
+      const url = new URL(window.location.href);
+      url.hash = `mode=${backendMode}`;
+      history.replaceState(null, "", url);
+    };
+
+    const clearModeHash = () => {
+      const url = new URL(window.location.href);
+      if (url.hash.includes("mode=")) {
+        url.hash = "";
+        history.replaceState(null, "", url);
+      }
+    };
+
+    writeModeHash();
+
+    /* Red de seguridad para reventones del runtime: si el wasm aborta
+       DESPUÉS de resolver `createUnityInstance` (lo típico cuando se
+       mezclan un `build.wasm` nuevo con un `build.data` viejo servido
+       desde la caché de Unity), la promesa ya se resolvió y la
+       pantalla se queda congelada sin mensaje. Un crash de wasm llega
+       como error no capturado de window; se convierte en el mismo
+       «MODULE FAULT» con el botón que limpia caché y recarga. */
+    const onRuntimeError = (event: ErrorEvent) => {
+      if (cancelled) return;
+      const message = String(event.message ?? "");
+      if (
+        /wasm-function|RuntimeError|abort\(|memory access out of bounds|out of memory/i.test(
+          message,
+        )
+      ) {
+        setError(message || "El runtime de Unity se detuvo.");
+      }
+    };
+    window.addEventListener("error", onRuntimeError);
+
+    const boot = async () => {
+      try {        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        // Evita doble arranque en StrictMode: si el loader ya está en
+        // el documento, reutilizarlo en vez de inyectarlo otra vez.
+        // Lleva `?v=` de la build: con una versión nueva el loader
+        // viejo (cacheado por el navegador) no se reutiliza.
+        const loaderUrl = `${BASE}/build.loader.js?v=${GAME_BUILD_VERSION}`;
+        const existing = document.querySelector<HTMLScriptElement>(
+          `script[src="${loaderUrl}"]`,
+        );
+
+        const loadScript = () =>
+          new Promise<void>((resolve, reject) => {
+            if (existing) {
+              resolve();
+              return;
+            }
+            script = document.createElement("script");
+            script.src = loaderUrl;
+            script.async = true;
+            script.onload = () => resolve();
+            script.onerror = () =>
+              reject(new Error("No se pudo cargar el loader de Unity."));
+            document.body.appendChild(script);
+          });
+
+        await loadScript();
+        if (cancelled) return;
+
+        if (typeof window.createUnityInstance !== "function") {
+          throw new Error("Unity no expuso createUnityInstance.");
+        }
+
+        const instance = await window.createUnityInstance(
+          canvas,
+          {
+            arguments: [],
+            dataUrl: `${BASE}/build.data?v=${GAME_BUILD_VERSION}`,
+            frameworkUrl: `${BASE}/build.framework.js?v=${GAME_BUILD_VERSION}`,
+            codeUrl: `${BASE}/build.wasm?v=${GAME_BUILD_VERSION}`,
+            companyName: "DefaultCompany",
+            productName: "MoonLander",
+            productVersion: GAME_BUILD_VERSION,
+            showBanner: (msg: string, type: string) => {
+              if (type === "error") setError(String(msg));
+            },
+          },
+          (p) => {
+            if (!cancelled) setProgress(p);
+          },
+        );
+
+        if (cancelled) {
+          await instance.Quit();
+          return;
+        }
+
+        instanceRef.current = instance;
+        setReady(true);
+
+        /* Refuerzo del hash: si la escena ya está corriendo, la
+           `APIManager` recibe el modo y los bindings por mensaje
+           directo. En cuanto se resuelve `createUnityInstance` la
+           escena aún no ha creado el objeto (Unity contesta "object
+           not found"), así que se reintenta pasado un segundo; si
+           aun así no llega, del modo decide el hash, que sigue en
+           la URL. */
+        const pushState = () => {
+          if (cancelled) return;
+          try {
+            instance.SendMessage("APIManager", "SetMode", backendMode);
+            instance.SendMessage(
+              "APIManager",
+              "SetBindings",
+              JSON.stringify(bindingsRef.current),
+            );
+            instance.SendMessage(
+              "APIManager",
+              "SetPaused",
+              menuRef.current ? "1" : "0",
+            );
+          } catch {
+            // Sin escena lista: el hash es el respaldo del modo.
+          }
+        };
+        modeTimers.push(window.setTimeout(pushState, 1_200));
+        modeTimers.push(window.setTimeout(pushState, 3_500));
+        modeTimers.push(window.setTimeout(pushState, 6_000));
+        modeTimers.push(window.setTimeout(pushState, 9_000));
+      } catch (err) {
+        if (!cancelled) {
+          /* `createUnityInstance` rechaza con un string (no con un
+             Error): con `err.message` se perdía la causa real y se
+             enseñaba un genérico. Se enseña lo que venga. */
+          const detail =
+            err instanceof Error
+              ? err.message
+              : typeof err === "string"
+                ? err
+                : JSON.stringify(err);
+          setError(detail || "No se pudo iniciar Unity.");
+        }
+      }
+    };
+
+    boot();
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("error", onRuntimeError);
+      clearModeHash();
+      modeTimers.forEach((t) => window.clearTimeout(t));
+      const instance = instanceRef.current;
+      instanceRef.current = null;
+      if (instance) {
+        instance.Quit().catch(() => {});
+      }
+      // Solo se retira el script si lo creó esta instancia; si ya
+      // existía (StrictMode / segundo modo) se deja para reutilizar.
+      if (script) {
+        script.remove();
+        script = null;
+      }
+    };
+  }, [backendMode]);
+
+  const fullscreen = () => {
+    try {
+      const el = document.documentElement;
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      } else if (typeof el.requestFullscreen === "function") {
+        void el.requestFullscreen().catch(() => {});
+      }
+    } catch {
+      // Sin Fullscreen API: el modo inmersivo ya ocupa la pantalla.
+    }
+  };
+
+  /* Salir al menú: si el jugador entró en fullscreen manual con el
+     botón del menú, se sale antes para no dejar la web encerrada. */
+  const exitToMenu = () => {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Sin Fullscreen API: nada que salir.
+    }
+    onClose();
+  };
+
+  const openMenu = () => {
+    setMenuView("root");
+    setCapturing(null);
+    setMenuOpen(true);
+  };
+
+  const closeMenu = () => {
+    setMenuView("root");
+    setCapturing(null);
+    setMenuOpen(false);
+  };
+
+  const resetBindings = () => {
+    setCapturing(null);
+    setBindings({
+      left: [...DEFAULT_BINDINGS.left],
+      right: [...DEFAULT_BINDINGS.right],
+      thrust: [...DEFAULT_BINDINGS.thrust],
+    });
+  };
+
+  const bindingRows: { action: BindingAction; label: string; hint: string }[] = [
+    { action: "left", label: "ROTATE LEFT", hint: "YAW COUNTER-CLOCKWISE" },
+    { action: "right", label: "ROTATE RIGHT", hint: "YAW CLOCKWISE" },
+    { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
+  ];
+
+  /* Portal a <body>: el ancestro `div.z-10` del layout encapsula el
+     `z-60` de la sección en SU contexto de apilamiento, y el pie de
+     página (z propio mayor) se pintaba por encima del juego. Como
+     hijo directo del body, el `fixed inset-0` gana de verdad. */
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <section
+      aria-label={`Lunar Lander — ${title}`}
+      className="fixed inset-0 z-[60] flex flex-col bg-void p-3 sm:p-4"
+    >
+      {/* Orbe del menú: mismo estilo que el orbe del chat
+          (`cw-orb`/`cw-halo`/`cw-tip`), arriba a la derecha, y
+          alterna igual que aquel (abrir/cerrar). El wrapper lleva
+          la posición porque `.cw-orb` declara `position: relative`
+          y ganaría a la utilidad `absolute` de Tailwind. */}
+      <div className="absolute right-4 top-4 z-[70]">
+        <button
+          type="button"
+          onClick={() => (menuOpen ? closeMenu() : openMenu())}
+          disabled={!ready}
+          aria-label={menuOpen ? "Close game menu" : "Open game menu"}
+          aria-expanded={menuOpen}
+          className="cw-orb disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {!menuOpen && <span className="cw-halo" aria-hidden />}
+          <span className="cw-tip" aria-hidden>
+            MENU
+          </span>
+          {menuOpen ? (
+            <X size={22} strokeWidth={2} aria-hidden />
+          ) : (
+            <Menu size={22} strokeWidth={2} aria-hidden />
+          )}
+        </button>
+      </div>
+
+      <div className="relative min-h-0 flex-1 overflow-hidden border border-vector-line bg-black">
+        <canvas
+          ref={canvasRef}
+          id="unity-canvas"
+          width={960}
+          height={600}
+          tabIndex={-1}
+          className="block h-full w-full object-contain"
+        />
+
+        {!ready && !error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/85">
+            <p className="hud blink text-vector">LOADING MODULE</p>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+              className="h-2 w-56 overflow-hidden border border-vector-line"
+            >
+              <div
+                className="h-full bg-neon transition-[width]"
+                style={{ width: `${Math.round(progress * 100)}%` }}
+              />
+            </div>
+            <p className="hud text-vector-dim">
+              {Math.round(progress * 100)}%
+            </p>
+          </div>
+        )}
+
+        {error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/90 p-6 text-center">
+            <p className="hud text-red-400">MODULE FAULT</p>
+            <p className="hud max-w-[62ch] text-[0.8rem] leading-relaxed break-words text-vector-dim">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                /* La causa más común de un arranque roto es caché
+                   vieja (IndexedDB UnityCache + Cache API) de una
+                   build anterior: se limpia y se recarga. */
+                const clear = async () => {
+                  try {
+                    if ("caches" in window) {
+                      const names = await caches.keys();
+                      await Promise.all(names.map((n) => caches.delete(n)));
+                    }
+                  } catch {
+                    // Sin Cache API: se sigue con la recarga.
+                  }
+                  try {
+                    const dbs =
+                      "indexedDB" in window &&
+                      typeof indexedDB.databases === "function"
+                        ? await indexedDB.databases()
+                        : [];
+                    await Promise.all(
+                      dbs
+                        .map((d) => d.name)
+                        .filter(
+                          (n): n is string =>
+                            typeof n === "string" &&
+                            /unity|Unity/i.test(n),
+                        )
+                        .map(
+                          (n) =>
+                            new Promise<void>((resolve) => {
+                              const req = indexedDB.deleteDatabase(n);
+                              req.onsuccess = () => resolve();
+                              req.onerror = () => resolve();
+                              req.onblocked = () => resolve();
+                            }),
+                        ),
+                    );
+                  } catch {
+                    // Sin IndexedDB listable: se sigue con la recarga.
+                  }
+                  window.location.reload();
+                };
+                void clear();
+              }}
+              className="hud mt-2 cursor-pointer border-2 border-neon bg-neon px-6 py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+            >
+              RETRY — CLEAR CACHE
+            </button>
+          </div>
+        )}
+
+        {/* Menú del módulo: pausa la partida mientras está abierto
+            (`SetPaused`) y ofrece continuar, opciones con rebind de
+            teclas o salir al menú de modos. */}
+        {menuOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Game menu"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
+          >
+            <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
+              {menuView === "root" ? (
+                <div className="space-y-4">
+                  <p className="hud text-center text-vector">PAUSED</p>
+                  <div className="flex flex-col gap-3">
+                    <button
+                      type="button"
+                      onClick={closeMenu}
+                      className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                    >
+                      CONTINUE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMenuView("options")}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
+                    >
+                      OPTIONS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={fullscreen}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
+                    >
+                      FULLSCREEN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exitToMenu}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                    >
+                      EXIT TO MENU
+                    </button>
+                  </div>
+                  <p className="hud text-center text-[0.65rem] text-vector-mid">
+                    ESC TO CLOSE
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="text-center">
+                    <p className="hud text-vector">KEY BINDINGS</p>
+                    <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                      REMAP YOUR CONTROLS
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-vector-line border-y border-vector-line">
+                    {bindingRows.map(({ action, label, hint }) => (
+                      <div
+                        key={action}
+                        className="flex items-center justify-between gap-3 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="hud text-vector">{label}</p>
+                          <p className="hud mt-1 truncate text-[0.65rem] tracking-widest text-vector-mid">
+                            {hint}
+                          </p>
+                        </div>
+                        <span className="flex shrink-0 gap-2">
+                          {bindings[action].map((code, index) => {
+                            const isCapturing =
+                              capturing?.action === action &&
+                              capturing.index === index;
+                            return (
+                              <button
+                                key={`${action}-${index}`}
+                                type="button"
+                                onClick={() => setCapturing({ action, index })}
+                                aria-label={`Rebind ${label} slot ${index + 1}, currently ${keyLabel(code)}`}
+                                className={`hud min-w-[4.5rem] cursor-pointer border px-3 py-1.5 text-center transition-colors ${
+                                  isCapturing
+                                    ? "blink border-neon bg-neon/10 text-neon"
+                                    : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
+                                }`}
+                              >
+                                {isCapturing
+                                  ? "PRESS…"
+                                  : keyLabel(code) || "—"}
+                              </button>
+                            );
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="hud text-center text-[0.65rem] leading-relaxed tracking-widest text-vector-mid">
+                    CLICK A KEY, THEN PRESS THE NEW ONE
+                    <br />
+                    DUPLICATES SWAP · ESC CANCELS
+                  </p>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={resetBindings}
+                      className="hud flex-1 cursor-pointer border border-vector-line py-2 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                    >
+                      RESET
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCapturing(null);
+                        setMenuView("root");
+                      }}
+                      className="hud flex-1 cursor-pointer border-2 border-neon bg-neon py-2 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                    >
+                      BACK
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>,
+    document.body,
+  );
+}

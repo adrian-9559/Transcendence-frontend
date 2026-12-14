@@ -40,20 +40,19 @@ public class LanderController : MonoBehaviour
 		if (keyboard == null)
 			return;
 
+		// Teclas configurables desde el menú OPTIONS de la web:
+		// cada acción usa la lista que mandó `APIManager.SetBindings`
+		// (o los defaults de fábrica mientras nadie la cambie).
 		rotationInput = 0f;
 
-		if (keyboard.leftArrowKey.isPressed ||
-			keyboard.aKey.isPressed)
+		if (APIManager.AnyPressed(keyboard, APIManager.LeftKeys))
 			rotationInput += 1f;
 
-		if (keyboard.rightArrowKey.isPressed ||
-			keyboard.dKey.isPressed)
+		if (APIManager.AnyPressed(keyboard, APIManager.RightKeys))
 			rotationInput -= 1f;
 
 		thrustInput =
-			keyboard.upArrowKey.isPressed ||
-			keyboard.wKey.isPressed ||
-			keyboard.spaceKey.isPressed;
+			APIManager.AnyPressed(keyboard, APIManager.ThrustKeys);
 	}
 
     private void FixedUpdate()

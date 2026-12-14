@@ -30,6 +30,8 @@ interface MatchPayload {
   asteroidsDestroyed?: number;
   playerHits?: number;
   hitAllPlayers?: boolean;
+  /** Combustible consumido en la partida; el backend lo usa para `?metric=fuel`. */
+  fuel?: number;
   timeMs: number;
 }
 
@@ -88,6 +90,7 @@ function toPayload(body: unknown): MatchPayload | null {
   const asteroidsDestroyed = optionalInt(record.asteroidsDestroyed);
   const playerHits = optionalInt(record.playerHits);
   const hitAllPlayers = optionalBoolean(record.hitAllPlayers);
+  const fuel = optionalNumber(record.fuel);
 
   if (
     score === null ||
@@ -97,7 +100,8 @@ function toPayload(body: unknown): MatchPayload | null {
     terrainTons === null ||
     asteroidsDestroyed === null ||
     playerHits === null ||
-    hitAllPlayers === null
+    hitAllPlayers === null ||
+    fuel === null
   ) {
     return null;
   }

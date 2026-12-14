@@ -381,6 +381,39 @@
   backdrop-filter: blur(4px);
 }
 
+/* ── coming soon ───────────────────────────────────────────────
+   La mitad sigue en la composición — el corte es la página, sacarla
+   dejaría un hueco — pero no es una opción. `.split-play` sólo se
+   enciende cuando el puntero reclama la mitad, y a ésta `track` no
+   la reclama nunca, así que el aviso se mantiene visible por regla
+   propia. La escena y el titular pierden color para leerse como
+   «todavía no», y el botón que cubre la mitad no invita a pulsar. */
+.split-half[data-availability="coming-soon"] .split-play {
+  opacity: 1;
+}
+
+.split-half[data-availability="coming-soon"] .split-face,
+.split-half[data-availability="coming-soon"] .split-scene {
+  filter: grayscale(0.7);
+  opacity: 0.6;
+}
+
+.split-half[data-availability="coming-soon"] .split-kicker {
+  color: var(--color-vector-mid);
+}
+
+.split-half[data-availability="coming-soon"] .split-hit {
+  cursor: not-allowed;
+}
+
+.split-play-chip--soon {
+  border-style: dashed;
+  border-color: var(--color-vector-mid);
+  color: var(--color-vector);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
 /* ── the seam ─────────────────────────────────────────────────
    A thin band clipped to the same diagonal as the halves, rather
    than an SVG line drawn between two hardcoded points. The band is

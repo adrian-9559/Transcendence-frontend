@@ -9,6 +9,12 @@ export type Mode = {
   headline: [string, string];
   blurb: string;
   variant: "peak" | "plateau";
+  /* What the player can do with the mode right now. `coming-soon`
+     keeps the half on screen (the split hero is a composition, not a
+     list — pulling the right side out would leave a hole) but takes
+     the PLAY away and says so, instead of launching a game that is
+     not finished. */
+  status?: "available" | "coming-soon";
 };
 
 export const modes: Mode[] = [
@@ -29,5 +35,6 @@ export const modes: Mode[] = [
     blurb:
       "Race other pilots to the surface. First touchdown wins.",
     variant: "plateau",
+    status: "coming-soon",
   },
 ];

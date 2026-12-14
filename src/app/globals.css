@@ -288,5 +288,6 @@ html {
 @import "../styles/chat.css";
 @import "../styles/game-hero.css";
 @import "../styles/chat-widget.css";
+@import "../styles/game-immersive.css";
 @import "../styles/achievements.css";
 @import "../styles/auth.css";
