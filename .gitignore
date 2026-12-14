@@ -48,3 +48,4 @@ next-env.d.ts
 
 # agent browser-test artefacts
 .playwright-mcp/
+.serena/
