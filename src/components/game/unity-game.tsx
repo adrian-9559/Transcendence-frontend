@@ -44,6 +44,14 @@ declare global {
 
 const BASE = "/unity/moonlander/Build";
 
+/* Versión de la build servida. OBLIGATORIO subirla en cada build que
+   se copie a `public/`: Unity cachea los artefactos en IndexedDB
+   bajo company+product+version, y con la versión congelada el
+   navegador sirve archivos viejos que ya no casan con el loader
+   nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
+   El `?v=` además rompe la caché HTTP del navegador/CDN. */
+const GAME_BUILD_VERSION = "1.1.0";
+
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
    el juego: flechas, WASD y espacio). Se capturan con `event.code`
@@ -274,7 +282,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
         // Evita doble arranque en StrictMode: si el loader ya está en
         // el documento, reutilizarlo en vez de inyectarlo otra vez.
-        const loaderUrl = `${BASE}/build.loader.js`;
+        // Lleva `?v=` de la build: con una versión nueva el loader
+        // viejo (cacheado por el navegador) no se reutiliza.
+        const loaderUrl = `${BASE}/build.loader.js?v=${GAME_BUILD_VERSION}`;
         const existing = document.querySelector<HTMLScriptElement>(
           `script[src="${loaderUrl}"]`,
         );
@@ -305,12 +315,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           canvas,
           {
             arguments: [],
-            dataUrl: `${BASE}/build.data`,
-            frameworkUrl: `${BASE}/build.framework.js`,
-            codeUrl: `${BASE}/build.wasm`,
+            dataUrl: `${BASE}/build.data?v=${GAME_BUILD_VERSION}`,
+            frameworkUrl: `${BASE}/build.framework.js?v=${GAME_BUILD_VERSION}`,
+            codeUrl: `${BASE}/build.wasm?v=${GAME_BUILD_VERSION}`,
             companyName: "DefaultCompany",
             productName: "MoonLander",
-            productVersion: "1.0",
+            productVersion: GAME_BUILD_VERSION,
             showBanner: (msg: string, type: string) => {
               if (type === "error") setError(String(msg));
             },
@@ -359,9 +369,16 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         modeTimers.push(window.setTimeout(pushState, 9_000));
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err instanceof Error ? err.message : "No se pudo iniciar Unity.",
-          );
+          /* `createUnityInstance` rechaza con un string (no con un
+             Error): con `err.message` se perdía la causa real y se
+             enseñaba un genérico. Se enseña lo que venga. */
+          const detail =
+            err instanceof Error
+              ? err.message
+              : typeof err === "string"
+                ? err
+                : JSON.stringify(err);
+          setError(detail || "No se pudo iniciar Unity.");
         }
       }
     };
@@ -492,9 +509,59 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/90 p-6 text-center">
             <p className="hud text-red-400">MODULE FAULT</p>
-            <p className="hud max-w-[46ch] text-[0.8rem] leading-relaxed text-vector-dim">
+            <p className="hud max-w-[62ch] text-[0.8rem] leading-relaxed break-words text-vector-dim">
               {error}
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                /* La causa más común de un arranque roto es caché
+                   vieja (IndexedDB UnityCache + Cache API) de una
+                   build anterior: se limpia y se recarga. */
+                const clear = async () => {
+                  try {
+                    if ("caches" in window) {
+                      const names = await caches.keys();
+                      await Promise.all(names.map((n) => caches.delete(n)));
+                    }
+                  } catch {
+                    // Sin Cache API: se sigue con la recarga.
+                  }
+                  try {
+                    const dbs =
+                      "indexedDB" in window &&
+                      typeof indexedDB.databases === "function"
+                        ? await indexedDB.databases()
+                        : [];
+                    await Promise.all(
+                      dbs
+                        .map((d) => d.name)
+                        .filter(
+                          (n): n is string =>
+                            typeof n === "string" &&
+                            /unity|Unity/i.test(n),
+                        )
+                        .map(
+                          (n) =>
+                            new Promise<void>((resolve) => {
+                              const req = indexedDB.deleteDatabase(n);
+                              req.onsuccess = () => resolve();
+                              req.onerror = () => resolve();
+                              req.onblocked = () => resolve();
+                            }),
+                        ),
+                    );
+                  } catch {
+                    // Sin IndexedDB listable: se sigue con la recarga.
+                  }
+                  window.location.reload();
+                };
+                void clear();
+              }}
+              className="hud mt-2 cursor-pointer border-2 border-neon bg-neon px-6 py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+            >
+              RETRY — CLEAR CACHE
+            </button>
           </div>
         )}
 

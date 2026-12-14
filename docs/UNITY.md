@@ -583,7 +583,13 @@ no quede un `#mode=` huérfano en la URL.
   está, para sobrevivir al doble montaje de React StrictMode).
 - `createUnityInstance(canvas, config, onProgress)` con las URLs en
   **crudo** (`build.data`, `build.framework.js`, `build.wasm`) — ver
-  §9.2 por qué.
+  §9.2 por qué. Todas llevan `?v=<GAME_BUILD_VERSION>` y
+  `productVersion` es esa misma constante: **OBLIGATORIO subir
+  `GAME_BUILD_VERSION` en cada build que se copie a `public/`**.
+  Unity cachea en IndexedDB por company+product+version y el
+  navegador/CDN por URL; con la versión congelada el jugador recibe
+  archivos viejos que no casan con el loader nuevo y sale
+  MODULE FAULT (§12).
 - **Modo inmersivo**: al montar añade `game-immersive` al `<body>`
   (CSS en `styles/game-immersive.css`: sin scroll, sin el dock de
   navegación ni el orbe del chat) y la sección se renderiza con
