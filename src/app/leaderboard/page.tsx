@@ -8,16 +8,7 @@ export const metadata = {
 export default function LeaderboardPage() {
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
-      <div className="mb-6 flex items-baseline justify-between">
-        <h1 className="hud text-vector !text-[1.5rem] sm:!text-[1.85rem]">RANKING</h1>
-        <span className="hud text-vector-mid">GLOBAL</span>
-      </div>
-
       <Leaderboard />
-
-      <p className="hud mt-10 text-vector-mid">
-        PLACEHOLDER DATA — REPLACED BY SCORES ONCE THE MODULE LANDS
-      </p>
     </PageShell>
   );
 }
