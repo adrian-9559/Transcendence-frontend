@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Menu, X } from "lucide-react";
 import { modes } from "@/data/modes";
 
 /* ── Unity WebGL player ────────────────────────────────────────
@@ -12,7 +14,12 @@ import { modes } from "@/data/modes";
    `APIManager` de la escena: con eso, al terminar cada partida el
    juego manda sus stats al puente `POST /api/matches` del mismo
    origen (la cookie httpOnly viaja sola) y el backend guarda la
-   partida, el progreso de los logros y el nivel. */
+   partida, el progreso de los logros y el nivel.
+
+   Mientras se juega, este módulo **es** la página (el héroe de
+   selección de modo queda oculto a su favor) y lleva su propio
+   menú: pausa, opciones con rebind de teclas y salida al menú,
+   todo con el estilo `hud`/`wire` del resto del sitio. */
 
 type UnityGameProps = {
   modeId: string;
@@ -37,13 +44,110 @@ declare global {
 
 const BASE = "/unity/moonlander/Build";
 
+/* ── Bindings (teclas) ────────────────────────────────────────
+   Una acción = una o varias teclas (los mismos defaults que traía
+   el juego: flechas, WASD y espacio). Se capturan con `event.code`
+   (tecla física, independiente del layout), se guardan en
+   `localStorage` y viajan a Unity por `SendMessage("SetBindings",
+   json)` — Unity las aplica en `LanderController`. */
+
+type BindingAction = "left" | "right" | "thrust";
+type Bindings = Record<BindingAction, string[]>;
+
+const DEFAULT_BINDINGS: Bindings = {
+  left: ["ArrowLeft", "KeyA"],
+  right: ["ArrowRight", "KeyD"],
+  thrust: ["Space", "ArrowUp", "KeyW"],
+};
+
+const BINDINGS_STORAGE = "moonlander.bindings";
+
+/** Teclas que Unity sabe traducir (hay que mantenerlas en sincronía
+    con `APIManager.ControlFor`, §docs/UNITY.md). */
+const SUPPORTED_CODES = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Space",
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+]);
+
+const KEY_LABELS: Record<string, string> = {
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  Space: "SPACE",
+};
+
+function keyLabel(code: string): string {
+  return KEY_LABELS[code] ?? code.replace(/^Key/, "").replace(/^Digit/, "");
+}
+
+function loadBindings(): Bindings {
+  if (typeof window === "undefined") return { ...DEFAULT_BINDINGS };
+  try {
+    const raw = window.localStorage.getItem(BINDINGS_STORAGE);
+    if (!raw) return { ...DEFAULT_BINDINGS };
+    const saved = JSON.parse(raw) as Partial<Bindings>;
+    const merged = { ...DEFAULT_BINDINGS };
+    for (const action of ["left", "right", "thrust"] as const) {
+      const codes = saved[action];
+      if (Array.isArray(codes)) {
+        const valid = codes.filter(
+          (c): c is string => typeof c === "string" && SUPPORTED_CODES.has(c),
+        );
+        if (valid.length > 0) merged[action] = valid;
+      }
+    }
+    return merged;
+  } catch {
+    return { ...DEFAULT_BINDINGS };
+  }
+}
+
+function saveBindings(bindings: Bindings): void {
+  try {
+    window.localStorage.setItem(BINDINGS_STORAGE, JSON.stringify(bindings));
+  } catch {
+    // localStorage lleno o bloqueado: los bindings viven en esta sesión.
+  }
+}
+
 export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const instanceRef = useRef<UnityInstance | null>(null);
-  const sectionRef = useRef<HTMLElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
+     opciones (rebind de teclas). Abrirlo pausa la partida. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuView, setMenuView] = useState<"root" | "options">("root");
+  const [bindings, setBindings] = useState<Bindings>(loadBindings);
+  const [capturing, setCapturing] = useState<{
+    action: BindingAction;
+    index: number;
+  } | null>(null);
+
+  /* Espejo de `bindings` para que el `pushState` del arranque (en un
+     closure viejo) mande siempre las teclas actuales. */
+  const bindingsRef = useRef<Bindings>(bindings);
+  useEffect(() => {
+    bindingsRef.current = bindings;
+  }, [bindings]);
+
+  /* Espejo del menú: si el jugador abre el menú antes de que la
+     escena exista, el `pushState` reenvía la pausa perdida. */
+  const menuRef = useRef(false);
+  useEffect(() => {
+    menuRef.current = menuOpen;
+  }, [menuOpen]);
 
   const mode = modes.find((m) => m.id === modeId);
   const title = mode?.title ?? modeId.toUpperCase();
@@ -51,15 +155,94 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      del contrato (`time-attack` se juega como `race`). */
   const backendMode = modeId === "time-attack" ? "race" : "landing";
 
-  /* El módulo nace DEBAJO del héroe a pantalla completa: sin esto,
-     pulsar PLAY no cambia nada visible y parece que el botón no
-     hace nada. Se baja solo hasta la cabecera del módulo. */
+  /** `SendMessage` tolerante: si la escena aún no existe, Unity
+      descarta el mensaje (y lo loguea); el hash cubre el modo. */
+  const sendToGame = (method: string, param: string) => {
+    try {
+      instanceRef.current?.SendMessage("APIManager", method, param);
+    } catch {
+      // Sin escena lista todavía.
+    }
+  };
+
+  /* Modo inmersivo: la página es SOLO juego — sin scroll, sin el
+     dock de arriba ni el orbe del chat (CSS en
+     `styles/game-immersive.css`). Se quita al desmontar. */
   useEffect(() => {
-    sectionRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    document.body.classList.add("game-immersive");
+    window.scrollTo({ top: 0 });
+    return () => document.body.classList.remove("game-immersive");
   }, []);
+
+  /* Pausa del juego: abrir el menú congela la partida en Unity
+     (`Time.timeScale = 0`); cerrarlo la reanuda. El cronómetro usa
+     tiempo escalado, así que el tiempo en pausa no cuenta en
+     `timeMs`.
+
+     Los reintentos existen porque si el menú se abre nada más
+     arrancar, la escena aún no ha creado la `APIManager` (2-5 s en
+     SwiftShader) y Unity descarta los primeros mensajes ("object not
+     found"); se reenvía el estado en una ventana de 10 s y en Unity
+     `SetPaused` es idempotente, así que los que llegan de más no
+     duplican nada. */
+  useEffect(() => {
+    if (!ready) return;
+    /* Ventana larga (10s): en SwiftShader la escena tarda entre 2 y
+       5s en crear la APIManager y un intento que llegue antes se
+       pierde. Los que lleguen de más son no-ops en Unity. */
+    const attempts = [
+      0, 250, 500, 1_000, 1_500, 2_000, 3_000, 4_000, 5_000, 6_000,
+      8_000, 10_000,
+    ].map((delay) =>
+      window.setTimeout(
+        () => sendToGame("SetPaused", menuOpen ? "1" : "0"),
+        delay,
+      ),
+    );
+    return () => attempts.forEach(window.clearTimeout);
+  }, [ready, menuOpen]);
+
+  /* Cada cambio de teclas se guarda en localStorage y viaja al
+     juego si ya está corriendo (si no, la empuja `pushState`). */
+  useEffect(() => {
+    saveBindings(bindings);
+    if (ready) sendToGame("SetBindings", JSON.stringify(bindings));
+  }, [bindings, ready]);
+
+  /* Teclado del menú mientras la partida está lista: la captura de
+     teclas manda sobre todo (ESC cancela), y ESC abre el menú de
+     pausa cuando está cerrado y lo cierra cuando está abierto —
+     el comportamiento clásico del menú de pausa. */
+  useEffect(() => {
+    if (!ready) return;
+
+    const onKey = (event: KeyboardEvent) => {
+      if (capturing) {
+        event.preventDefault();
+        if (event.code === "Escape") {
+          setCapturing(null);
+          return;
+        }
+        const { action, index } = capturing;
+        setBindings((previous) => {
+          const codes = [...previous[action]];
+          codes[index] = event.code;
+          return { ...previous, [action]: codes };
+        });
+        setCapturing(null);
+        return;
+      }
+
+      if (event.key === "Escape") {
+        setMenuView("root");
+        setCapturing(null);
+        setMenuOpen((currentlyOpen) => !currentlyOpen);
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ready, menuOpen, capturing]);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,21 +329,34 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         setReady(true);
 
         /* Refuerzo del hash: si la escena ya está corriendo, la
-           `APIManager` recibe el modo por mensaje directo. En cuanto
-           se resuelve `createUnityInstance` la escena aún no ha
-           creado el objeto (Unity contesta "object not found"), así
-           que se reintenta pasado un segundo; si aun así no llega,
-           decide el hash, que sigue en la URL. */
-        const sendMode = () => {
+           `APIManager` recibe el modo y los bindings por mensaje
+           directo. En cuanto se resuelve `createUnityInstance` la
+           escena aún no ha creado el objeto (Unity contesta "object
+           not found"), así que se reintenta pasado un segundo; si
+           aun así no llega, del modo decide el hash, que sigue en
+           la URL. */
+        const pushState = () => {
           if (cancelled) return;
           try {
             instance.SendMessage("APIManager", "SetMode", backendMode);
+            instance.SendMessage(
+              "APIManager",
+              "SetBindings",
+              JSON.stringify(bindingsRef.current),
+            );
+            instance.SendMessage(
+              "APIManager",
+              "SetPaused",
+              menuRef.current ? "1" : "0",
+            );
           } catch {
-            // Sin escena lista: el hash es el respaldo.
+            // Sin escena lista: el hash es el respaldo del modo.
           }
         };
-        modeTimers.push(window.setTimeout(sendMode, 1_200));
-        modeTimers.push(window.setTimeout(sendMode, 3_500));
+        modeTimers.push(window.setTimeout(pushState, 1_200));
+        modeTimers.push(window.setTimeout(pushState, 3_500));
+        modeTimers.push(window.setTimeout(pushState, 6_000));
+        modeTimers.push(window.setTimeout(pushState, 9_000));
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -198,43 +394,78 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     }
   };
 
-  return (
+  const openMenu = () => {
+    setMenuView("root");
+    setCapturing(null);
+    setMenuOpen(true);
+  };
+
+  const closeMenu = () => {
+    setMenuView("root");
+    setCapturing(null);
+    setMenuOpen(false);
+  };
+
+  const resetBindings = () => {
+    setCapturing(null);
+    setBindings({
+      left: [...DEFAULT_BINDINGS.left],
+      right: [...DEFAULT_BINDINGS.right],
+      thrust: [...DEFAULT_BINDINGS.thrust],
+    });
+  };
+
+  const bindingRows: { action: BindingAction; label: string }[] = [
+    { action: "left", label: "ROTATE LEFT" },
+    { action: "right", label: "ROTATE RIGHT" },
+    { action: "thrust", label: "THRUST" },
+  ];
+
+  /* Portal a <body>: el ancestro `div.z-10` del layout encapsula el
+     `z-60` de la sección en SU contexto de apilamiento, y el pie de
+     página (z propio mayor) se pintaba por encima del juego. Como
+     hijo directo del body, el `fixed inset-0` gana de verdad. */
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <section
-      ref={sectionRef}
       aria-label={`Lunar Lander — ${title}`}
-      className="wire glow-ring px-5 py-5 sm:px-8 sm:py-6"
+      className="fixed inset-0 z-[60] flex flex-col bg-void p-3 sm:p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="hud text-vector">
-          {title} <span className="text-vector-dim">— WEBGL</span>
-        </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={fullscreen}
-            disabled={!ready}
-            className="hud border border-vector-line px-4 py-2 text-vector transition-colors hover:border-neon hover:text-neon disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            FULLSCREEN
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="hud border border-vector-line px-4 py-2 text-vector-dim transition-colors hover:border-neon hover:text-neon"
-          >
-            CLOSE
-          </button>
-        </div>
+      {/* Orbe del menú: mismo estilo que el orbe del chat
+          (`cw-orb`/`cw-halo`/`cw-tip`), arriba a la derecha, y
+          alterna igual que aquel (abrir/cerrar). El wrapper lleva
+          la posición porque `.cw-orb` declara `position: relative`
+          y ganaría a la utilidad `absolute` de Tailwind. */}
+      <div className="absolute right-4 top-4 z-[70]">
+        <button
+          type="button"
+          onClick={() => (menuOpen ? closeMenu() : openMenu())}
+          disabled={!ready}
+          aria-label={menuOpen ? "Close game menu" : "Open game menu"}
+          aria-expanded={menuOpen}
+          className="cw-orb disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {!menuOpen && <span className="cw-halo" aria-hidden />}
+          <span className="cw-tip" aria-hidden>
+            MENU
+          </span>
+          {menuOpen ? (
+            <X size={22} strokeWidth={2} aria-hidden />
+          ) : (
+            <Menu size={22} strokeWidth={2} aria-hidden />
+          )}
+        </button>
       </div>
 
-      <div className="relative mt-4 overflow-hidden border border-vector-line bg-black">
+      <div className="relative min-h-0 flex-1 overflow-hidden border border-vector-line bg-black">
         <canvas
           ref={canvasRef}
           id="unity-canvas"
           width={960}
           height={600}
           tabIndex={-1}
-          className="block aspect-[16/10] h-auto w-full"
+          className="block h-full w-full object-contain"
         />
 
         {!ready && !error && (
@@ -266,18 +497,124 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             </p>
           </div>
         )}
-      </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        <p className="hud text-vector-mid">
-          {error ? "BUILD FAULT" : ready ? "READY" : "LOADING"}
-        </p>
-        <p className="hud text-vector-dim">
-          {ready
-            ? "SCORE SYNC ACTIVE — RESULTS ARE SAVED"
-            : "BUILD LOCAL 1.0 — SIN COMPRESIÓN"}
-        </p>
+        {/* Menú del módulo: pausa la partida mientras está abierto
+            (`SetPaused`) y ofrece continuar, opciones con rebind de
+            teclas o salir al menú de modos. */}
+        {menuOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Game menu"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
+          >
+            <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
+              {menuView === "root" ? (
+                <div className="space-y-4">
+                  <p className="hud text-center text-vector">PAUSED</p>
+                  <div className="flex flex-col gap-3">
+                    <button
+                      type="button"
+                      onClick={closeMenu}
+                      className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                    >
+                      CONTINUE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMenuView("options")}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
+                    >
+                      OPTIONS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={fullscreen}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
+                    >
+                      FULLSCREEN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                    >
+                      EXIT TO MENU
+                    </button>
+                  </div>
+                  <p className="hud text-center text-[0.65rem] text-vector-mid">
+                    ESC TO CLOSE
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="hud text-center text-vector">KEY BINDINGS</p>
+
+                  <div className="space-y-3">
+                    {bindingRows.map(({ action, label }) => (
+                      <div
+                        key={action}
+                        className="flex items-center justify-between gap-3"
+                      >
+                        <span className="hud text-vector-dim">{label}</span>
+                        <span className="flex gap-2">
+                          {bindings[action].map((code, index) => {
+                            const isCapturing =
+                              capturing?.action === action &&
+                              capturing.index === index;
+                            return (
+                              <button
+                                key={`${action}-${index}`}
+                                type="button"
+                                onClick={() => setCapturing({ action, index })}
+                                className={`hud min-w-[4.5rem] cursor-pointer border px-2 py-1 transition-colors ${
+                                  isCapturing
+                                    ? "blink border-neon text-neon"
+                                    : "border-vector-line text-vector hover:border-neon hover:text-neon"
+                                }`}
+                                aria-label={`Rebind ${label} slot ${index + 1}`}
+                              >
+                                {isCapturing
+                                  ? "PRESS…"
+                                  : keyLabel(code) || "—"}
+                              </button>
+                            );
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="hud text-center text-[0.65rem] leading-relaxed text-vector-mid">
+                    CLICK A KEY, THEN PRESS THE NEW ONE · ESC CANCELS
+                  </p>
+
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={resetBindings}
+                      className="hud flex-1 cursor-pointer border border-vector-line py-2 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                    >
+                      RESET
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCapturing(null);
+                        setMenuView("root");
+                      }}
+                      className="hud flex-1 cursor-pointer border border-vector-line py-2 text-vector transition-colors hover:border-neon hover:text-neon"
+                    >
+                      BACK
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </section>
+    </section>,
+    document.body,
   );
 }

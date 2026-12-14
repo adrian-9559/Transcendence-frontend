@@ -2,6 +2,8 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.Networking;
 
 [Serializable]
@@ -51,6 +53,15 @@ public class UnlockedTier
     public int tier;
 }
 
+/** Teclas enviadas desde la web (opciones del menú del módulo). */
+[Serializable]
+public class KeyBindings
+{
+    public string[] left;
+    public string[] right;
+    public string[] thrust;
+}
+
 /**
  * El puente del juego al backend: Unity no puede leer la cookie
  * httpOnly, así que esta ruta —con el mismo origen que la página—
@@ -77,6 +88,136 @@ public class APIManager : MonoBehaviour
      * recurso.
      */
     public static string SelectedMode = "";
+
+    /**
+     * Teclas por acción. Los defaults replican los controles de
+     * siempre (flechas + WASD + espacio); la web los sustituye con
+     * `SetBindings` desde su pantalla de opciones y se guardan en
+     * `localStorage` del navegador.
+     */
+    public static string[] LeftKeys = { "ArrowLeft", "KeyA" };
+    public static string[] RightKeys = { "ArrowRight", "KeyD" };
+    public static string[] ThrustKeys = { "Space", "ArrowUp", "KeyW" };
+
+    /** Pausa del módulo: `Time.timeScale = 0` congela física y
+        cronómetro (el tiempo pausado no cuenta en `timeMs`).
+        Idempotente: los reintentos del frontend reenvían el estado
+        hasta que la escena exista, y si ya está en ese estado no se
+        vuelve a loguear. */
+    public void SetPaused(string paused)
+    {
+        bool wantPause = paused == "1";
+
+        if ((Time.timeScale == 0f) == wantPause)
+            return;
+
+        Time.timeScale = wantPause ? 0f : 1f;
+
+        Debug.Log(
+            wantPause ? "PARTIDA EN PAUSA" : "PARTIDA REANUDADA"
+        );
+    }
+
+    /** JSON `{ left:[…], right:[…], thrust:[…] }` desde la web. */
+    public void SetBindings(string json)
+    {
+        try
+        {
+            KeyBindings parsed = JsonUtility.FromJson<KeyBindings>(json);
+
+            if (parsed == null)
+                return;
+
+            bool changed = false;
+
+            if (parsed.left != null && parsed.left.Length > 0 &&
+                !SameCodes(LeftKeys, parsed.left))
+            {
+                LeftKeys = parsed.left;
+                changed = true;
+            }
+
+            if (parsed.right != null && parsed.right.Length > 0 &&
+                !SameCodes(RightKeys, parsed.right))
+            {
+                RightKeys = parsed.right;
+                changed = true;
+            }
+
+            if (parsed.thrust != null && parsed.thrust.Length > 0 &&
+                !SameCodes(ThrustKeys, parsed.thrust))
+            {
+                ThrustKeys = parsed.thrust;
+                changed = true;
+            }
+
+            if (!changed)
+                return;
+
+            Debug.Log(
+                "Bindings actualizados | left=[" + string.Join(", ", LeftKeys) +
+                "] right=[" + string.Join(", ", RightKeys) +
+                "] thrust=[" + string.Join(", ", ThrustKeys) + "]"
+            );
+        }
+        catch (Exception)
+        {
+            // JSON ilegible: se quedan los defaults.
+        }
+    }
+
+    /** ¿Son la misma lista de teclas, en el mismo orden? */
+    private static bool SameCodes(string[] a, string[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length)
+            return false;
+
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (a[i] != b[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    /** ¿Pulsada alguna de las teclas de esa acción? */
+    public static bool AnyPressed(Keyboard keyboard, string[] codes)
+    {
+        if (keyboard == null || codes == null)
+            return false;
+
+        foreach (string code in codes)
+        {
+            KeyControl control = ControlFor(keyboard, code);
+
+            if (control != null && control.isPressed)
+                return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * `event.code` del navegador → control de Input System. La lista
+     * tiene que coincidir con `SUPPORTED_CODES` en unity-game.tsx.
+     */
+    private static KeyControl ControlFor(Keyboard keyboard, string code)
+    {
+        switch (code)
+        {
+            case "ArrowLeft": return keyboard.leftArrowKey;
+            case "ArrowRight": return keyboard.rightArrowKey;
+            case "ArrowUp": return keyboard.upArrowKey;
+            case "ArrowDown": return keyboard.downArrowKey;
+            case "Space": return keyboard.spaceKey;
+            case "KeyW": return keyboard.wKey;
+            case "KeyA": return keyboard.aKey;
+            case "KeyS": return keyboard.sKey;
+            case "KeyD": return keyboard.dKey;
+            default: return null;
+        }
+    }
 
     /**
      * Instancia única: se crea sola al primer uso, sin tocar la

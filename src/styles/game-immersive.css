@@ -1,0 +1,21 @@
+/* ── Modo inmersivo del módulo Unity ────────────────────────────
+   Al lanzar una partida la página es SOLO juego: sin scroll, sin
+   el dock de navegación de arriba y sin el orbe del chat (el que
+   manda es el orbe del menú del módulo, que lleva las mismas
+   clases `cw-*` para que sea gemelo visual del del chat).
+
+   La clase la pone `unity-game.tsx` al montar y la quita al
+   desmontar; el propio módulo cubre el resto con un
+   `fixed inset-0` por si algo se colara por debajo. */
+
+body.game-immersive {
+  overflow: hidden;
+}
+
+body.game-immersive header {
+  display: none;
+}
+
+body.game-immersive .cw-dock {
+  display: none;
+}

@@ -295,8 +295,14 @@ Garantías de envío:
 
 ### 5.3 `LanderController.cs` — el piloto
 
-- **Movimiento**: rotación con ←/→ o A/D (`MoveRotation` en
-  `FixedUpdate`), empuje con ↑/W/espacio (`AddForce(transform.up)`).
+- **Movimiento**: rotación con las teclas de `APIManager.LeftKeys` /
+  `RightKeys` (`MoveRotation` en `FixedUpdate`), empuje con
+  `ThrustKeys` (`AddForce(transform.up)`). **Las tres acciones son
+  configurables** desde el menú OPTIONS de la web (§8.1): los
+  defaults replican los controles de siempre (←/A, →/D, espacio/↑/W)
+  y la web los sustituye por `SendMessage("SetBindings", json)`;
+  `APIManager.AnyPressed(keyboard, codes)` traduce cada
+  `event.code` a su `KeyControl` de Input System.
 - **Combustible**: `maxFuel = 100`, `fuelConsumption = 12/seg` solo
   mientras hay empuje; llega a 0 y el motor se apaga (sigue cayendo).
 - **Propiedades públicas** que consumen otros scripts:
@@ -507,7 +513,33 @@ body si la red falla, no mandar `level`.
 
 ---
 
-## 7. El paso de modo: de la tarjeta de la web al payload
+## 7. El paso de estado: de la tarjeta de la web al juego
+
+Hay **tres estados** que la web le pasa a Unity, todos por el mismo
+canal (`SendMessage` a la `APIManager`), todos con el mismo problema
+de timing y la misma solución de reintentos:
+
+| Estado | Método en Unity | Cuándo lo manda la web |
+| --- | --- | --- |
+| Modo (`landing`/`race`) | `SetMode(string)` | `pushState` a +1.2, +3.5, +6 y +9 s del READY (además del hash, §7.1) |
+| Teclas | `SetBindings(json)` | al cambiar en OPTIONS + en cada `pushState` |
+| Pausa | `SetPaused("1"/"0")` | al abrir/cerrar el menú, con reintentos en una ventana de 10 s (0, 250, 500, 1000…10000 ms) + en cada `pushState` |
+
+**Por qué reintentos**: al resolverse `createUnityInstance` la
+escena **todavía no ha creado** la `APIManager` (en SwiftShader tarda
+~2 s) y Unity descarta el mensaje con
+`SendMessage: object APIManager not found!`. Cada envío se repite
+hasta que la escena esté viva; en Unity, `SetPaused` y `SetBindings`
+son **idempotentes** (comprueban si el estado ya es ese), así que los
+que llegan de más no duplican logs ni efectos. `menuRef` y
+`bindingsRef` mantienen el estado actual para que los reintentos
+envíen el valor vigente y no el del closure viejo.
+
+`SetPaused` usa `Time.timeScale = 0/1`: congela física **y**
+`Time.time`, así que el tiempo en pausa no cuenta en el `timeMs` de
+la partida.
+
+### 7.1 El modo (detalle)
 
 La web tiene dos modos y el backend dos modos, **con nombres
 distintos**:
@@ -552,18 +584,50 @@ no quede un `#mode=` huérfano en la URL.
 - `createUnityInstance(canvas, config, onProgress)` con las URLs en
   **crudo** (`build.data`, `build.framework.js`, `build.wasm`) — ver
   §9.2 por qué.
-- Estados que pinta: barra de progreso de carga, `READY`,
-  `SCORE SYNC ACTIVE — RESULTS ARE SAVED` (cuando `ready`),
-  `MODULE FAULT` si algo falla.
-- Al desmontar: `instance.Quit()` + limpieza del hash del modo.
+- **Modo inmersivo**: al montar añade `game-immersive` al `<body>`
+  (CSS en `styles/game-immersive.css`: sin scroll, sin el dock de
+  navegación ni el orbe del chat) y la sección se renderiza con
+  **`createPortal(…, document.body)`** como hijo directo del body:
+  así su `fixed inset-0` gana de verdad (sin portal, el `div.z-10`
+  del layout encapsulaba su `z-60` en otro contexto de apilamiento
+  y el pie de página se pintaba por encima del juego). El canvas
+  usa `object-contain` para no distorsionarse. Al desmontar quita
+  la clase. **Sin barra, sin footer, sin scroll: solo el juego.**
+- **Pantalla completa**: `mode-select-screen` pide
+  `document.documentElement.requestFullscreen()` **en el mismo gesto
+  del clic a PLAY** (si se pide cuando Unity ya cargó, el navegador
+  lo rechaza por no haber gesto reciente); al salir se llama a
+  `exitFullscreen()`. Si el navegador la deniega, el modo inmersivo
+  se apaña solo.
+- **Menú (orbe estilo chat)**: botón `cw-orb`/`cw-halo`/`cw-tip`
+  (las MISMAS clases que el orbe del chat) arriba a la derecha, que
+  **alterna** abrir/cerrar igual que el chat. Va envuelto en un
+  `div.absolute` porque `.cw-orb` declara `position: relative` y ese
+  CSS sin capa gana a la utilidad `absolute` de Tailwind (§12).
+  - **`ESC` abre el menú de pausa cuando está cerrado y lo cierra
+    cuando está abierto** (clásico); durante una captura de tecla,
+    ESC cancela la captura.
+  - El menú trae: `CONTINUE` (reanuda), `OPTIONS` (rebind de
+    teclas), `FULLSCREEN` y `EXIT TO MENU`. Abrirlo pausa la partida
+    (§7); el overlay cubre el canvas con `bg-void/90`.
+- **Bindings**: estado en `localStorage` (`moonlander.bindings`),
+  captura con `event.code` (tecla física, layout-independiente),
+  chips por ranura con «PRESS…», `RESET` a defaults; cada cambio se
+  envía a Unity (`SetBindings`) y se guarda.
+- Estados que pinta: barra de progreso de carga, `MODULE FAULT` si
+  algo falla, diálogo `PAUSED`/`KEY BINDINGS`.
+- Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
+  la clase del body.
 - Props: `modeId` (tarjeta elegida) y `onClose`.
 
 ### 8.2 `mode-select-screen.tsx` / `SplitHero`
 
 Dos mitades (ENDLESS / RACE) con sus botones PLAY. `launched` decide
-qué módulo se monta; cambiar de modo con algo pendiente limpia lo
-pendiente. `UnityGame` se monta con `key={launched}` → cambiar de modo
-**destruye y recrea** la instancia de Unity (estado C# fresco).
+qué módulo se monta; **mientras se juega el héroe desaparece por
+completo** (el módulo es la página). `UnityGame` se monta con
+`key={launched}` → cambiar de modo **destruye y recrea** la instancia
+de Unity (estado C# fresco). `play()` dispara el fullscreen y
+`closeGame()` lo sale.
 
 ### 8.3 El puente `src/app/api/matches/route.ts`
 
