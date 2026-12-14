@@ -40,6 +40,7 @@ const BASE = "/unity/moonlander/Build";
 export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const instanceRef = useRef<UnityInstance | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,9 +51,20 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      del contrato (`time-attack` se juega como `race`). */
   const backendMode = modeId === "time-attack" ? "race" : "landing";
 
+  /* El módulo nace DEBAJO del héroe a pantalla completa: sin esto,
+     pulsar PLAY no cambia nada visible y parece que el botón no
+     hace nada. Se baja solo hasta la cabecera del módulo. */
+  useEffect(() => {
+    sectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     let script: HTMLScriptElement | null = null;
+    const modeTimers: number[] = [];
 
     /* El modo viaja al juego escrito en el hash de la URL, antes de
        arrancar Unity: así no depende de cuándo esté lista la escena. */
@@ -134,14 +146,21 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         setReady(true);
 
         /* Refuerzo del hash: si la escena ya está corriendo, la
-           `APIManager` recibe el modo por mensaje directo. Si el
-           objeto aún no existe Unity lo descarta en silencio y
+           `APIManager` recibe el modo por mensaje directo. En cuanto
+           se resuelve `createUnityInstance` la escena aún no ha
+           creado el objeto (Unity contesta "object not found"), así
+           que se reintenta pasado un segundo; si aun así no llega,
            decide el hash, que sigue en la URL. */
-        try {
-          instance.SendMessage("APIManager", "SetMode", backendMode);
-        } catch {
-          // Sin escena lista: el hash es el respaldo.
-        }
+        const sendMode = () => {
+          if (cancelled) return;
+          try {
+            instance.SendMessage("APIManager", "SetMode", backendMode);
+          } catch {
+            // Sin escena lista: el hash es el respaldo.
+          }
+        };
+        modeTimers.push(window.setTimeout(sendMode, 1_200));
+        modeTimers.push(window.setTimeout(sendMode, 3_500));
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -156,6 +175,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     return () => {
       cancelled = true;
       clearModeHash();
+      modeTimers.forEach((t) => window.clearTimeout(t));
       const instance = instanceRef.current;
       instanceRef.current = null;
       if (instance) {
@@ -180,6 +200,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   return (
     <section
+      ref={sectionRef}
       aria-label={`Lunar Lander — ${title}`}
       className="wire glow-ring px-5 py-5 sm:px-8 sm:py-6"
     >
