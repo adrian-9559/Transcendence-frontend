@@ -1,6 +1,7 @@
 
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using TMPro;
 
 public class GameManager : MonoBehaviour
@@ -19,6 +20,18 @@ public class GameManager : MonoBehaviour
     [Header("UI")]
     [SerializeField] private TMP_Text resultText;
     [SerializeField] private GameObject restartButton;
+
+    [Header("Result menu — app style")]
+    [Tooltip("Estructura en blanco, como los menús de la web.")]
+    [SerializeField] private Color successColor = new Color(0.949f, 0.996f, 1f);
+    [Tooltip("Fuego: aterrizaje fuera de límites (web: --color-fire).")]
+    [SerializeField] private Color hardColor = new Color(1f, 0.478f, 0.102f);
+    [Tooltip("Error: casco perdido (web: --color-alert).")]
+    [SerializeField] private Color crashColor = new Color(1f, 0.231f, 0.322f);
+    [Tooltip("Subtítulo apagado (web: --color-vector-dim).")]
+    [SerializeField] private Color dimColor = new Color(0.431f, 0.561f, 0.592f);
+
+    private GameObject resultPanel;
 
     private int currentScore;
     private bool gameEnded;
@@ -55,6 +68,13 @@ public class GameManager : MonoBehaviour
 
         if (restartButton != null)
             restartButton.SetActive(false);
+
+        // El menú de fin de partida se viste por código con el
+        // lenguaje de los menús de la web (fondo void, titulares
+        // en mayúsculas con espaciado, botón oscuro con texto
+        // claro): así no hay que tocar el .unity a mano.
+        EnsureResultPanel();
+        StyleRestartButton();
 
         UpdateScore();
     }
@@ -118,17 +138,26 @@ public class GameManager : MonoBehaviour
 			UpdateScore();
 
 			ShowResult(
-				"LANDING SUCCESSFUL! +" +
-				earnedPoints + " (" + multiplier + "X)"
+				"LANDING SUCCESSFUL",
+				$"+{earnedPoints} PTS · {multiplier}X MULTIPLIER",
+				successColor
 			);
 		}
 		else if (pad != null)
 		{
-			ShowResult("HARD LANDING!");
+			ShowResult(
+				"HARD LANDING",
+				"OVER LIMITS — NO POINTS",
+				hardColor
+			);
 		}
 		else
 		{
-			ShowResult("CRASH!");
+			ShowResult(
+				"CRASH",
+				"HULL LOST — FLY AGAIN",
+				crashColor
+			);
 		}
 
 		// Toda partida terminada —buena, dura o crash— se registra en
@@ -186,13 +215,109 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private void ShowResult(string message)
+    /**
+     * Menú de fin de partida con el lenguaje de los menús de la web:
+     * titular en mayúsculas con espaciado en el color del resultado
+     * y subtítulo apagado debajo (rich text de TMP). El fondo
+     * atenúa el juego como un overlay `bg-void/90` y el botón ya
+     * viene vestido desde `StyleRestartButton`.
+     */
+    private void ShowResult(string title, string subtitle, Color accent)
     {
         if (resultText != null)
-            resultText.text = message;
+        {
+            resultText.fontStyle = FontStyles.Bold;
+            resultText.characterSpacing = 12f;
+            resultText.text =
+                "<size=150%><color=#" +
+                ColorUtility.ToHtmlStringRGB(accent) +
+                ">" + title + "</color></size>\n" +
+                "<size=60%><color=#" +
+                ColorUtility.ToHtmlStringRGB(dimColor) +
+                ">" + subtitle + "</color></size>";
+
+            resultText.transform.SetAsLastSibling();
+        }
+
+        if (resultPanel != null)
+            resultPanel.SetActive(true);
 
         if (restartButton != null)
+        {
             restartButton.SetActive(true);
+            restartButton.transform.SetAsLastSibling();
+        }
+    }
+
+    /**
+     * Telón de fondo del menú: negro al 88% a pantalla completa,
+     * insertado justo debajo del texto del resultado para que el
+     * juego quede atenuado detrás como en los overlays de la web.
+     */
+    private void EnsureResultPanel()
+    {
+        if (resultPanel != null || resultText == null)
+            return;
+
+        resultPanel = new GameObject(
+            "ResultPanel",
+            typeof(RectTransform),
+            typeof(Image)
+        );
+
+        RectTransform rect =
+            resultPanel.GetComponent<RectTransform>();
+
+        rect.SetParent(resultText.transform.parent, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        Image image = resultPanel.GetComponent<Image>();
+        image.color = new Color(0f, 0f, 0f, 0.88f);
+
+        // Debajo del texto: el texto manda, como en la web.
+        resultPanel.transform.SetSiblingIndex(
+            resultText.transform.GetSiblingIndex()
+        );
+
+        resultPanel.SetActive(false);
+    }
+
+    /**
+     * El botón blanco por defecto de uGUI vestido de botón de la
+     * web: fondo oscuro casi negro, texto claro en mayúsculas con
+     * espaciado. El resaltado al pasar el ratón aclara el fondo.
+     */
+    private void StyleRestartButton()
+    {
+        if (restartButton == null)
+            return;
+
+        Button button =
+            restartButton.GetComponent<Button>();
+
+        if (button != null)
+        {
+            ColorBlock colors = button.colors;
+            colors.normalColor = new Color(0.07f, 0.09f, 0.10f, 1f);
+            colors.highlightedColor = new Color(0.16f, 0.22f, 0.24f, 1f);
+            colors.pressedColor = new Color(0.03f, 0.05f, 0.06f, 1f);
+            colors.selectedColor = colors.highlightedColor;
+            button.colors = colors;
+        }
+
+        TMP_Text label =
+            restartButton.GetComponentInChildren<TMP_Text>();
+
+        if (label != null)
+        {
+            label.text = "RESTART";
+            label.color = new Color(0.949f, 0.996f, 1f, 1f);
+            label.fontStyle = FontStyles.Bold;
+            label.characterSpacing = 12f;
+        }
     }
 
     public void RestartGame()

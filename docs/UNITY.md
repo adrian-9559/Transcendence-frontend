@@ -237,6 +237,9 @@ resultado, **medición de estadísticas** y **envío del resultado**.
 | `Update()` | **muestrea stats mientras se vuela** (solo si la partida sigue viva) |
 | `FinishLanding(lander, pad, impactVelocity)` | único punto final de partida; calcula éxito/dureza/crash y llama a `SendResult` |
 | `SendResult(finished)` | monta el `MatchPayload` y lo manda (una sola vez) |
+| `ShowResult(title, subtitle, accent)` | menú de fin de partida estilo app (titular + subtítulo + telón) |
+| `EnsureResultPanel()` | crea el fondo negro al 88% bajo el texto (una vez) |
+| `StyleRestartButton()` | viste el botón uGUI de botón de la web (oscuro + texto claro) |
 | `RestartGame()` | `SceneManager.LoadScene` (partida limpia nueva) |
 
 **Condiciones de resultado** (en `FinishLanding`):
@@ -246,6 +249,17 @@ success      = pad != null && vSpeed ≤ 2.5 && hSpeed ≤ 1.5 && angle ≤ 10°
 hard landing = había plataforma pero se pasó de límites
 crash        = no había plataforma (roca/terreno)
 ```
+
+**Menú de fin de partida** (estilo de los menús de la app): al
+terminar, `ShowResult` pinta titular en mayúsculas con espaciado en
+el color del resultado + subtítulo apagado debajo (rich text de
+TMP), sobre un telón negro al 88% que atenúa el juego como un
+overlay `bg-void/90`, con el botón `RESTART` vestido de botón web
+(fondo oscuro, texto claro en mayúsculas). Todo se construye por
+código en `Start` (`EnsureResultPanel`, `StyleRestartButton`) para
+no editar el `.unity` a mano. Colores con significado, como en la
+web: blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro,
+`#ff3b52` (alerta) crash, `#6e8f97` (vector-dim) subtítulos.
 
 **Las estadísticas** (implementación del 14/12/2026):
 
@@ -612,14 +626,19 @@ no quede un `#mode=` huérfano en la URL.
   CSS sin capa gana a la utilidad `absolute` de Tailwind (§12).
   - **`ESC` abre el menú de pausa cuando está cerrado y lo cierra
     cuando está abierto** (clásico); durante una captura de tecla,
-    ESC cancela la captura.
+    ESC cancela la captura. **Sin fullscreen automático**: el
+    navegador reserva ESC para salir del fullscreen y la tecla no
+    llegaría a la página; el fullscreen queda como botón manual del
+    menú (entra y sale con el mismo botón).
   - El menú trae: `CONTINUE` (reanuda), `OPTIONS` (rebind de
     teclas), `FULLSCREEN` y `EXIT TO MENU`. Abrirlo pausa la partida
     (§7); el overlay cubre el canvas con `bg-void/90`.
 - **Bindings**: estado en `localStorage` (`moonlander.bindings`),
   captura con `event.code` (tecla física, layout-independiente),
   chips por ranura con «PRESS…», `RESET` a defaults; cada cambio se
-  envía a Unity (`SetBindings`) y se guarda.
+  envía a Unity (`SetBindings`) y se guarda. **Los duplicados se
+  intercambian**: asignar una tecla ya usada la permuta con la
+  desplazada, así ninguna tecla manda en dos acciones.
 - Estados que pinta: barra de progreso de carga, `MODULE FAULT` si
   algo falla, diálogo `PAUSED`/`KEY BINDINGS`.
 - Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
@@ -632,8 +651,9 @@ Dos mitades (ENDLESS / RACE) con sus botones PLAY. `launched` decide
 qué módulo se monta; **mientras se juega el héroe desaparece por
 completo** (el módulo es la página). `UnityGame` se monta con
 `key={launched}` → cambiar de modo **destruye y recrea** la instancia
-de Unity (estado C# fresco). `play()` dispara el fullscreen y
-`closeGame()` lo sale.
+de Unity (estado C# fresco). Sin fullscreen automático: el navegador
+se queda con ESC en fullscreen y rompería el menú de pausa; el modo
+inmersivo ocupa la pantalla entera sin él.
 
 ### 8.3 El puente `src/app/api/matches/route.ts`
 

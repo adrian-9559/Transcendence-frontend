@@ -178,10 +178,17 @@ export function SplitHero({
   };
 
   /* a mouse moves the cut; a finger has to be down, or the hero would
-     answer a scroll passing over it */
+     answer a scroll passing over it. Las mitades en `coming-soon` no
+     se reclaman: la composición se queda a su tamaño de reposo y el
+     aviso de la mitad no parpadea con el puntero. */
   const track = (e: ReactPointerEvent) => {
     if (e.pointerType !== "mouse") return;
-    setHover(near(e.clientX, e.clientY));
+    const target = near(e.clientX, e.clientY);
+    if (target !== null && modes[target]?.status === "coming-soon") {
+      setHover(null);
+      return;
+    }
+    setHover(target);
   };
 
   /* The left half runs from the left edge to the cut, so to give it
@@ -215,8 +222,14 @@ export function SplitHero({
     >
       {modes.map((mode, i) => {
         const side = i === 0 ? "left" : "right";
-        const state =
-          selected === mode.id ? "selected" : selected ? "dimmed" : "idle";
+        const comingSoon = mode.status === "coming-soon";
+        const state = comingSoon
+          ? "idle"
+          : selected === mode.id
+            ? "selected"
+            : selected
+              ? "dimmed"
+              : "idle";
         const isLaunched = launched === mode.id;
         const d = hover === null ? null : Math.abs(i - hover);
 
@@ -225,6 +238,7 @@ export function SplitHero({
             key={mode.id}
             data-side={side}
             data-state={state}
+            data-availability={comingSoon ? "coming-soon" : undefined}
             data-near={d !== null && d <= 1 ? d : undefined}
             className="split-half"
           >
@@ -234,9 +248,14 @@ export function SplitHero({
               type="button"
               onClick={() => onSelect(mode.id)}
               aria-pressed={selected === mode.id}
+              disabled={comingSoon}
               className="split-hit"
             >
-              <span className="sr-only">Select {mode.title} mode</span>
+              <span className="sr-only">
+                {comingSoon
+                  ? `${mode.title} mode — coming soon`
+                  : `Select ${mode.title} mode`}
+              </span>
             </button>
 
             {/* the scene, behind everything and never a target */}
@@ -252,13 +271,15 @@ export function SplitHero({
               <div className="split-meta">
                 <span className="hud text-vector-mid">{mode.index}</span>
                 <span className="hud text-vector-dim">
-                  {isLaunched
-                    ? "MODULE PENDING"
-                    : state === "selected"
-                      ? "LOCKED"
-                      : state === "dimmed"
-                        ? "STANDBY"
-                        : "AVAILABLE"}
+                  {comingSoon
+                    ? "COMING SOON"
+                    : isLaunched
+                      ? "MODULE PENDING"
+                      : state === "selected"
+                        ? "LOCKED"
+                        : state === "dimmed"
+                          ? "STANDBY"
+                          : "AVAILABLE"}
                 </span>
               </div>
 
@@ -281,7 +302,15 @@ export function SplitHero({
             </div>
 
             <div className="split-play">
-              {isLaunched ? (
+              {comingSoon ? (
+                /* El aviso no depende del puntero: `.split-play` está a
+                   opacidad 0 hasta que la mitad se reclama, y esta
+                   mitad nunca se reclama (ver `track`), así que el CSS
+                   la mantiene visible siempre. */
+                <span className="hud split-play-chip split-play-chip--soon">
+                  COMING SOON
+                </span>
+              ) : isLaunched ? (
                 <span className="hud split-play-chip">MODULE PENDING</span>
               ) : (
                 <button

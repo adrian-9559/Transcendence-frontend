@@ -21,8 +21,10 @@ export function ModeCards({
   return (
     <div className="mode-grid flex flex-col gap-3 sm:flex-row">
       {modes.map((mode) => {
-        const state =
-          selected === mode.id
+        const comingSoon = mode.status === "coming-soon";
+        const state = comingSoon
+          ? "idle"
+          : selected === mode.id
             ? "selected"
             : selected
               ? "dimmed"
@@ -33,24 +35,31 @@ export function ModeCards({
           <article
             key={mode.id}
             data-state={state}
+            data-availability={comingSoon ? "coming-soon" : undefined}
             className="mode-card wire relative flex min-h-[300px] flex-col justify-between overflow-hidden p-5 text-vector sm:min-h-[400px] sm:p-6"
           >
             <button
               type="button"
               onClick={() => onSelect(mode.id)}
               aria-pressed={selected === mode.id}
+              disabled={comingSoon}
               className="absolute inset-0 z-10"
             >
-              <span className="sr-only">Select {mode.title} mode</span>
+              <span className="sr-only">
+                {comingSoon
+                  ? `${mode.title} mode — coming soon`
+                  : `Select ${mode.title} mode`}
+              </span>
             </button>
 
             <div className="pointer-events-none relative z-20">
               <div className="flex items-start justify-between gap-4">
                 <span className="hud text-vector-mid">{mode.index}</span>
                 <span className="hud text-vector-dim">
-                  {state === "selected" ? "SELECTED" : null}
-                  {state === "dimmed" ? "STANDBY" : null}
-                  {state === "idle" ? "AVAILABLE" : null}
+                  {comingSoon ? "COMING SOON" : null}
+                  {!comingSoon && state === "selected" ? "SELECTED" : null}
+                  {!comingSoon && state === "dimmed" ? "STANDBY" : null}
+                  {!comingSoon && state === "idle" ? "AVAILABLE" : null}
                 </span>
               </div>
 
@@ -72,6 +81,10 @@ export function ModeCards({
               {isLaunched ? (
                 <span className="hud relative border border-vector-line bg-void/80 px-5 py-3 text-vector-mid backdrop-blur-sm">
                   MODULE PENDING
+                </span>
+              ) : comingSoon ? (
+                <span className="hud relative border border-dashed border-vector-mid bg-void/80 px-5 py-3 tracking-[0.3em] text-vector backdrop-blur-sm">
+                  COMING SOON
                 </span>
               ) : (
                 <button

@@ -26,27 +26,19 @@ export function ModeSelectScreen() {
   const [launched, setLaunched] = useState<string | null>(null);
 
   const select = (id: string) => {
+    if (modes.find((mode) => mode.id === id)?.status === "coming-soon") return;
     setSelected((current) => (id === current ? null : id));
     if (id !== selected) setLaunched(null);
   };
 
   const play = (id: string) => {
+    if (modes.find((mode) => mode.id === id)?.status === "coming-soon") return;
     setSelected(id);
     setLaunched(id);
-    /* Pantalla completa en el MISMO gesto del clic: pedida cuando
-       Unity ya cargó, el navegador la rechaza por no haber gesto
-       reciente. Si la deniega, el modo inmersivo del módulo (clase
-       `game-immersive`) se apaña solo sin barra ni scroll. */
-    if (typeof document.documentElement.requestFullscreen === "function") {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
   };
 
   const closeGame = () => {
     setLaunched(null);
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    }
   };
 
   if (launched) {

@@ -50,7 +50,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.1.0";
+const GAME_BUILD_VERSION = "1.1.2";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
@@ -220,7 +220,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   /* Teclado del menú mientras la partida está lista: la captura de
      teclas manda sobre todo (ESC cancela), y ESC abre el menú de
      pausa cuando está cerrado y lo cierra cuando está abierto —
-     el comportamiento clásico del menú de pausa. */
+     el comportamiento clásico del menú de pausa. Sin fullscreen
+     automático a propósito: el navegador reserva ESC para salir
+     del fullscreen y se comería la tecla. */
   useEffect(() => {
     if (!ready) return;
 
@@ -232,10 +234,26 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           return;
         }
         const { action, index } = capturing;
+        /* Intercambio en vez de duplicado: si la tecla ya la usa
+           otra acción, esa ranura hereda la tecla desplazada. Así
+           no hay dos acciones con la misma tecla y el lander no
+           recibe órdenes contradictorias. */
         setBindings((previous) => {
-          const codes = [...previous[action]];
-          codes[index] = event.code;
-          return { ...previous, [action]: codes };
+          const next: Bindings = {
+            left: [...previous.left],
+            right: [...previous.right],
+            thrust: [...previous.thrust],
+          };
+          const displaced = next[action][index];
+          if (displaced !== event.code) {
+            for (const other of ["left", "right", "thrust"] as const) {
+              for (let i = 0; i < next[other].length; i++) {
+                if (next[other][i] === event.code) next[other][i] = displaced;
+              }
+            }
+            next[action][index] = event.code;
+          }
+          return next;
         });
         setCapturing(null);
         return;
@@ -275,9 +293,28 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
     writeModeHash();
 
+    /* Red de seguridad para reventones del runtime: si el wasm aborta
+       DESPUÉS de resolver `createUnityInstance` (lo típico cuando se
+       mezclan un `build.wasm` nuevo con un `build.data` viejo servido
+       desde la caché de Unity), la promesa ya se resolvió y la
+       pantalla se queda congelada sin mensaje. Un crash de wasm llega
+       como error no capturado de window; se convierte en el mismo
+       «MODULE FAULT» con el botón que limpia caché y recarga. */
+    const onRuntimeError = (event: ErrorEvent) => {
+      if (cancelled) return;
+      const message = String(event.message ?? "");
+      if (
+        /wasm-function|RuntimeError|abort\(|memory access out of bounds|out of memory/i.test(
+          message,
+        )
+      ) {
+        setError(message || "El runtime de Unity se detuvo.");
+      }
+    };
+    window.addEventListener("error", onRuntimeError);
+
     const boot = async () => {
-      try {
-        const canvas = canvasRef.current;
+      try {        const canvas = canvasRef.current;
         if (!canvas) return;
 
         // Evita doble arranque en StrictMode: si el loader ya está en
@@ -387,6 +424,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
     return () => {
       cancelled = true;
+      window.removeEventListener("error", onRuntimeError);
       clearModeHash();
       modeTimers.forEach((t) => window.clearTimeout(t));
       const instance = instanceRef.current;
@@ -405,10 +443,28 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   const fullscreen = () => {
     try {
-      instanceRef.current?.SetFullscreen(1);
+      const el = document.documentElement;
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      } else if (typeof el.requestFullscreen === "function") {
+        void el.requestFullscreen().catch(() => {});
+      }
     } catch {
-      // Unity ignora el fullscreen si el canvas no está listo.
+      // Sin Fullscreen API: el modo inmersivo ya ocupa la pantalla.
     }
+  };
+
+  /* Salir al menú: si el jugador entró en fullscreen manual con el
+     botón del menú, se sale antes para no dejar la web encerrada. */
+  const exitToMenu = () => {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Sin Fullscreen API: nada que salir.
+    }
+    onClose();
   };
 
   const openMenu = () => {
@@ -432,10 +488,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     });
   };
 
-  const bindingRows: { action: BindingAction; label: string }[] = [
-    { action: "left", label: "ROTATE LEFT" },
-    { action: "right", label: "ROTATE RIGHT" },
-    { action: "thrust", label: "THRUST" },
+  const bindingRows: { action: BindingAction; label: string; hint: string }[] = [
+    { action: "left", label: "ROTATE LEFT", hint: "YAW COUNTER-CLOCKWISE" },
+    { action: "right", label: "ROTATE RIGHT", hint: "YAW CLOCKWISE" },
+    { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
   ];
 
   /* Portal a <body>: el ancestro `div.z-10` del layout encapsula el
@@ -603,7 +659,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     </button>
                     <button
                       type="button"
-                      onClick={onClose}
+                      onClick={exitToMenu}
                       className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
                     >
                       EXIT TO MENU
@@ -615,16 +671,26 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <p className="hud text-center text-vector">KEY BINDINGS</p>
+                  <div className="text-center">
+                    <p className="hud text-vector">KEY BINDINGS</p>
+                    <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                      REMAP YOUR CONTROLS
+                    </p>
+                  </div>
 
-                  <div className="space-y-3">
-                    {bindingRows.map(({ action, label }) => (
+                  <div className="divide-y divide-vector-line border-y border-vector-line">
+                    {bindingRows.map(({ action, label, hint }) => (
                       <div
                         key={action}
-                        className="flex items-center justify-between gap-3"
+                        className="flex items-center justify-between gap-3 py-3"
                       >
-                        <span className="hud text-vector-dim">{label}</span>
-                        <span className="flex gap-2">
+                        <div className="min-w-0">
+                          <p className="hud text-vector">{label}</p>
+                          <p className="hud mt-1 truncate text-[0.65rem] tracking-widest text-vector-mid">
+                            {hint}
+                          </p>
+                        </div>
+                        <span className="flex shrink-0 gap-2">
                           {bindings[action].map((code, index) => {
                             const isCapturing =
                               capturing?.action === action &&
@@ -634,12 +700,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                                 key={`${action}-${index}`}
                                 type="button"
                                 onClick={() => setCapturing({ action, index })}
-                                className={`hud min-w-[4.5rem] cursor-pointer border px-2 py-1 transition-colors ${
+                                aria-label={`Rebind ${label} slot ${index + 1}, currently ${keyLabel(code)}`}
+                                className={`hud min-w-[4.5rem] cursor-pointer border px-3 py-1.5 text-center transition-colors ${
                                   isCapturing
-                                    ? "blink border-neon text-neon"
-                                    : "border-vector-line text-vector hover:border-neon hover:text-neon"
+                                    ? "blink border-neon bg-neon/10 text-neon"
+                                    : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
                                 }`}
-                                aria-label={`Rebind ${label} slot ${index + 1}`}
                               >
                                 {isCapturing
                                   ? "PRESS…"
@@ -652,8 +718,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     ))}
                   </div>
 
-                  <p className="hud text-center text-[0.65rem] leading-relaxed text-vector-mid">
-                    CLICK A KEY, THEN PRESS THE NEW ONE · ESC CANCELS
+                  <p className="hud text-center text-[0.65rem] leading-relaxed tracking-widest text-vector-mid">
+                    CLICK A KEY, THEN PRESS THE NEW ONE
+                    <br />
+                    DUPLICATES SWAP · ESC CANCELS
                   </p>
 
                   <div className="flex gap-2">
@@ -670,7 +738,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                         setCapturing(null);
                         setMenuView("root");
                       }}
-                      className="hud flex-1 cursor-pointer border border-vector-line py-2 text-vector transition-colors hover:border-neon hover:text-neon"
+                      className="hud flex-1 cursor-pointer border-2 border-neon bg-neon py-2 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
                     >
                       BACK
                     </button>
