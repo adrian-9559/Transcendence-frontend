@@ -56,8 +56,6 @@ public class TerrainGenerator : MonoBehaviour
     [Header("Suelo lunar")]
     [SerializeField] private bool drawLunarSurface = true;
     [SerializeField] private Color regolithSurfaceColor = new Color(0.82f, 0.80f, 0.74f, 1f);
-    [SerializeField] private Color regolithMidColor = new Color(0.74f, 0.72f, 0.66f, 1f);
-    [SerializeField] private Color regolithDeepColor = new Color(0.58f, 0.56f, 0.50f, 1f);
     [SerializeField] private float regolithFillDepth = 7f;
     [SerializeField] private int surfaceSortingOrder = -1;
     [SerializeField] private int starSortingOrder = -5;
@@ -897,13 +895,11 @@ public class TerrainGenerator : MonoBehaviour
         for (int ix = 0; ix < width; ix++)
             columns[ix] = HeightAt(Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width));
 
-        // Suelo liso: un degradado limpio de regolito por
-        // profundidad. Sin grano, sin manchas, sin motas, sin
-        // sombreado por pendiente y sin arista clara arriba: la
-        // silueta la define la propia forma del terreno.
+        // Suelo de color sólido: un único tono de regolito, sin
+        // degradado ni textura. La silueta la define la propia forma
+        // del terreno; el píxel de borde conserva la opacidad de la
+        // fracción real para que no queden aristas contra el cielo.
         float rowH = (yTop - yBottom) / (height - 1);
-        float band = 0.6f * verticalScale;
-        float fill = Mathf.Max(band + 0.1f, regolithFillDepth * verticalScale);
 
         for (int ix = 0; ix < width; ix++)
         {
@@ -915,33 +911,14 @@ public class TerrainGenerator : MonoBehaviour
 
             for (int iy = 0; iy < edgeRow; iy++)
             {
-                float depth = surfaceY - (yBottom + iy * rowH);
-                Color color;
-
-                if (depth <= band)
-                {
-                    color = Color.Lerp(
-                        regolithSurfaceColor,
-                        regolithMidColor,
-                        Mathf.Clamp01(depth / band) * 0.35f
-                    );
-                }
-                else
-                {
-                    color = Color.Lerp(
-                        regolithMidColor,
-                        regolithDeepColor,
-                        Mathf.InverseLerp(band, fill, depth)
-                    );
-                }
-
+                Color color = regolithSurfaceColor;
                 color.a = 1f;
                 pixels[iy * width + ix] = color;
             }
 
-            // Píxel de borde: el mismo color de la superficie con la
-            // opacidad de la fracción real. El cielo se cuela suave y
-            // no queda ninguna arista ni franja más clara que el suelo.
+            // Píxel de borde: el mismo color sólido con la opacidad
+            // de la fracción real. El cielo se cuela suave y no
+            // queda ninguna arista contra el suelo.
             Color edge = regolithSurfaceColor;
             edge.a = frac;
             pixels[edgeRow * width + ix] = edge;
@@ -979,89 +956,6 @@ public class TerrainGenerator : MonoBehaviour
                 return true;
         }
         return false;
-    }
-
-    private void Blend(Color32[] pixels, int ix, int iy, int width, int height, Color color, float alpha)
-    {
-        if (ix < 0 || ix >= width || iy < 0 || iy >= height) return;
-        int index = iy * width + ix;
-        Color32 dst = pixels[index];
-        if (dst.a == 0) return;
-        alpha = Mathf.Clamp01(alpha);
-        pixels[index] = new Color32(
-            (byte)Mathf.RoundToInt(Mathf.Lerp(dst.r, color.r * 255f, alpha)),
-            (byte)Mathf.RoundToInt(Mathf.Lerp(dst.g, color.g * 255f, alpha)),
-            (byte)Mathf.RoundToInt(Mathf.Lerp(dst.b, color.b * 255f, alpha)),
-            255);
-    }
-
-    private void SoftEllipse(Color32[] pixels, int width, int height, float xMin, float xMax, float yTop, float yBottom, float[] columns, float cx, float cy, float rx, float ry, Color color, float alpha)
-    {
-        if (rx <= 0f || ry <= 0f || alpha <= 0f) return;
-        int minX = Mathf.Clamp(Mathf.RoundToInt((cx - rx - xMin) / (xMax - xMin) * (width - 1)), 0, width - 1);
-        int maxX = Mathf.Clamp(Mathf.RoundToInt((cx + rx - xMin) / (xMax - xMin) * (width - 1)), 0, width - 1);
-        int minY = Mathf.Clamp(Mathf.RoundToInt((cy - ry - yBottom) / (yTop - yBottom) * (height - 1)), 0, height - 1);
-        int maxY = Mathf.Clamp(Mathf.RoundToInt((cy + ry - yBottom) / (yTop - yBottom) * (height - 1)), 0, height - 1);
-        for (int ix = minX; ix <= maxX; ix++)
-        {
-            float surfY = columns[ix];
-            for (int iy = minY; iy <= maxY; iy++)
-            {
-                float x = xMin + ix / (float)(width - 1) * (xMax - xMin);
-                float y = yBottom + iy / (float)(height - 1) * (yTop - yBottom);
-                if (y > surfY) continue;
-                float dx = (x - cx) / rx;
-                float dy = (y - cy) / ry;
-                float d2 = dx * dx + dy * dy;
-                if (d2 > 1f) continue;
-                Blend(pixels, ix, iy, width, height, color, alpha * (1f - d2));
-            }
-        }
-    }
-
-    private void Crater(Color32[] pixels, int width, int height, float xMin, float xMax, float yTop, float yBottom, float[] columns, float cx, float cy, float rx, float ry)
-    {
-        if (rx <= 0f || ry <= 0f) return;
-        int minX = Mathf.Clamp(Mathf.RoundToInt((cx - rx - xMin) / (xMax - xMin) * (width - 1)), 0, width - 1);
-        int maxX = Mathf.Clamp(Mathf.RoundToInt((cx + rx - xMin) / (xMax - xMin) * (width - 1)), 0, width - 1);
-        int minY = Mathf.Clamp(Mathf.RoundToInt((cy - ry - yBottom) / (yTop - yBottom) * (height - 1)), 0, height - 1);
-        int maxY = Mathf.Clamp(Mathf.RoundToInt((cy + ry - yBottom) / (yTop - yBottom) * (height - 1)), 0, height - 1);
-        Color interior = Color.Lerp(regolithDeepColor, Color.black, 0.45f);
-        Color rim = Color.Lerp(regolithSurfaceColor, Color.white, 0.28f);
-        for (int ix = minX; ix <= maxX; ix++)
-        {
-            float surfY = columns[ix];
-            for (int iy = minY; iy <= maxY; iy++)
-            {
-                float x = xMin + ix / (float)(width - 1) * (xMax - xMin);
-                float y = yBottom + iy / (float)(height - 1) * (yTop - yBottom);
-                if (y > surfY - 0.002f) continue;
-                float dx = (x - cx) / rx;
-                float dy = (y - cy) / ry;
-                float d = Mathf.Sqrt(dx * dx + dy * dy);
-                if (d > 1f) continue;
-                if (d > 0.78f)
-                    Blend(pixels, ix, iy, width, height, rim, (1f - Mathf.InverseLerp(0.78f, 1f, d)) * 0.6f);
-                else
-                    Blend(pixels, ix, iy, width, height, interior, Mathf.Lerp(0.6f, 0.22f, d / 0.78f));
-            }
-        }
-    }
-
-    private void Dot(Color32[] pixels, int width, int height, int cx, int cy, int radius, Color color, float alpha)
-    {
-        int minX = Mathf.Max(0, cx - radius);
-        int maxX = Mathf.Min(width - 1, cx + radius);
-        int minY = Mathf.Max(0, cy - radius);
-        int maxY = Mathf.Min(height - 1, cy + radius);
-        for (int ix = minX; ix <= maxX; ix++)
-            for (int iy = minY; iy <= maxY; iy++)
-            {
-                int dx = ix - cx;
-                int dy = iy - cy;
-                if (dx * dx + dy * dy > radius * radius) continue;
-                Blend(pixels, ix, iy, width, height, color, alpha);
-            }
     }
 
     private static uint Hash(uint x, uint y, uint seed)
