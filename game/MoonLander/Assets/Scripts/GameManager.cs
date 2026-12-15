@@ -142,15 +142,19 @@ public class GameManager : MonoBehaviour
 		bool onPad = pad != null;
 
 		// Aterrizar vale en cualquier sitio: plataformas o terreno
-		// llano. Solo mandan los límites de velocidad e inclinación;
-		// sin plataforma no hay multiplicador (se usa 1) y el terreno
-		// no tiene centro que premiar.
+		// llano. Solo mandan los límites de velocidad e inclinación y
+		// apoyar las DOS patas; sin plataforma no hay multiplicador
+		// (se usa 1) y el terreno no tiene centro que premiar.
 		int multiplier = onPad ? pad.ScoreMultiplier : 1;
 
-		bool success =
+		bool withinLimits =
 			descentSpeed <= maxVerticalSpeed &&
 			horizontalSpeed <= maxHorizontalSpeed &&
 			angle <= maxLandingAngle;
+
+		bool bothLegs = lander.BothFeetGrounded;
+
+		bool success = withinLimits && bothLegs;
 
 		float quality = success
 			? LandingQuality(
@@ -168,7 +172,7 @@ public class GameManager : MonoBehaviour
 			$"Descent: {descentSpeed:F2} | " +
 			$"Horizontal: {horizontalSpeed:F2} | " +
 			$"Angle: {angle:F2} | Spin: {spin:F1} | " +
-			$"Pad: {onPad} | Quality: {quality:F2} | " +
+			$"Pad: {onPad} | BothFeet: {bothLegs} | Quality: {quality:F2} | " +
 			$"Success: {success}"
 		);
 
@@ -212,20 +216,8 @@ public class GameManager : MonoBehaviour
 				resultDelay
 			);
 		}
-		else if (onPad)
-		{
-			lander.PlayImpactBurst(contactPoint, 0.65f);
-
-			ShowResult(
-				"hard",
-				"HARD LANDING",
-				"OVER LIMITS — NO POINTS",
-				0,
-				1,
-				0f,
-				resultDelay + 0.45f
-			);
-		}
+		// Sin HARD LANDING: pasarse de los límites o apoyar una sola
+		// pata es casco perdido, con explosión y sin puntos.
 		else
 		{
 			lander.PlayExplosion(contactPoint);
@@ -233,7 +225,9 @@ public class GameManager : MonoBehaviour
 			ShowResult(
 				"crash",
 				"CRASH",
-				"HULL LOST — FLY AGAIN",
+				!withinLimits
+					? "OVER LIMITS — HULL LOST"
+					: "LAND ON BOTH LEGS — HULL LOST",
 				0,
 				1,
 				0f,
@@ -241,7 +235,7 @@ public class GameManager : MonoBehaviour
 			);
 		}
 
-		// Toda partida terminada —buena, dura o crash— se registra en
+		// Toda partida terminada —buena o crash— se registra en
 		// el backend antes de que nadie vea el podio: el leaderboard y
 		// los logros se alimentan de aquí.
 		SendResult(lander);

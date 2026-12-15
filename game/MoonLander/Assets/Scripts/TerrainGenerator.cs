@@ -930,51 +930,62 @@ public class TerrainGenerator : MonoBehaviour
         for (int ix = 0; ix < width; ix++)
             columns[ix] = HeightAt(Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width));
 
-        // Cráteres lunares (solo visuales: la geometría física no cambia).
-        // Deterministas por trozo para que volver atrás sea idéntico.
-        // Se excluyen las zonas de plataforma y la base de salida para
-        // no ensuciar donde se aterriza.
+        // Cráteres lunares (solo visuales): FUNCIÓN PURA DE X MUNDIAL.
+        // Se generan por celdas globales de 4u (no por trozo) para que
+        // dos trozos vecinos calculen exactamente los mismos cráteres
+        // en la frontera: con listas por trozo, un cráter quedaba
+        // cortado en el borde y se veía un corte vertical. Las
+        // plataformas guardan 8u al borde y el radio máximo es 2.1u,
+        // así que el filtro de plataformas decide igual a ambos lados.
         float dxWorld = chunkW / width;
-        System.Random craterRng = new System.Random(unchecked(generationSeed + data.index * 374761393 + 668265263));
+        const float craterCell = 4f;
+        const float craterMargin = 2.5f;
         List<float> craterCX = new List<float>();
         List<float> craterR = new List<float>();
         List<float> craterK = new List<float>();
-        // Grandes y medianos: cuenco marcado.
-        int craterWant = 9 + craterRng.Next(0, 4);
-        for (int c = 0; c < craterWant; c++)
+
+        void TryAddCrater(float cx, float r, float k)
         {
-            float cx = Mathf.Lerp(xMin + 2f, xMax - 2f, (float)craterRng.NextDouble());
-            double rr = craterRng.NextDouble() * craterRng.NextDouble();
-            float r = 0.5f + (float)rr * 1.6f;
-            bool bad = false;
             foreach (PadData pad in data.pads)
             {
-                if (cx + r > pad.x0 - 1f && cx - r < pad.x1 + 1f) { bad = true; break; }
+                if (cx + r > pad.x0 - 1f && cx - r < pad.x1 + 1f) return;
             }
-            if (!bad && data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 9f + r)
-                bad = true;
-            if (bad) continue;
+            if (data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 9f + r)
+                return;
             craterCX.Add(cx);
             craterR.Add(r);
-            craterK.Add(1f);
+            craterK.Add(k);
         }
-        // Pequeños: muchos, suaves (como la Luna real).
-        int smallWant = 22 + craterRng.Next(0, 9);
-        for (int c = 0; c < smallWant; c++)
+
+        int cellMin = Mathf.FloorToInt((xMin - craterMargin) / craterCell);
+        int cellMax = Mathf.FloorToInt((xMax + craterMargin) / craterCell);
+        for (int cell = cellMin; cell <= cellMax; cell++)
         {
-            float cx = Mathf.Lerp(xMin + 1f, xMax - 1f, (float)craterRng.NextDouble());
-            float r = 0.15f + (float)(craterRng.NextDouble() * craterRng.NextDouble()) * 0.45f;
-            bool bad = false;
-            foreach (PadData pad in data.pads)
+            float cellX = cell * craterCell;
+            // Grandes y medianos: ~1 cada 4 celdas.
+            uint hb = Hash((uint)cell, 0xC0FFEEu, (uint)generationSeed);
+            if (hb % 4u == 0u)
             {
-                if (cx + r > pad.x0 - 0.5f && cx - r < pad.x1 + 0.5f) { bad = true; break; }
+                float f1 = ((hb >> 8) & 0xFFFFu) / 65535f;
+                float f2 = ((hb >> 24) & 0xFFu) / 255f;
+                TryAddCrater(
+                    cellX + 0.5f + f1 * 3f,
+                    0.5f + f2 * f2 * 1.6f,
+                    1f);
             }
-            if (!bad && data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 9f + r)
-                bad = true;
-            if (bad) continue;
-            craterCX.Add(cx);
-            craterR.Add(r);
-            craterK.Add(0.55f);
+            // Pequeños: 0-2 por celda, como la Luna real.
+            uint hs = Hash((uint)cell, 0x5EEDu, (uint)generationSeed);
+            int smallCount = (int)(hs % 3u);
+            for (int s = 0; s < smallCount; s++)
+            {
+                uint hh = Hash((uint)(cell * 31 + s * 101), 0xBEEFu, (uint)generationSeed);
+                float f1 = (hh & 0xFFFFu) / 65535f;
+                float f2 = ((hh >> 16) & 0xFFFFu) / 65535f;
+                TryAddCrater(
+                    cellX + f1 * craterCell,
+                    0.15f + f2 * f2 * 0.45f,
+                    0.55f);
+            }
         }
 
         // Luz por columna: cuenco oscuro + labio claro (luz desde la
@@ -1062,8 +1073,12 @@ public class TerrainGenerator : MonoBehaviour
                 float wy = yBottom + iy * rowH;
                 float depthBelow = surfaceY - wy;
 
-                // Profundidad 0 (superficie) → 1 (fondo): oscurece ~12%.
-                float depthT = Mathf.Clamp01(depthBelow / Mathf.Max(0.001f, surfaceY - yBottom));
+                // Profundidad 0 (superficie) → 1 (fondo): normalizada
+                // por la profundidad de relleno CONSTANTE, no por el
+                // rango del trozo. Con rango por trozo, la misma
+                // profundidad mundial sombreaba distinto a cada lado
+                // de la frontera y se veía un corte vertical.
+                float depthT = Mathf.Clamp01(depthBelow / Mathf.Max(0.001f, regolithFillDepth * verticalScale));
                 float shade = 1f - depthT * 0.12f;
 
                 // La luz de superficie/cráter manda arriba y se funde.

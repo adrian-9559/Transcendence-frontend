@@ -41,6 +41,23 @@ public class LanderController : MonoBehaviour
     public bool IsThrusting =>
         controlsEnabled && thrustInput && currentFuel > 0f;
 
+    // Estado de las patas: lo escriben los `FootSensor` al tocar
+    // suelo. El aterrizaje solo vale con las dos apoyadas.
+    private bool leftFootGrounded;
+    private bool rightFootGrounded;
+
+    /** ¿Pata izquierda y derecha tocando suelo ahora mismo? */
+    public bool BothFeetGrounded => leftFootGrounded && rightFootGrounded;
+
+    /** Lo llaman los `FootSensor` de cada pata. */
+    public void SetFootGrounded(string footId, bool grounded)
+    {
+        if (footId == "L")
+            leftFootGrounded = grounded;
+        else if (footId == "R")
+            rightFootGrounded = grounded;
+    }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -49,6 +66,44 @@ public class LanderController : MonoBehaviour
         // El FX vive en el mismo GameObject que la nave y se crea por
         // código: la escena no se toca y el reinicio lo reconstruye.
         effects = gameObject.AddComponent<LanderEffects>();
+
+        BuildFootSensors();
+    }
+
+    /**
+     * Dos triggers circulares bajo el casco (uno por pata), creados
+     * por código desde el `BoxCollider2D` del casco: no hay que tocar
+     * la escena y la posición escala sola con el tamaño del collider.
+     * Cuelgan lo justo por debajo del casco para que la pata toque
+     * antes que la panza.
+     */
+    private void BuildFootSensors()
+    {
+        BoxCollider2D hullCollider = GetComponent<BoxCollider2D>();
+
+        if (hullCollider == null)
+            return;
+
+        Vector2 hullSize = hullCollider.size;
+        float halfW = hullSize.x * 0.5f;
+        float halfH = hullSize.y * 0.5f;
+
+        CreateFootSensor("L", new Vector2(-(halfW - 0.6f), -halfH - 0.2f));
+        CreateFootSensor("R", new Vector2(halfW - 0.6f, -halfH - 0.2f));
+    }
+
+    private void CreateFootSensor(string footId, Vector2 localPos)
+    {
+        GameObject sensor = new GameObject("FootSensor_" + footId);
+        sensor.transform.SetParent(transform, false);
+        sensor.transform.localPosition = new Vector3(localPos.x, localPos.y, 0f);
+
+        CircleCollider2D trigger = sensor.AddComponent<CircleCollider2D>();
+        trigger.isTrigger = true;
+        trigger.radius = 0.9f;
+
+        FootSensor script = sensor.AddComponent<FootSensor>();
+        script.Configure(footId);
     }
 
 	private void Update()

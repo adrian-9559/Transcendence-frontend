@@ -79,45 +79,91 @@ function isEnvelope(value: unknown): value is Envelope<unknown> {
  * `/me` cacheada por el fetch de Next significaría un token viejo
  * servido como fresco, que es la clase de fallo que en autenticación no
  * se perdona.
+ *
+ * El backend duerme cuando nadie lo usa (plan gratuito de Render): el
+ * primer intento lo despierta y tarda hasta ~un minuto en responder.
+ * Por eso hay `timeoutMs` largo y reintento ante fallos sin respuesta
+ * (red caída, timeout) o 5xx: si el primer intento despertó al
+ * servidor, el segundo ya lo pilla caliente. El backoff de 20 s cubre
+ * el arranque (~10-20 s en Render); el timeout de 45 s cubre el caso
+ * en que el primer intento se queda colgado esperando al despertar.
+ * Solo se reintenta sin respuesta o con 5xx —nunca con 4xx, donde
+ * repetir el mismo body no cambia nada— y el reintento se pide
+ * explícito (`retries: 1`) porque no todo POST es idempotente (una
+ * partida reenviada contaría dos veces): lo usan el login, el
+ * registro y Google, que sí lo son.
  */
-export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response;
+export async function call<T>(
+  path: string,
+  init: RequestInit = {},
+  opts: { timeoutMs?: number; retries?: number } = {},
+): Promise<T> {
+  const timeoutMs = opts.timeoutMs ?? 45_000;
+  const retries = opts.retries ?? 0;
 
-  try {
-    response = await fetch(`${apiBase()}${path}`, {
-      ...init,
-      cache: "no-store",
-      headers: { Accept: "application/json", ...init.headers },
-    });
-  } catch {
-    // `fetch` solo lanza si no hubo respuesta: DNS, conexión rechazada,
-    // el backend apagado. No hay status que enseñar, así que se reporta
-    // como servicio no disponible.
-    throw new ApiError(503, "API_UNREACHABLE", "The service is unavailable");
+  let attempt = 0;
+
+  for (;;) {
+    let response: Response;
+
+    try {
+      response = await fetch(`${apiBase()}${path}`, {
+        ...init,
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: { Accept: "application/json", ...init.headers },
+      });
+    } catch {
+      // `fetch` solo lanza si no hubo respuesta: DNS, conexión
+      // rechazada, timeout (AbortError) o el backend aún despertando.
+      // No hay status que enseñar, así que se reporta como servicio
+      // no disponible… salvo que quede reintento.
+      if (attempt < retries) {
+        attempt++;
+        await sleep(20_000);
+        continue;
+      }
+
+      throw new ApiError(
+        503,
+        "API_UNREACHABLE",
+        "The server is waking up — wait a few seconds and try again",
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new ApiError(
+        502,
+        "API_BAD_RESPONSE",
+        "The service returned an unreadable response",
+      );
+    }
+
+    if (!isEnvelope(body)) {
+      throw new ApiError(502, "API_BAD_SHAPE", "Unexpected response shape from the API");
+    }
+
+    if ((!response.ok || !body.success) && response.status >= 500 && attempt < retries) {
+      attempt++;
+      await sleep(20_000);
+      continue;
+    }
+
+    if (!response.ok || !body.success) {
+      const code = body.error?.code ?? "UNKNOWN";
+      const message = body.error?.message ?? "The service is unavailable";
+      throw new ApiError(response.status || 502, code, message);
+    }
+
+    return body.data as T;
   }
+}
 
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    throw new ApiError(
-      502,
-      "API_BAD_RESPONSE",
-      "The service returned an unreadable response",
-    );
-  }
-
-  if (!isEnvelope(body)) {
-    throw new ApiError(502, "API_BAD_SHAPE", "Unexpected response shape from the API");
-  }
-
-  if (!response.ok || !body.success) {
-    const code = body.error?.code ?? "UNKNOWN";
-    const message = body.error?.message ?? "The service is unavailable";
-    throw new ApiError(response.status || 502, code, message);
-  }
-
-  return body.data as T;
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** `Bearer` con un token, que es como el backend authorizes todo. */
