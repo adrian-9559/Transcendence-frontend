@@ -398,12 +398,13 @@ terreno **infinito a lo ancho**, trozo a trozo:
    se generan los de delante y se sueltan los de atrás
    (`Update()` → `EnsureChunks(focusX)`).
 2. **Perfil**: función pura de `x` (`ProfileHeight`) — anclas cada
-   `anchorSpacing = 1.12` unidades unidas en **recta** (el trazado
-   angular del terreno original) más detalle de Perlin continuo
+   `anchorSpacing = 1.8` unidades unidas con **interpolación suave**
+   (sin esquinas duras) más detalle de Perlin continuo
    (`detailFrequency = 0.255`; `detailAmount` en la escena vale 1).
    La altura de cada ancla sale de `AnchorHeight(i)`, determinista
-   por índice y semilla, así que **cualquier trozo calcula lo mismo y
-   empalman sin costura**.
+   por índice y semilla, y se multiplica por `reliefScale = 0.45`
+   para que el suelo sea más regular. **Cualquier trozo calcula lo
+   mismo y empalman sin costura**.
 3. **Semilla**: mapa **fijo** por defecto (`DefaultMapSeed`), así que
    todas las partidas ocurren en el mismo mundo. `randomizeEachRun`
    (Inspector) recupera el terreno distinto en cada arranque y
@@ -412,12 +413,12 @@ terreno **infinito a lo ancho**, trozo a trozo:
    salida, con la zona central reservada como base segura). **Cuanto
    más lejos del origen, mayor el multiplicador** y más estrecha la
    plataforma — así el riesgo paga.
-5. **Suelo lunar** (`BakeChunk`): textura por trozo con el degradado
-   crema (`regolith*Color`), manchas (`cratersPerUnit`), motas
-   (`pebblesPerUnit`) y compactado bajo cada plataforma. La corteza
-   del borde es **apenas más clara que el regolito**: antes iba casi
-   a blanco y se leía como una franja blanca con corte seco contra el
-   cielo. Va en `sortingOrder = -1`, detrás de las plataformas.
+5. **Suelo lunar** (`BakeChunk`): textura por trozo con un degradado
+   limpio de regolito (`regolith*Color`) según la profundidad:
+   **sin grano, sin manchas, sin motas, sin sombreado por pendiente y
+   sin arista clara arriba** — el píxel de borde lleva la opacidad de
+   la fracción real, así el cielo se cuela suave. Va en
+   `sortingOrder = -1`, detrás de las plataformas.
 6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
    componente `LandingPad`).
@@ -773,63 +774,39 @@ unity build . \
 - El resultado también escribe `build/unity-build.provenance.json`
   (metadatos de la build; **no se versiona**, borrarlo).
 
-### 9.3 ⚠️ La trampa de Brotli (la sorpresa del 14/12/2026)
+### 9.3 Compresión desactivada (15/12/2026)
 
-El perfil **genera archivos `.br` (Brotli)**:
+El perfil `Web - Desktop - Release` lleva
+`webGLCompressionFormat: Disabled` (`2`): la build escribe
+`build.data`, `build.wasm` y `build.framework.js` **en crudo**, sin
+archivos `.br`.
 
-```
-build/Build/build.data.br          ← NUEVO (comprimido)
-build/Build/build.wasm.br          ← NUEVO
-build/Build/build.framework.js.br  ← NUEVO
-build/Build/build.data             ← VIEJO (¡no se toca!)
-build/Build/build.wasm             ← VIEJO (¡no se toca!)
-```
+Por qué:
 
-Pero **la web pide los archivos en crudo** (`build.data`, …) porque:
-
-1. El `unity-game.tsx` usa esas URLs (y siempre las usó).
-2. `next dev` **no** añade `Content-Encoding: br` a los `.br` — el
+1. La web sirve siempre los archivos en crudo: `unity-game.tsx` usa
+   esas URLs y `next dev` **no** añade `Content-Encoding: br` (el
    loader de Unity falla con *"still brotli-compressed… web server
-   did not specify Content-Encoding"*.
-3. Los navegadores solo aceptan `Content-Encoding: br` sobre HTTPS
-   (en `localhost` hacen excepción).
-4. El build anterior del equipo era "SIN COMPRESIÓN" (crudos), así
-   que ese era el estado conocido bueno.
+   did not specify Content-Encoding"*), y los navegadores solo
+   aceptan `br` sobre HTTPS.
+2. Comprimir para descomprimir a mano era **tiempo muerto**: el
+   Brotli del wasm se llevaba **~173 s de cada build** (de ~480 s en
+   total) y encada build había que pasar el `node -e` de
+   descompresión y borrar los `.br`.
 
-**Riesgo**: si copias a `public/` sin más, te llevas los crudos
-**VIEJOS** (sin tu código) junto a un loader nuevo → build roto o
-ejecutando código anterior. **Señal de alarma**: `grep -c "APIManager"
-build.data` da `0`.
+Con esto el flujo es: `unity build …` → copiar los 4 archivos a
+`public/` → subir `GAME_BUILD_VERSION`. Sin `.br`, sin `node -e`,
+sin `rm *.br`.
 
-**Solución aplicada** (brotli es sin pérdidas, se descomprime y ya):
+**Señal de alarma** (sigue vigente): si
+`grep -c "APIManager" build.data` da `0`, te has llevado un
+`build.data` viejo a `public/`.
 
-```bash
-cd frontend/game/MoonLander/build/Build
-node -e "
-const zlib=require('zlib'),fs=require('fs');
-for (const [src,dst] of [['build.data.br','build.data'],
-                         ['build.framework.js.br','build.framework.js'],
-                         ['build.wasm.br','build.wasm']]) {
-  fs.writeFileSync(dst, zlib.brotliDecompressSync(fs.readFileSync(src)));
-  console.log(dst, fs.statSync(dst).size, 'bytes');
-}"
-rm -f *.br   # no se versionan
-```
-
-Tamaños de la build del 14/12/2026 (Release):
-
-| Archivo | Antes (dev/sin comprimir) | Ahora |
-| --- | --- | --- |
-| `build.wasm` | 53.0 MB | **24.8 MB** |
-| `build.data` | 12.6 MB | 12.6 MB |
-| `build.framework.js` | 696 KB | 328 KB |
-| `build.loader.js` | 40.8 KB | 27.9 KB |
-
-> **Alternativa futura (no implementada)**: servir los `.br` de
-> verdad — cambiar las URLs del loader a `.br` y añadir en
-> `next.config.ts` un `headers()` que ponga `Content-Encoding: br`
-> para `/unity/moonlander/Build/*.br`. Aterrizaría el wasm en 6.4 MB,
-> pero exige verificar dev + Vercel; por eso se optó por el crudo.
+> **Alternativa futura (no implementada)**: volver a Brotli
+> (`webGLCompressionFormat: 0`) y servir `.br` de verdad — cambiar
+> las URLs del loader a `.br` y añadir en `next.config.ts` un
+> `headers()` con `Content-Encoding: br` para
+> `/unity/moonlander/Build/*.br`. Aterrizaría el wasm en ~6,4 MB,
+> pero exige verificar dev + Vercel.
 
 ### 9.4 Copiar a `public/` (paso obligatorio)
 
@@ -863,9 +840,10 @@ versionados** en git; hay que commitearlos junto con los de
 ### 10.1 Cambiar algo del juego y publicarlo (flujo completo)
 
 1. Editar el/los `.cs` en `Assets/Scripts/`.
-2. Build (§9.2) → mirar `success: true`.
-3. Descomprimir `.br` si los hubiera (§9.3) + borrar
-   `unity-build.provenance.json`.
+2. Build (§9.2) → mirar `success: true`. Con `incrementalIl2cppBuild`
+   activo, un cambio en un `.cs` tarda ~65 s (antes ~8 min).
+3. Borrar `unity-build.provenance.json` (ya no hay `.br`: la
+   compresión está desactivada, §9.3).
 4. Copiar a `public/` (§9.4) + greps de verificación.
 5. Probar en local: `npm run dev` en `frontend` → `/game` → jugar.
 6. Commit de: scripts + `build/Build/*` + `public/…/Build/*`
@@ -1023,10 +1001,10 @@ No rompe, pero en Unity 6 está obsoleto (depende del orden de IDs).
 ### 12.3 Build OK pero el juego no envía nada / ejecuta código viejo
 
 Síntoma: `grep "APIManager" build.data` → `0`.
-**Causa**: los crudos de `build/Build/` son de una build anterior
-(trampa de Brotli, §9.3).
-**Arreglo**: descomprimir los `.br` (§9.3), copiar de nuevo (§9.4) y
-volver a verificar los greps.
+**Causa**: los archivos de `build/Build/` son de una build anterior
+(ya no hay trampa de Brotli: la compresión está desactivada, §9.3).
+**Arreglo**: recompilar (§9.2), copiar de nuevo (§9.4) y volver a
+verificar los greps.
 
 ### 12.4 `NOT_SIGNED_IN` / `LICENSE_NOT_ACTIVE` / `Terms…`
 

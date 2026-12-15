@@ -20,9 +20,11 @@ public class TerrainGenerator : MonoBehaviour
 	[Tooltip("Distancia entre muestras del perfil. Más pequeño = silueta más detallada.")]
 	[SerializeField] private float sampleSpacing = 0.25f;
 	[Tooltip("Distancia entre anclas del relieve (el trazado angular del terreno original).")]
-	[SerializeField] private float anchorSpacing = 1.12f;
+	[SerializeField] private float anchorSpacing = 1.8f;
 	[Tooltip("Frecuencia del detalle de Perlin en x.")]
 	[SerializeField] private float detailFrequency = 0.255f;
+	[Tooltip("Altura del relieve: 1 = original, 0.45 = suelo más regular.")]
+	[SerializeField] private float reliefScale = 0.45f;
 
     [Header("Landing zones")]
     [SerializeField] private int numberOfPads = 3;
@@ -57,8 +59,6 @@ public class TerrainGenerator : MonoBehaviour
     [SerializeField] private Color regolithMidColor = new Color(0.74f, 0.72f, 0.66f, 1f);
     [SerializeField] private Color regolithDeepColor = new Color(0.58f, 0.56f, 0.50f, 1f);
     [SerializeField] private float regolithFillDepth = 7f;
-    [SerializeField] private float cratersPerUnit = 0.12f;
-    [SerializeField] private float pebblesPerUnit = 2.5f;
     [SerializeField] private int surfaceSortingOrder = -1;
     [SerializeField] private int starSortingOrder = -5;
 
@@ -250,10 +250,14 @@ public class TerrainGenerator : MonoBehaviour
         int left = Mathf.FloorToInt(anchorT);
         float t = anchorT - left;
 
+        // Interpolación suave entre anclas: colinas redondas en vez
+        // del trazado a pico que dejaba esquinas duras.
+        float s = t * t * (3f - 2f * t);
+
         float y = Mathf.Lerp(
             AnchorHeight(left),
             AnchorHeight(left + 1),
-            t
+            s
         );
 
         float detail = Mathf.PerlinNoise(
@@ -261,7 +265,8 @@ public class TerrainGenerator : MonoBehaviour
             0f
         );
 
-        y += (detail - 0.5f) * 2f * detailAmount * verticalScale;
+        y += (detail - 0.5f) * 2f * detailAmount *
+            verticalScale * reliefScale;
 
         return y;
     }
@@ -269,7 +274,8 @@ public class TerrainGenerator : MonoBehaviour
     /**
      * Altura de la ancla `index`: determinista (mismo índice, misma
      * altura) para que los trozos coincidan aunque se generen en
-     * momentos distintos.
+     * momentos distintos. `reliefScale` aplana el relieve para que el
+     * suelo sea más regular.
      */
     private float AnchorHeight(int index)
     {
@@ -277,7 +283,7 @@ public class TerrainGenerator : MonoBehaviour
         float t = (h & 0xFFFFFFu) / 16777215f;
 
         return averageHeight * verticalScale +
-            (t * 2f - 1f) * heightVariation * verticalScale;
+            (t * 2f - 1f) * heightVariation * verticalScale * reliefScale;
     }
 
     private ChunkData BuildChunkData(int index)
@@ -891,121 +897,60 @@ public class TerrainGenerator : MonoBehaviour
         for (int ix = 0; ix < width; ix++)
             columns[ix] = HeightAt(Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width));
 
-        // Relleno opaco liso y uniforme (aspecto limpio).
+        // Suelo liso: un degradado limpio de regolito por
+        // profundidad. Sin grano, sin manchas, sin motas, sin
+        // sombreado por pendiente y sin arista clara arriba: la
+        // silueta la define la propia forma del terreno.
+        float rowH = (yTop - yBottom) / (height - 1);
         float band = 0.6f * verticalScale;
         float fill = Mathf.Max(band + 0.1f, regolithFillDepth * verticalScale);
-        float rowH = (yTop - yBottom) / (height - 1);
+
         for (int ix = 0; ix < width; ix++)
         {
             float surfaceY = columns[ix];
-            int topRow = Mathf.Clamp(Mathf.RoundToInt((surfaceY - yBottom) / rowH), 0, height - 1);
-            for (int iy = 0; iy <= topRow; iy++)
+            float surfF = (surfaceY - yBottom) / rowH;
+
+            int edgeRow = Mathf.Clamp(Mathf.FloorToInt(surfF), 0, height - 1);
+            float frac = Mathf.Clamp01(surfF - edgeRow);
+
+            for (int iy = 0; iy < edgeRow; iy++)
             {
                 float depth = surfaceY - (yBottom + iy * rowH);
                 Color color;
+
                 if (depth <= band)
-                    color = Color.Lerp(regolithSurfaceColor, regolithMidColor, Mathf.Clamp01(depth / band) * 0.35f);
+                {
+                    color = Color.Lerp(
+                        regolithSurfaceColor,
+                        regolithMidColor,
+                        Mathf.Clamp01(depth / band) * 0.35f
+                    );
+                }
                 else
-                    color = Color.Lerp(regolithMidColor, regolithDeepColor, Mathf.InverseLerp(band, fill, depth));
-                // Grano mínimo solo para evitar bandas planas.
-                float grain = ((Hash((uint)ix, (uint)iy, (uint)generationSeed) & 0xFF) / 255f - 0.5f) * 0.008f;
-                color *= 1f + grain;
+                {
+                    color = Color.Lerp(
+                        regolithMidColor,
+                        regolithDeepColor,
+                        Mathf.InverseLerp(band, fill, depth)
+                    );
+                }
+
                 color.a = 1f;
                 pixels[iy * width + ix] = color;
             }
+
+            // Píxel de borde: el mismo color de la superficie con la
+            // opacidad de la fracción real. El cielo se cuela suave y
+            // no queda ninguna arista ni franja más clara que el suelo.
+            Color edge = regolithSurfaceColor;
+            edge.a = frac;
+            pixels[edgeRow * width + ix] = edge;
         }
 
-        // Corteza superior: apenas más clara que el regolito. Antes era
-        // casi blanca (0,75 hacia blanco) y se leía como una franja
-        // blanca pegada a la silueta; ahora el borde sigue la curva sin
-        // banda y el corte contra el cielo es suave.
-        Color crust = Color.Lerp(regolithSurfaceColor, Color.white, 0.10f);
-        Color crustEdge = Color.Lerp(regolithSurfaceColor, Color.white, 0.18f);
-        for (int ix = 0; ix < width; ix++)
-        {
-            float surfF = (columns[ix] - yBottom) / rowH;
-            int surfRow = Mathf.Clamp(Mathf.FloorToInt(surfF), 0, height - 1);
-            float frac = Mathf.Clamp01(surfF - surfRow);
-            // El píxel del borde se mezcla con el cielo según la fracción real,
-            // eliminando el escalón y siguiendo la curva física.
-            Color edge = crustEdge;
-            edge.a = Mathf.Lerp(0.35f, 1f, frac);
-            pixels[surfRow * width + ix] = edge;
-            if (surfRow - 1 >= 0) Blend(pixels, ix, surfRow - 1, width, height, crust, 0.55f);
-            if (surfRow - 2 >= 0) Blend(pixels, ix, surfRow - 2, width, height, crust, 0.35f);
-            if (surfRow - 3 >= 0) Blend(pixels, ix, surfRow - 3, width, height, crust, 0.20f);
-            if (surfRow - 4 >= 0) Blend(pixels, ix, surfRow - 4, width, height, crust, 0.10f);
-        }
-
-        // Sombreado por pendiente muy suave (volumen sutil, uniforme).
-        for (int ix = 1; ix < width - 1; ix++)
-        {
-            float slope = columns[ix + 1] - columns[ix - 1];
-            float shade = Mathf.Clamp(-slope * 0.8f, -0.08f, 0.08f);
-            if (Mathf.Abs(shade) < 0.015f) continue;
-            int topRow = Mathf.Clamp(Mathf.RoundToInt((columns[ix] - yBottom) / rowH), 0, height - 1);
-            int limit = Mathf.Max(0, topRow - 8);
-            float f = 1f + shade;
-            for (int iy = topRow; iy >= limit; iy--)
-            {
-                int idx = iy * width + ix;
-                Color32 p = pixels[idx];
-                if (p.a == 0) continue;
-                pixels[idx] = new Color32(
-                    (byte)Mathf.Clamp(p.r * f, 0, 255),
-                    (byte)Mathf.Clamp(p.g * f, 0, 255),
-                    (byte)Mathf.Clamp(p.b * f, 0, 255),
-                    255);
-            }
-        }
-
-        // Muy pocas manchas suaves para que no sea plano del todo, pero uniforme.
-        int blotches = Mathf.Max(1, Mathf.RoundToInt(chunkW * cratersPerUnit));
-        for (int b = 0; b < blotches; b++)
-        {
-            float cx = RandomRange(xMin, xMax);
-            float rx = RandomRange(0.8f, 2.2f) * verticalScale;
-            float ry = RandomRange(0.4f, 1.0f) * verticalScale;
-            float cy = HeightAt(Mathf.Clamp(cx, xMin, xMax)) - ry * RandomRange(0.5f, 1.4f);
-            bool light = random.NextDouble() > 0.5f;
-            Color cc = light ? Color.Lerp(regolithSurfaceColor, Color.white, 0.12f) : Color.Lerp(regolithMidColor, regolithDeepColor, 0.12f);
-            SoftEllipse(pixels, width, height, xMin, xMax, yTop, yBottom, columns, cx, cy, rx, ry, cc, 0.06f);
-        }
-
-        // Apenas unas motas pequeñas (suelo liso, no rocoso).
-        float rowsPerUnit = (height - 1) / (yTop - yBottom);
-        int specks = Mathf.Clamp(Mathf.RoundToInt(chunkW * pebblesPerUnit), 4, 60);
-        for (int i = 0; i < specks; i++)
-        {
-            int ix = random.Next(1, width - 1);
-            int surfRow = Mathf.Clamp(Mathf.RoundToInt((columns[ix] - yBottom) / rowH), 0, height - 1);
-            int depthRows = Mathf.Max(1, Mathf.RoundToInt(RandomRange(0.03f, 0.8f) * verticalScale * rowsPerUnit));
-            int iy = Mathf.Clamp(surfRow - random.Next(1, depthRows + 1), 0, height - 1);
-            bool light = random.NextDouble() > 0.5f;
-            Color cc = light ? Color.Lerp(regolithSurfaceColor, Color.white, 0.25f) : Color.Lerp(regolithMidColor, regolithDeepColor, 0.25f);
-            Dot(pixels, width, height, ix, iy, 1, cc, RandomRange(0.15f, 0.3f));
-        }
-
-        // Compactado bajo las pads.
-        Color padColor = Color.Lerp(regolithSurfaceColor, Color.white, 0.12f);
-        foreach (PadData pad in data.pads)
-        {
-            if (pad.x1 < xMin || pad.x0 > xMax) continue;
-            int sx = Mathf.Clamp(Mathf.RoundToInt((Mathf.Max(pad.x0, xMin) - xMin) / chunkW * (width - 1)), 0, width - 1);
-            int ex = Mathf.Clamp(Mathf.RoundToInt((Mathf.Min(pad.x1, xMax) - xMin) / chunkW * (width - 1)), 0, width - 1);
-            int bandRows = Mathf.Max(1, Mathf.RoundToInt(0.25f * verticalScale * rowsPerUnit));
-            for (int ix = sx; ix <= ex; ix++)
-            {
-                int surfRow = Mathf.Clamp(Mathf.RoundToInt((columns[ix] - yBottom) / rowH), 0, height - 1);
-                for (int iy = surfRow; iy > surfRow - bandRows && iy >= 0; iy--)
-                    Blend(pixels, ix, iy, width, height, padColor, 0.22f);
-            }
-        }
 
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
         tex.name = "Generated_LunarSurfaceTexture_" + data.index;
-        // Bilinear para que el borde siga la silueta suave (sin dientes).
-        // La corteza superior sólida evita que se vea borroso.
+        // Bilinear para que el borde de la silueta sea suave.
         tex.filterMode = FilterMode.Bilinear;
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.anisoLevel = 2;
