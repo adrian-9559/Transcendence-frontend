@@ -1,4 +1,5 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -8,10 +9,32 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
+    // Límites de aterrizaje expuestos para que el HUD pueda avisar
+    // en vivo (sin texto nuevo) de cuándo el descenso va pasado.
+    public float MaxVerticalSpeed => maxVerticalSpeed;
+    public float MaxHorizontalSpeed => maxHorizontalSpeed;
+    public float MaxLandingAngle => maxLandingAngle;
+
     [Header("Landing limits")]
     [SerializeField] private float maxVerticalSpeed = 2.5f;
     [SerializeField] private float maxHorizontalSpeed = 1.5f;
     [SerializeField] private float maxLandingAngle = 10f;
+
+    [Header("Landing grade")]
+    [Tooltip("Giro (grados/seg) a partir del cual la nota baja.")]
+    [SerializeField] private float smoothAngularSpeed = 55f;
+    [Tooltip("Puntos de un aterrizaje válido pero justo.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float minQualityReward = 0.5f;
+    [Tooltip("Puntos de un aterrizaje perfecto.")]
+    [Range(1f, 3f)]
+    [SerializeField] private float maxQualityReward = 1.5f;
+
+    [Header("Result timing")]
+    [Tooltip("Segundos de impacto visible antes de tapar la escena.")]
+    [SerializeField] private float resultDelay = 0.45f;
+    [Tooltip("Duración del fundido del menú de resultado.")]
+    [SerializeField] private float resultFade = 0.3f;
 
     [Header("Scoring")]
     [SerializeField] private int baseLandingPoints = 100;
@@ -101,69 +124,174 @@ public class GameManager : MonoBehaviour
 	public void FinishLanding(
 		LanderController lander,
 		LandingPad pad,
-		Vector2 impactVelocity)
+		Vector2 impactVelocity,
+		Vector2 contactPoint)
 	{
 		if (gameEnded)
 			return;
 
 		gameEnded = true;
 
-		float verticalSpeed = Mathf.Abs(impactVelocity.y);
+		// Solo cuenta la caída real: un rebote hacia arriba no debe
+		// puntuar como si el golpe hubiera sido brutal.
+		float descentSpeed = Mathf.Max(0f, -impactVelocity.y);
 		float horizontalSpeed = Mathf.Abs(impactVelocity.x);
 		float angle = lander.Angle;
+		float spin = lander.AngularSpeed;
 
-		bool success =
-			pad != null &&
-			verticalSpeed <= maxVerticalSpeed &&
+		bool onPad = pad != null;
+
+		// Aterrizar vale en cualquier sitio: plataformas o terreno
+		// llano. Solo mandan los límites de velocidad e inclinación y
+		// apoyar las DOS patas; sin plataforma no hay multiplicador
+		// (se usa 1) y el terreno no tiene centro que premiar.
+		int multiplier = onPad ? pad.ScoreMultiplier : 1;
+
+		bool withinLimits =
+			descentSpeed <= maxVerticalSpeed &&
 			horizontalSpeed <= maxHorizontalSpeed &&
 			angle <= maxLandingAngle;
 
+		bool bothLegs = lander.BothFeetGrounded;
+
+		bool success = withinLimits && bothLegs;
+
+		float quality = success
+			? LandingQuality(
+				lander,
+				pad,
+				descentSpeed,
+				horizontalSpeed,
+				angle,
+				spin
+			)
+			: 0f;
+
 		Debug.Log(
-			$"LANDING CHECK | Vertical: {verticalSpeed:F2} | " +
+			$"LANDING CHECK | X: {lander.transform.position.x:F1} | " +
+			$"Descent: {descentSpeed:F2} | " +
 			$"Horizontal: {horizontalSpeed:F2} | " +
-			$"Angle: {angle:F2} | " +
-			$"Pad: {pad != null} | Success: {success}"
+			$"Angle: {angle:F2} | Spin: {spin:F1} | " +
+			$"Pad: {onPad} | BothFeet: {bothLegs} | Quality: {quality:F2} | " +
+			$"Success: {success}"
 		);
 
-		lander.Freeze();
+		// La nave se asienta (rebote corto y polvo) antes de que el
+		// menú tape la escena.
+		lander.SettleLanding(success);
 
 		if (success)
 		{
-			int multiplier = pad.ScoreMultiplier;
+			float reward = Mathf.Lerp(
+				minQualityReward,
+				maxQualityReward,
+				quality
+			);
 
-			int earnedPoints = baseLandingPoints * multiplier;
+			int earnedPoints = Mathf.RoundToInt(
+				baseLandingPoints *
+				multiplier *
+				reward
+			);
 
 			currentScore += earnedPoints;
 
 			UpdateScore();
 
+			// El polvo es más suave cuanto mejor fue el contacto.
+			lander.PlayImpactBurst(
+				contactPoint,
+				0.18f + 0.32f * (1f - quality)
+			);
+
 			ShowResult(
-				"LANDING SUCCESSFUL",
-				$"+{earnedPoints} PTS · {multiplier}X MULTIPLIER",
-				successColor
+				"success",
+				LandingTitle(quality),
+				onPad
+					? $"+{earnedPoints} PTS · {multiplier}X MULTIPLIER"
+					: $"+{earnedPoints} PTS · OPEN GROUND",
+				earnedPoints,
+				multiplier,
+				quality,
+				resultDelay
 			);
 		}
-		else if (pad != null)
-		{
-			ShowResult(
-				"HARD LANDING",
-				"OVER LIMITS — NO POINTS",
-				hardColor
-			);
-		}
+		// Sin HARD LANDING: pasarse de los límites o apoyar una sola
+		// pata es casco perdido, con explosión y sin puntos.
 		else
 		{
+			lander.PlayExplosion(contactPoint);
+
 			ShowResult(
+				"crash",
 				"CRASH",
-				"HULL LOST — FLY AGAIN",
-				crashColor
+				!withinLimits
+					? "OVER LIMITS — HULL LOST"
+					: "LAND ON BOTH LEGS — HULL LOST",
+				0,
+				1,
+				0f,
+				resultDelay + 1.05f
 			);
 		}
 
-		// Toda partida terminada —buena, dura o crash— se registra en
+		// Toda partida terminada —buena o crash— se registra en
 		// el backend antes de que nadie vea el podio: el leaderboard y
 		// los logros se alimentan de aquí.
 		SendResult(lander);
+	}
+
+	/**
+	 * Nota de 0 a 1 del aterrizaje: manda el peor eje (caída, deriva,
+	 * inclinación y giro) y premia caer cerca del centro de la
+	 * plataforma. Con ella se escalan los puntos y el titular.
+	 */
+	private float LandingQuality(
+		LanderController ship,
+		LandingPad pad,
+		float descentSpeed,
+		float horizontalSpeed,
+		float angle,
+		float spin)
+	{
+		float worst = Mathf.Max(
+			Mathf.Clamp01(descentSpeed / maxVerticalSpeed),
+			Mathf.Clamp01(horizontalSpeed / maxHorizontalSpeed),
+			Mathf.Clamp01(angle / maxLandingAngle),
+			Mathf.Clamp01(
+				spin / Mathf.Max(1f, smoothAngularSpeed)
+			)
+		);
+
+		float softness = 1f - worst;
+
+		// Sin plataforma no hay centro que premiar: la nota es solo
+		// lo suave que fue el contacto.
+		if (pad == null || pad.HalfWidth <= 0.01f)
+			return Mathf.Clamp01(softness);
+
+		float offset = pad.DistanceFromCenter(
+			ship.transform.position.x
+		);
+
+		float centering = 1f - Mathf.Clamp01(
+			offset / (pad.HalfWidth * 1.05f)
+		);
+
+		return Mathf.Clamp01(
+			softness * 0.72f + centering * 0.28f
+		);
+	}
+
+	private static string LandingTitle(float quality)
+	{
+		if (quality >= 0.72f)
+			return "PERFECT LANDING";
+
+		if (quality >= 0.4f)
+			return "LANDING SUCCESSFUL";
+
+		return "ROUGH LANDING";
 	}
 
 	/**
@@ -216,14 +344,58 @@ public class GameManager : MonoBehaviour
     }
 
     /**
-     * Menú de fin de partida con el lenguaje de los menús de la web:
-     * titular en mayúsculas con espaciado en el color del resultado
-     * y subtítulo apagado debajo (rich text de TMP). El fondo
-     * atenúa el juego como un overlay `bg-void/90` y el botón ya
-     * viene vestido desde `StyleRestartButton`.
+     * Fin de partida para la web: titular, subtítulo, puntos y
+     * desenlace viajan al modal de la app (`moonlander:match-result`),
+     * que ya viene con el estilo y el color de tema del usuario.
+     * El retardo deja ver el desenlace antes del modal: corto en un
+     * aterrizaje (polvo y asentamiento) y largo en un crash para no
+     * tapar la explosión. Si no hay página que avisar (Editor), se
+     * usa el panel de Unity de toda la vida como respaldo.
      */
-    private void ShowResult(string title, string subtitle, Color accent)
+    private void ShowResult(
+        string outcome,
+        string title,
+        string subtitle,
+        int points,
+        int multiplier,
+        float quality,
+        float delay)
     {
+        MatchResultEvent result = new MatchResultEvent
+        {
+            outcome = outcome,
+            title = title,
+            subtitle = subtitle,
+            points = points,
+            multiplier = multiplier,
+            quality = quality,
+        };
+
+        StartCoroutine(NotifyResultDelayed(result, title, subtitle, delay));
+    }
+
+    private IEnumerator NotifyResultDelayed(
+        MatchResultEvent result,
+        string title,
+        string subtitle,
+        float delay)
+    {
+        if (delay > 0f)
+            yield return new WaitForSeconds(delay);
+
+        bool delivered =
+            WebBridge.NotifyResult(JsonUtility.ToJson(result));
+
+        // Sin página (Editor): el panel de Unity de respaldo.
+        if (delivered)
+            yield break;
+
+        Color accent = result.outcome == "success"
+            ? successColor
+            : result.outcome == "hard"
+                ? hardColor
+                : crashColor;
+
         if (resultText != null)
         {
             resultText.fontStyle = FontStyles.Bold;
@@ -237,10 +409,59 @@ public class GameManager : MonoBehaviour
                 ">" + subtitle + "</color></size>";
 
             resultText.transform.SetAsLastSibling();
+
+            // Oculto hasta que termine el fundido del telón.
+            resultText.gameObject.SetActive(false);
         }
 
+        StartCoroutine(RevealResult());
+    }
+
+    /**
+     * Deja ver el impacto (polvo, fuego, la nave asentándose) y solo
+     * después entra el menú con un fundido corto. Sin este respiro,
+     * el overlay tapaba el aterrizaje en el mismo frame del golpe.
+     */
+    private IEnumerator RevealResult()
+    {
+        if (resultDelay > 0f)
+            yield return new WaitForSeconds(resultDelay);
+
         if (resultPanel != null)
+        {
             resultPanel.SetActive(true);
+
+            Image background =
+                resultPanel.GetComponent<Image>();
+
+            if (background != null && resultFade > 0f)
+            {
+                Color color = background.color;
+                float targetAlpha = color.a;
+                float elapsed = 0f;
+
+                while (elapsed < resultFade)
+                {
+                    elapsed += Time.deltaTime;
+
+                    color.a = Mathf.Lerp(
+                        0f,
+                        targetAlpha,
+                        Mathf.Clamp01(elapsed / resultFade)
+                    );
+
+                    background.color = color;
+
+                    yield return null;
+                }
+
+                color.a = targetAlpha;
+                background.color = color;
+            }
+        }
+
+        if (resultText != null)
+            resultText.gameObject.SetActive(true);
 
         if (restartButton != null)
         {
