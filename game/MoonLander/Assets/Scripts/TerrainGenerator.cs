@@ -842,7 +842,9 @@ public class TerrainGenerator : MonoBehaviour
         for (int i = 0; i < pixels.Length; i++)
             pixels[i] = caveColor;
         caveTex.SetPixels32(pixels);
-        caveTex.Apply();
+        caveTex.Apply(false, false);
+        caveTex.filterMode = FilterMode.Trilinear;
+        caveTex.anisoLevel = 4;
         Sprite caveSprite = Sprite.Create(caveTex, new Rect(0, 0, texWidth, texHeight), new Vector2(0.5f, 0.5f), 64f);
         spriteRenderer.sprite = caveSprite;
         spriteRenderer.sortingOrder = 1; // Behind surface, above background.
@@ -874,8 +876,13 @@ public class TerrainGenerator : MonoBehaviour
         float yBottom = lowest - Mathf.Max(1f, regolithFillDepth) * verticalScale;
         float yRange = Mathf.Max(0.001f, yTop - yBottom);
 
-        int width = 512;
-        int height = Mathf.Clamp(Mathf.RoundToInt(width * yRange / chunkW), 64, 512);
+        // Resolución alta para que no se vea pixelado al acercar la
+        // cámara: ~32 px por unidad de mundo (≈1920 px por trozo de 60u).
+        // Con mipmaps + trilinear el minificado a lo lejos tampoco
+        // dentellea ni parpadea.
+        const float targetPixelsPerUnit = 32f;
+        int width = Mathf.Clamp(Mathf.RoundToInt(chunkW * targetPixelsPerUnit), 1024, 2048);
+        int height = Mathf.Clamp(Mathf.RoundToInt(width * yRange / chunkW), 128, 1024);
         float pixelsPerUnit = width / chunkW;
 
         if (generatedSurfaceMaterial == null)
@@ -890,49 +897,203 @@ public class TerrainGenerator : MonoBehaviour
             }
         }
 
-        Color32[] pixels = new Color32[width * height];
+        Color[] pixels = new Color[width * height];
         float[] columns = new float[width];
         for (int ix = 0; ix < width; ix++)
             columns[ix] = HeightAt(Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width));
 
-        // Suelo de color sólido: un único tono de regolito, sin
-        // degradado ni textura. La silueta la define la propia forma
-        // del terreno; el píxel de borde conserva la opacidad de la
-        // fracción real para que no queden aristas contra el cielo.
+        // Cráteres lunares (solo visuales: la geometría física no cambia).
+        // Deterministas por trozo para que volver atrás sea idéntico.
+        // Se excluyen las zonas de plataforma y la base de salida para
+        // no ensuciar donde se aterriza.
+        float dxWorld = chunkW / width;
+        System.Random craterRng = new System.Random(unchecked(generationSeed + data.index * 374761393 + 668265263));
+        List<float> craterCX = new List<float>();
+        List<float> craterR = new List<float>();
+        List<float> craterK = new List<float>();
+        // Grandes y medianos: cuenco marcado.
+        int craterWant = 9 + craterRng.Next(0, 4);
+        for (int c = 0; c < craterWant; c++)
+        {
+            float cx = Mathf.Lerp(xMin + 2f, xMax - 2f, (float)craterRng.NextDouble());
+            double rr = craterRng.NextDouble() * craterRng.NextDouble();
+            float r = 0.5f + (float)rr * 1.6f;
+            bool bad = false;
+            foreach (PadData pad in data.pads)
+            {
+                if (cx + r > pad.x0 - 1f && cx - r < pad.x1 + 1f) { bad = true; break; }
+            }
+            if (!bad && data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 9f + r)
+                bad = true;
+            if (bad) continue;
+            craterCX.Add(cx);
+            craterR.Add(r);
+            craterK.Add(1f);
+        }
+        // Pequeños: muchos, suaves (como la Luna real).
+        int smallWant = 22 + craterRng.Next(0, 9);
+        for (int c = 0; c < smallWant; c++)
+        {
+            float cx = Mathf.Lerp(xMin + 1f, xMax - 1f, (float)craterRng.NextDouble());
+            float r = 0.15f + (float)(craterRng.NextDouble() * craterRng.NextDouble()) * 0.45f;
+            bool bad = false;
+            foreach (PadData pad in data.pads)
+            {
+                if (cx + r > pad.x0 - 0.5f && cx - r < pad.x1 + 0.5f) { bad = true; break; }
+            }
+            if (!bad && data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 9f + r)
+                bad = true;
+            if (bad) continue;
+            craterCX.Add(cx);
+            craterR.Add(r);
+            craterK.Add(0.55f);
+        }
+
+        // Luz por columna: cuenco oscuro + labio claro (luz desde la
+        // izquierda) y sombreado por pendiente. Se atenúa con la
+        // profundidad dentro del píxel.
+        float[] craterLight = new float[width];
+        float[] slopeLight = new float[width];
+        for (int ix = 0; ix < width; ix++)
+        {
+            float wx = Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width);
+            float cl = 1f;
+            for (int c = 0; c < craterCX.Count; c++)
+            {
+                float dxn = (wx - craterCX[c]) / craterR[c];
+                float adx = Mathf.Abs(dxn);
+                float k = craterK[c];
+                if (adx < 1f)
+                    cl -= (1f - adx * adx) * 0.16f * k;
+                if (adx > 0.55f && adx < 1.45f)
+                {
+                    float rimD = (adx - 1f) * 3f;
+                    cl += Mathf.Exp(-rimD * rimD) * 0.10f * k * (dxn < 0f ? 1f : 0.55f);
+                }
+            }
+            craterLight[ix] = cl;
+
+            float sl = 0f;
+            if (ix > 0 && ix < width - 1)
+            {
+                float slope = (columns[ix + 1] - columns[ix - 1]) / (2f * dxWorld);
+                sl = Mathf.Clamp(slope * 0.05f, -0.06f, 0.06f);
+            }
+            slopeLight[ix] = sl;
+        }
+
+        // Semilla GLOBAL para el ruido de color: sin el índice del trozo,
+        // así dos trozos vecinos calculan lo mismo en la costura y no se
+        // ve un salto de tono entre texturas.
+        int colorSeed = generationSeed ^ 0x2545F491;
+        // Regolito lunar sin estructura de rejilla: ruido de gradiente
+        // (Perlin) clásico, con cada octava rotada y desplazada un ángulo
+        // irracional distinto. Así ninguna caja de celda se alinea con los
+        // ejes ni con las demás octavas y no aparecen cuadrados.
+        // Escalas: maria (~6u), relieve medio (~1.5u), fino (~0.4u) y
+        // micro (~0.12u). El borde lleva antialiasing de ~2 px.
         float rowH = (yTop - yBottom) / (height - 1);
+        const float edgeSmoothPx = 1.75f;
+
+        float seedFx = (colorSeed & 0xFFFF) * 0.001953125f;
+        float seedFy = ((colorSeed >> 16) & 0xFFFF) * 0.001953125f;
+        // Rotaciones irracionales:0.618…*π, 1.0·π, 1.618…*π, 2.414…*π.
+        const float rotA = 1.941611f;
+        const float rotB = 3.141593f;
+        const float rotC = 5.083204f;
+        const float rotD = 7.583760f;
+        const float invA = 1f / 6f;
+        const float invB = 1f / 1.5f;
+        const float invC = 1f / 0.4f;
+        const float invD = 1f / 0.12f;
+        float cosA = Mathf.Cos(rotA), sinA = Mathf.Sin(rotA);
+        float cosB = Mathf.Cos(rotB), sinB = Mathf.Sin(rotB);
+        float cosC = Mathf.Cos(rotC), sinC = Mathf.Sin(rotC);
+        float cosD = Mathf.Cos(rotD), sinD = Mathf.Sin(rotD);
 
         for (int ix = 0; ix < width; ix++)
         {
             float surfaceY = columns[ix];
             float surfF = (surfaceY - yBottom) / rowH;
+            float wx = Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width);
 
-            int edgeRow = Mathf.Clamp(Mathf.FloorToInt(surfF), 0, height - 1);
-            float frac = Mathf.Clamp01(surfF - edgeRow);
-
-            for (int iy = 0; iy < edgeRow; iy++)
+            for (int iy = 0; iy < height; iy++)
             {
+                // Distancia en px por debajo de la superficie.
+                float d = surfF - iy;
+                if (d <= 0f)
+                {
+                    pixels[iy * width + ix] = new Color(0, 0, 0, 0);
+                    continue;
+                }
+
+                // Alpha con borde suave de ~2 px.
+                float a = Mathf.Clamp01(d / edgeSmoothPx);
+                a = a * a * (3f - 2f * a);
+
+                float wy = yBottom + iy * rowH;
+                float depthBelow = surfaceY - wy;
+
+                // Profundidad 0 (superficie) → 1 (fondo): oscurece ~12%.
+                float depthT = Mathf.Clamp01(depthBelow / Mathf.Max(0.001f, surfaceY - yBottom));
+                float shade = 1f - depthT * 0.12f;
+
+                // La luz de superficie/cráter manda arriba y se funde.
+                float surfaceWeight = Mathf.Exp(-Mathf.Max(0f, depthBelow) / 1.2f);
+                float surfLight = 1f + (craterLight[ix] - 1f) * surfaceWeight + slopeLight[ix] * surfaceWeight;
+
+                // Ruido de gradiente rotado por octava: coordenadas de
+                // mundo → escala → rotación irracional → desplazamiento
+                // de semilla. Nada de rejilla alineada, nada de cuadrados.
+                float rx = wx + seedFx * 97f;
+                float ry = wy + seedFy * 97f;
+
+                float ax = (rx * cosA - ry * sinA) * invA + 13.1f;
+                float ay = (rx * sinA + ry * cosA) * invA + 7.7f;
+                float bx = (rx * cosB - ry * sinB) * invB + 41.3f;
+                float by = (rx * sinB + ry * cosB) * invB + 29.9f;
+                float cx = (rx * cosC - ry * sinC) * invC + 63.5f;
+                float cy = (rx * sinC + ry * cosC) * invC + 17.2f;
+                float dx = (rx * cosD - ry * sinD) * invD + 5.9f;
+                float dy = (rx * sinD + ry * cosD) * invD + 88.4f;
+
+                float maria = Perlin2D(ax, ay, colorSeed);
+                float mid = Perlin2D(bx, by, colorSeed ^ 0x5f3759df);
+                float fine = Perlin2D(cx, cy, colorSeed ^ 0x3c6ef372);
+                float micro = Perlin2D(dx, dy, colorSeed ^ 0x165667b1);
+
+                float mottle = (maria - 0.5f) * 0.15f
+                             + (mid - 0.5f) * 0.085f
+                             + (fine - 0.5f) * 0.05f
+                             + (micro - 0.5f) * 0.03f;
+
+                // Capa superior iluminada por el sol: brillo fino que se
+                // apaga en ~0.25u de profundidad.
+                float topLight = Mathf.Exp(-Mathf.Max(0f, depthBelow) / 0.25f) * 0.05f;
+
+                float lum = Mathf.Clamp(shade * surfLight + mottle + topLight, 0.42f, 1.28f);
+
                 Color color = regolithSurfaceColor;
-                color.a = 1f;
+                // Las maria, un poco más frías (gris azulado, como la Luna).
+                float mariaT = maria - 0.5f;
+                color.r = Mathf.Clamp01(color.r * lum - mariaT * 0.02f + (mid - 0.5f) * 0.015f);
+                color.g = Mathf.Clamp01(color.g * lum - mariaT * 0.008f);
+                color.b = Mathf.Clamp01(color.b * lum + mariaT * 0.02f);
+                color.a = a;
                 pixels[iy * width + ix] = color;
             }
-
-            // Píxel de borde: el mismo color sólido con la opacidad
-            // de la fracción real. El cielo se cuela suave y no
-            // queda ninguna arista contra el suelo.
-            Color edge = regolithSurfaceColor;
-            edge.a = frac;
-            pixels[edgeRow * width + ix] = edge;
         }
 
 
-        Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, true);
         tex.name = "Generated_LunarSurfaceTexture_" + data.index;
-        // Bilinear para que el borde de la silueta sea suave.
-        tex.filterMode = FilterMode.Bilinear;
+        // Trilinear + mipmaps + anisotrópico alto: ni pixelado de cerca
+        // (alta resolución) ni aliasing/dentado de lejos (minificado).
+        tex.filterMode = FilterMode.Trilinear;
         tex.wrapMode = TextureWrapMode.Clamp;
-        tex.anisoLevel = 2;
-        tex.SetPixels32(pixels);
-        tex.Apply(false, false);
+        tex.anisoLevel = 8;
+        tex.SetPixels(pixels);
+        tex.Apply(true, false);
 
         Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
         sprite.name = "Generated_LunarSurfaceSprite_" + data.index;
@@ -963,6 +1124,59 @@ public class TerrainGenerator : MonoBehaviour
         uint h = x * 374761393u + y * 668265263u + seed * 2246822519u;
         h = (h ^ (h >> 13)) * 1274126177u;
         return h ^ (h >> 16);
+    }
+
+    // Ruido de valor barato y determinista para la textura lunar
+    // (maria y detalle). Sin estado: el mismo (x, y, seed) da lo mismo.
+    private static float Hash01(int x, int y, int seed)
+    {
+        uint h = (uint)(x * 374761393 + y * 668265263 + seed * 2246822519);
+        h = (h ^ (h >> 13)) * 1274126177u;
+        h ^= h >> 16;
+        return (h & 0xFFFFFFu) / 16777215f;
+    }
+
+    // Ruido de gradiente (Perlin clásico) determinista, en 0..1.
+    // A diferencia del ruido de valor, los cruces entre celdas son
+    // tangenciales continuos: no hay "cajas" visibles, aunque las
+    // coordenadas vengan rotadas.
+    private static float Perlin2D(float x, float y, int seed)
+    {
+        int xi = Mathf.FloorToInt(x);
+        int yi = Mathf.FloorToInt(y);
+        float xf = x - xi;
+        float yf = y - yi;
+
+        float u = xf * xf * xf * (xf * (xf * 6f - 15f) + 10f);
+        float v = yf * yf * yf * (yf * (yf * 6f - 15f) + 10f);
+
+        float n00 = GradDot(xi, yi, xf, yf, seed);
+        float n10 = GradDot(xi + 1, yi, xf - 1f, yf, seed);
+        float n01 = GradDot(xi, yi + 1, xf, yf - 1f, seed);
+        float n11 = GradDot(xi + 1, yi + 1, xf - 1f, yf - 1f, seed);
+
+        float nx0 = n00 + u * (n10 - n00);
+        float nx1 = n01 + u * (n11 - n01);
+        // ~0.7071 es el máximo teórico del gradiente unitario en 2D.
+        return 0.5f + 0.70710678f * (nx0 + v * (nx1 - nx0));
+    }
+
+    // Producto punto entre el gradiente del nudo (uno de 8 ejes) y el
+    // vector al punto.
+    private static float GradDot(int xi, int yi, float dx, float dy, int seed)
+    {
+        uint h = Hash((uint)xi, (uint)yi, (uint)seed);
+        switch (h & 7u)
+        {
+            case 0: return dx;
+            case 1: return -dx;
+            case 2: return dy;
+            case 3: return -dy;
+            case 4: return (dx + dy) * 0.70710678f;
+            case 5: return (dx - dy) * 0.70710678f;
+            case 6: return (-dx + dy) * 0.70710678f;
+            default: return (-dx - dy) * 0.70710678f;
+        }
     }
 
     private void DemoteStarParticles()
