@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { modes } from "@/data/modes";
 
@@ -32,6 +33,28 @@ type UnityInstance = {
   SendMessage: (objectName: string, methodName: string, param: string) => void;
 };
 
+/* ── Resultado de la partida (puente Unity → web) ──────────────
+   Unity lo manda con `moonlander:match-result` al terminar (ver
+   `WebBridge.cs`); el guardado y los logros llegan aparte con
+   `moonlander:match-saved` y el 401 con `moonlander:auth-required`.
+   El modal se pinta aquí —con las clases de la app— para que salga
+   con el estilo y el color de tema del usuario. */
+type MatchOutcome = "success" | "hard" | "crash";
+
+type MatchResult = {
+  outcome: MatchOutcome;
+  title: string;
+  subtitle: string;
+  points: number;
+};
+
+type UnlockedTier = {
+  code: string;
+  tier: number;
+};
+
+type SyncState = "saving" | "saved" | "auth" | "error";
+
 declare global {
   interface Window {
     createUnityInstance?: (
@@ -50,7 +73,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.30";
+const GAME_BUILD_VERSION = "1.2.31";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
@@ -129,9 +152,83 @@ function saveBindings(bindings: Bindings): void {
 export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const instanceRef = useRef<UnityInstance | null>(null);
+  const router = useRouter();
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /* Resultado de la partida: lo notifica Unity al terminar y el
+     modal lo pinta con el estilo de la app (ver comentario del tipo
+     MatchResult). `sync` cuenta si el POST al backend ya llegó. */
+  const [result, setResult] = useState<MatchResult | null>(null);
+  const [sync, setSync] = useState<SyncState>("saving");
+  const [unlocked, setUnlocked] = useState<UnlockedTier[]>([]);
+
+  /* Sin sesión el 401 es seguro: la página redirige al login
+     guardando `/game` para volver después del signin. */
+  useEffect(() => {
+    const onResult = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      try {
+        const parsed = JSON.parse(detail) as Partial<MatchResult>;
+        if (
+          parsed &&
+          (parsed.outcome === "success" ||
+            parsed.outcome === "hard" ||
+            parsed.outcome === "crash") &&
+          typeof parsed.title === "string"
+        ) {
+          setResult({
+            outcome: parsed.outcome,
+            title: parsed.title,
+            subtitle:
+              typeof parsed.subtitle === "string" ? parsed.subtitle : "",
+            points: typeof parsed.points === "number" ? parsed.points : 0,
+          });
+          setSync("saving");
+          setUnlocked([]);
+          /* El menú de pausa no pinta nada encima del resultado. */
+          setMenuOpen(false);
+          setMenuView("root");
+        }
+      } catch {
+        // JSON ilegible: sin modal, la partida ya se registró igual.
+      }
+    };
+
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      try {
+        const parsed = JSON.parse(detail) as {
+          unlocked?: UnlockedTier[];
+        };
+        setUnlocked(
+          Array.isArray(parsed?.unlocked) ? parsed.unlocked : [],
+        );
+        setSync("saved");
+      } catch {
+        setSync("saved");
+      }
+    };
+
+    const onAuthRequired = () => {
+      setSync("auth");
+      router.push("/signin?next=/game");
+    };
+
+    window.addEventListener("moonlander:match-result", onResult);
+    window.addEventListener("moonlander:match-saved", onSaved);
+    window.addEventListener("moonlander:auth-required", onAuthRequired);
+
+    return () => {
+      window.removeEventListener("moonlander:match-result", onResult);
+      window.removeEventListener("moonlander:match-saved", onSaved);
+      window.removeEventListener(
+        "moonlander:auth-required",
+        onAuthRequired,
+      );
+    };
+  }, [router]);
 
   /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
      opciones (rebind de teclas). Abrirlo pausa la partida. */
@@ -467,6 +564,16 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     onClose();
   };
 
+  /* Reintento desde el modal de resultado: recarga la escena entera
+     en Unity (partida limpia) y esconde el modal; la escena nueva
+     notificará el siguiente final como si nada. */
+  const retry = () => {
+    setResult(null);
+    setUnlocked([]);
+    setSync("saving");
+    sendToGame("Restart", "");
+  };
+
   const openMenu = () => {
     setMenuView("root");
     setCapturing(null);
@@ -745,6 +852,79 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+        {/* Modal de fin de partida: lo notifica Unity y lo pinta la
+            web, así sale con el estilo de la app y el color de tema
+            del usuario (`text-neon` sigue al acento elegido). El éxito
+            va en neón, el aterrizaje duro en fuego y el crash en
+            alerta, como en el resto del sitio. */}
+        {result && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Match result"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
+          >
+            <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
+              <div className="space-y-4 text-center">
+                <p
+                  className={`hud text-lg font-semibold ${
+                    result.outcome === "success"
+                      ? "text-neon"
+                      : result.outcome === "hard"
+                        ? "text-[#ff7a1a]"
+                        : "text-[#ff3b52]"
+                  }`}
+                >
+                  {result.title}
+                </p>
+                {result.subtitle && (
+                  <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
+                    {result.subtitle}
+                  </p>
+                )}
+
+                {unlocked.length > 0 && (
+                  <div className="border-y border-vector-line py-3">
+                    <p className="hud text-[0.65rem] tracking-widest text-neon">
+                      ACHIEVEMENTS UNLOCKED
+                    </p>
+                    <ul className="hud mt-2 space-y-1 text-[0.7rem] tracking-widest text-vector">
+                      {unlocked.map((item) => (
+                        <li key={`${item.code}-${item.tier}`}>
+                          {item.code} · TIER {item.tier}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <p className="hud text-[0.65rem] tracking-widest text-vector-mid">
+                  {sync === "saving" && "SYNCING…"}
+                  {sync === "saved" && "SYNCED ✓"}
+                  {sync === "auth" && "NOT SIGNED IN — GOING TO LOGIN…"}
+                  {sync === "error" && "NOT SAVED — NO CONNECTION"}
+                </p>
+
+                <div className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    onClick={retry}
+                    className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                  >
+                    RETRY
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exitToMenu}
+                    className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                  >
+                    EXIT TO MENU
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}

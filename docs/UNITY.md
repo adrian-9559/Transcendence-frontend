@@ -269,19 +269,18 @@ titular cambia solo: `PERFECT LANDING` (≥ 0.72), `LANDING SUCCESSFUL`
 (≥ 0.4) o `ROUGH LANDING`. Así se nota la diferencia sin explicar
 nada en pantalla.
 
-**Menú de fin de partida** (estilo de los menús de la app): al
-terminar, `ShowResult` deja ver el impacto `resultDelay` segundos
-(polvo, fuego, la nave asentándose), luego funde el telón negro al
-88% durante `resultFade` y por último muestra el titular en
-mayúsculas con espaciado en el color del resultado + subtítulo
-apagado debajo (rich text de TMP). El juego queda atenuado detrás
-como un overlay `bg-void/90`, con el botón `RESTART` vestido de
-botón web (fondo oscuro, texto claro en mayúsculas). Todo se
-construye por código en `Start` (`EnsureResultPanel`,
-`StyleRestartButton`) para no editar el `.unity` a mano. Colores con
-significado, como en la web: blanco-neón éxito, `#ff7a1a` (fuego)
-aterrizaje duro, `#ff3b52` (alerta) crash, `#6e8f97` (vector-dim)
-subtítulos.
+**Menú de fin de partida** (modal de la web, desde la build 1.2.31):
+al terminar, Unity **ya no pinta su propio panel**: tras un retardo
+que deja ver el desenlace (0.45 s en éxito, +0.45 s en duro, +1.05 s
+en crash para no tapar la explosión), notifica a la página con
+`moonlander:match-result` y la web pinta el modal con el estilo de la
+app y el color de tema del usuario (ver §6.5). RETRY recarga la escena
+(`SendMessage("Restart")`), EXIT vuelve al menú de modos. El panel
+uGUI antiguo (`EnsureResultPanel` / `RevealResult` /
+`StyleRestartButton`) queda como **respaldo del Editor**, donde no hay
+página que avisar. Colores con significado, como en la web:
+blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro, `#ff3b52`
+(alerta) crash, `#6e8f97` (vector-dim) subtítulos.
 
 **Las estadísticas** (implementación del 14/12/2026):
 
@@ -313,12 +312,15 @@ leer la respuesta.
 | Pieza | Detalle |
 | --- | --- |
 | `MatchPayload` | clase `[Serializable]` con los campos del contrato (§6.2) |
+| `MatchResultEvent` / `MatchSavedEvent` | JSON para la web: fin de partida y confirmación de guardado (§6.5) |
 | `Ensure()` | singleton perezoso: crea el `GameObject` si no existe o si murió al recargar la escena (el `== null` de Unity detecta objetos destruidos) |
 | `SetMode(string)` | método invocado desde la web con `SendMessage` (§7) |
+| `Restart(string)` | reinicio desde el modal de la web (`SendMessage("Restart")` → `GameManager.RestartGame()`; lleva parámetro aunque lo ignore porque `SendMessage` desde JS siempre manda uno) |
 | `Endpoint()` | origen de la página + `/api/matches` (§6.1) |
 | `ResolveMode()` | modo por `SendMessage`, si no por hash, si no `"landing"` |
 | `PostMatch()` | coroutine con hasta **3 intentos**, 2 s entre intentos |
-| `HandleSuccess()` | parsea el 201 y loguea `match.id` y nº de logros desbloqueados |
+| `HandleSuccess()` | parsea el 201, loguea `match.id` y nº de logros, y avisa a la web con `match-saved` para completar el modal |
+| **401** | sin sesión: **no se reintenta** (el body no es el problema) y se avisa a la web con `auth-required` para que redirija al login (§6.4) |
 
 Garantías de envío:
 
@@ -574,7 +576,10 @@ Por qué mismo origen:
 ### 6.4 Reintentos y semántica de "enviado"
 
 ```
-intento 1 ──2xx──► éxito, se para
+intento 1 ──2xx──► éxito, se para (+ avisa a la web con match-saved)
+    │
+    ├─ 401 ──► sin sesión: avisa a la web (auth-required → login),
+    │           no se reintenta (el body no es el problema)
     │
     ├─ 4xx ──► error definitivo, se para (no se reenvía el mismo body)
     │
@@ -584,6 +589,23 @@ intento 1 ──2xx──► éxito, se para
 Reglas de `docs/LEADERBOARD.md` §2.6 que se implementan aquí:
 mandar al terminar, no reenviar un `201`, reintentar con el mismo
 body si la red falla, no mandar `level`.
+
+### 6.5 Puente Unity → web (desde la build 1.2.31)
+
+La web no puede leer dentro del canvas, así que Unity la avisa con
+**eventos DOM** sobre `window` (ver `Assets/Plugins/WebGL/
+MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
+
+| Evento (`detail`) | Cuándo lo emite Unity | Qué hace la web (`unity-game.tsx`) |
+| --- | --- | --- |
+| `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
+| `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros) |
+| `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | `router.push("/signin?next=/game")` |
+
+Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
+y Unity usa su panel uGUI de respaldo. El `401` también está cubierto
+en la entrada: `/game` es ruta privada (proxy + `AuthProvider`), así
+que sin sesión ni siquiera se llega al menú de modos.
 
 ---
 
@@ -598,6 +620,7 @@ de timing y la misma solución de reintentos:
 | Modo (`landing`/`race`) | `SetMode(string)` | `pushState` a +1.2, +3.5, +6 y +9 s del READY (además del hash, §7.1) |
 | Teclas | `SetBindings(json)` | al cambiar en OPTIONS + en cada `pushState` |
 | Pausa | `SetPaused("1"/"0")` | al abrir/cerrar el menú, con reintentos en una ventana de 10 s (0, 250, 500, 1000…10000 ms) + en cada `pushState` |
+| Reinicio | `Restart("…")` | botón RETRY del modal de resultado (§6.5) |
 
 **Por qué reintentos**: al resolverse `createUnityInstance` la
 escena **todavía no ha creado** la `APIManager` (en SwiftShader tarda
@@ -704,6 +727,16 @@ no quede un `#mode=` huérfano en la URL.
 - Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
   la clase del body.
 - Props: `modeId` (tarjeta elegida) y `onClose`.
+- **Modal de resultado** (desde la build 1.2.31): escucha los tres
+  eventos del puente (§6.5). Al llegar `match-result` pinta el modal
+  (`wire glow-ring`, titular en neón/fuego/alerta según desenlace,
+  subtítulo, logros si los hay, estado SYNCING/SYNCED) con RETRY
+  (`SendMessage("Restart")` + esconde el modal) y EXIT TO MENU.
+  Con `auth-required` redirige a `/signin?next=/game`.
+- **`/game` exige sesión**: está en `PRIVATE` de `proxy.ts` y en
+  `PRIVATE_PATHS` de `auth-provider.tsx` (hay que mantener las dos
+  listas en sincronía). Sin sesión no hay partida que guardar, así
+  que ni se entra al menú de modos.
 
 ### 8.2 `mode-select-screen.tsx` / `SplitHero`
 

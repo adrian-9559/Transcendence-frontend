@@ -201,11 +201,15 @@ public class GameManager : MonoBehaviour
 			);
 
 			ShowResult(
+				"success",
 				LandingTitle(quality),
 				onPad
 					? $"+{earnedPoints} PTS · {multiplier}X MULTIPLIER"
 					: $"+{earnedPoints} PTS · OPEN GROUND",
-				successColor
+				earnedPoints,
+				multiplier,
+				quality,
+				resultDelay
 			);
 		}
 		else if (onPad)
@@ -213,9 +217,13 @@ public class GameManager : MonoBehaviour
 			lander.PlayImpactBurst(contactPoint, 0.65f);
 
 			ShowResult(
+				"hard",
 				"HARD LANDING",
 				"OVER LIMITS — NO POINTS",
-				hardColor
+				0,
+				1,
+				0f,
+				resultDelay + 0.45f
 			);
 		}
 		else
@@ -223,9 +231,13 @@ public class GameManager : MonoBehaviour
 			lander.PlayExplosion(contactPoint);
 
 			ShowResult(
+				"crash",
 				"CRASH",
 				"HULL LOST — FLY AGAIN",
-				crashColor
+				0,
+				1,
+				0f,
+				resultDelay + 1.05f
 			);
 		}
 
@@ -338,14 +350,58 @@ public class GameManager : MonoBehaviour
     }
 
     /**
-     * Menú de fin de partida con el lenguaje de los menús de la web:
-     * titular en mayúsculas con espaciado en el color del resultado
-     * y subtítulo apagado debajo (rich text de TMP). El fondo
-     * atenúa el juego como un overlay `bg-void/90` y el botón ya
-     * viene vestido desde `StyleRestartButton`.
+     * Fin de partida para la web: titular, subtítulo, puntos y
+     * desenlace viajan al modal de la app (`moonlander:match-result`),
+     * que ya viene con el estilo y el color de tema del usuario.
+     * El retardo deja ver el desenlace antes del modal: corto en un
+     * aterrizaje (polvo y asentamiento) y largo en un crash para no
+     * tapar la explosión. Si no hay página que avisar (Editor), se
+     * usa el panel de Unity de toda la vida como respaldo.
      */
-    private void ShowResult(string title, string subtitle, Color accent)
+    private void ShowResult(
+        string outcome,
+        string title,
+        string subtitle,
+        int points,
+        int multiplier,
+        float quality,
+        float delay)
     {
+        MatchResultEvent result = new MatchResultEvent
+        {
+            outcome = outcome,
+            title = title,
+            subtitle = subtitle,
+            points = points,
+            multiplier = multiplier,
+            quality = quality,
+        };
+
+        StartCoroutine(NotifyResultDelayed(result, title, subtitle, delay));
+    }
+
+    private IEnumerator NotifyResultDelayed(
+        MatchResultEvent result,
+        string title,
+        string subtitle,
+        float delay)
+    {
+        if (delay > 0f)
+            yield return new WaitForSeconds(delay);
+
+        bool delivered =
+            WebBridge.NotifyResult(JsonUtility.ToJson(result));
+
+        // Sin página (Editor): el panel de Unity de respaldo.
+        if (delivered)
+            yield break;
+
+        Color accent = result.outcome == "success"
+            ? successColor
+            : result.outcome == "hard"
+                ? hardColor
+                : crashColor;
+
         if (resultText != null)
         {
             resultText.fontStyle = FontStyles.Bold;

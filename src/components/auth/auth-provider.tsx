@@ -99,7 +99,13 @@ async function askServer(): Promise<AuthUser | null> {
  * a un módulo común entre los dos mundos por cuatro cadenas. Si se
  * añade una ruta privada, hay que añadirla en los dos sitios.
  */
-const PRIVATE_PATHS = ["/profile", "/chat", "/friends", "/achievements"];
+const PRIVATE_PATHS = [
+  "/profile",
+  "/chat",
+  "/friends",
+  "/achievements",
+  "/game",
+];
 
 function isPrivatePath(pathname: string): boolean {
   return PRIVATE_PATHS.some((route) => pathname.startsWith(route));
@@ -162,9 +168,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /* Sin sesión confirmada no hay página privada que mirar: al login,
-     guardando dónde estaba para volver después. Solo en rutas
-     privadas —en la landing o en `/game` un visitante sin sesión no
-     tiene por qué ser expulsado— y nunca desde el propio `/signin`,
+     guardando dónde estaba para volver después. `/game` también es
+     privada —sin sesión la partida no se puede guardar y el 401 no
+     tiene arreglo desde el juego— y nunca desde el propio `/signin`,
      que es donde se aterriza. */
   useEffect(() => {
     if (status !== "unauthenticated") return;
