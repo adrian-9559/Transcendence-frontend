@@ -228,16 +228,21 @@ resultado, **medición de estadísticas** y **envío del resultado**.
 
 | Campo / método | Qué hace |
 | --- | --- |
-| `maxVerticalSpeed = 2.5` | tope de velocidad vertical para un aterrizaje válido |
+| `maxVerticalSpeed = 2.5` | tope de velocidad de caída para un aterrizaje válido |
 | `maxHorizontalSpeed = 1.5` | tope de velocidad horizontal |
 | `maxLandingAngle = 10°` | tope de inclinación |
-| `baseLandingPoints = 100` | puntos por aterrizaje × multiplicador de la plataforma |
+| `smoothAngularSpeed = 55` | giro (º/s) a partir del cual baja la nota del aterrizaje |
+| `minQualityReward = 0.5` / `maxQualityReward = 1.5` | puntos de un aterrizaje justo / perfecto (× `baseLandingPoints` × multiplicador) |
+| `resultDelay = 0.45` / `resultFade = 0.3` | respiro antes del menú y fundido del telón |
+| `baseLandingPoints = 100` | puntos base de aterrizaje × multiplicador de la plataforma |
 | `Awake()` | gravedad lunar + singleton `Instance` |
 | `Start()` | `currentScore = 0`, busca el lander, inicia `startTime`, crea la `APIManager` |
 | `Update()` | **muestrea stats mientras se vuela** (solo si la partida sigue viva) |
-| `FinishLanding(lander, pad, impactVelocity)` | único punto final de partida; calcula éxito/dureza/crash y llama a `SendResult` |
+| `FinishLanding(lander, pad, impactVelocity, contactPoint)` | único punto final de partida; nota el aterrizaje, escala puntos y llama a `SendResult` |
+| `LandingQuality(...)` | nota 0..1: peor eje (caída/deriva/inclinación/giro) + cercanía al centro |
 | `SendResult(finished)` | monta el `MatchPayload` y lo manda (una sola vez) |
 | `ShowResult(title, subtitle, accent)` | menú de fin de partida estilo app (titular + subtítulo + telón) |
+| `RevealResult()` | espera `resultDelay`, funde el telón y muestra texto/botón |
 | `EnsureResultPanel()` | crea el fondo negro al 88% bajo el texto (una vez) |
 | `StyleRestartButton()` | viste el botón uGUI de botón de la web (oscuro + texto claro) |
 | `RestartGame()` | `SceneManager.LoadScene` (partida limpia nueva) |
@@ -245,21 +250,38 @@ resultado, **medición de estadísticas** y **envío del resultado**.
 **Condiciones de resultado** (en `FinishLanding`):
 
 ```
-success      = pad != null && vSpeed ≤ 2.5 && hSpeed ≤ 1.5 && angle ≤ 10°
+success      = pad != null && caída ≤ 2.5 && hSpeed ≤ 1.5 && angle ≤ 10°
 hard landing = había plataforma pero se pasó de límites
 crash        = no había plataforma (roca/terreno)
 ```
 
+- La velocidad vertical es **solo la caída** (`max(0, −vy)`): un rebote
+  hacia arriba no cuenta como impacto.
+- La plataforma se resuelve por la **x del casco**
+  (`LandingPad.FindAt`), no por el collider que toque primero: rozar
+  la roca de al lado con una pata no invalida un aterrizaje centrado.
+
+**Nota del aterrizaje**: dentro de los límites, `LandingQuality` pesa
+el peor eje (caída, deriva, inclinación y giro) al 72% y la cercanía
+al centro de la plataforma al 28%. Los puntos van de
+`base × multiplicador × 0.5` (justo) a `× 1.5` (perfecto) y el
+titular cambia solo: `PERFECT LANDING` (≥ 0.72), `LANDING SUCCESSFUL`
+(≥ 0.4) o `ROUGH LANDING`. Así se nota la diferencia sin explicar
+nada en pantalla.
+
 **Menú de fin de partida** (estilo de los menús de la app): al
-terminar, `ShowResult` pinta titular en mayúsculas con espaciado en
-el color del resultado + subtítulo apagado debajo (rich text de
-TMP), sobre un telón negro al 88% que atenúa el juego como un
-overlay `bg-void/90`, con el botón `RESTART` vestido de botón web
-(fondo oscuro, texto claro en mayúsculas). Todo se construye por
-código en `Start` (`EnsureResultPanel`, `StyleRestartButton`) para
-no editar el `.unity` a mano. Colores con significado, como en la
-web: blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro,
-`#ff3b52` (alerta) crash, `#6e8f97` (vector-dim) subtítulos.
+terminar, `ShowResult` deja ver el impacto `resultDelay` segundos
+(polvo, fuego, la nave asentándose), luego funde el telón negro al
+88% durante `resultFade` y por último muestra el titular en
+mayúsculas con espaciado en el color del resultado + subtítulo
+apagado debajo (rich text de TMP). El juego queda atenuado detrás
+como un overlay `bg-void/90`, con el botón `RESTART` vestido de
+botón web (fondo oscuro, texto claro en mayúsculas). Todo se
+construye por código en `Start` (`EnsureResultPanel`,
+`StyleRestartButton`) para no editar el `.unity` a mano. Colores con
+significado, como en la web: blanco-neón éxito, `#ff7a1a` (fuego)
+aterrizaje duro, `#ff3b52` (alerta) crash, `#6e8f97` (vector-dim)
+subtítulos.
 
 **Las estadísticas** (implementación del 14/12/2026):
 
@@ -270,7 +292,7 @@ web: blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro,
 | `avgSpeed` | `distance / elapsed` — media **pesada por tiempo**, no promedio de frames | `SendResult()` |
 | `timeMs` | `(Time.time - startTime) × 1000`, mínimo 1 ms | `SendResult()` |
 | `fuel` | `lander.MaxFuel − lander.Fuel` = **lo consumido**, no lo que queda | `SendResult()` |
-| `score` | `currentScore` (100 × multiplicador por aterrizaje exitoso) | `SendResult()` |
+| `score` | `currentScore` (puntos de aterrizaje escalados por la nota) | `SendResult()` |
 
 Por qué así:
 
@@ -320,13 +342,22 @@ Garantías de envío:
 - **Combustible**: `maxFuel = 100`, `fuelConsumption = 12/seg` solo
   mientras hay empuje; llega a 0 y el motor se apaga (sigue cayendo).
 - **Propiedades públicas** que consumen otros scripts:
-  `Fuel`, `MaxFuel`, `Velocity`, `Angle` (desviación de la vertical).
-- **`Freeze()`** al terminar: controles off, velocidad a cero, cuerpo
-  a `RigidbodyType2D.Static`.
+  `Fuel`, `MaxFuel`, `Velocity`, `Angle` (desviación de la vertical),
+  `AngularSpeed` (giro en º/s).
+- **`SettleLanding(tidy)`** al terminar: corta controles y motor,
+  amortigua la velocidad y deja que la nave se apoye durante
+  0.18 s (0.12 s en crash); después `Freeze()` la deja
+  `RigidbodyType2D.Static`. Así el impacto se ve antes del menú.
 - **`OnCollisionEnter2D`**: el único final de partida. Ignora si los
   controles ya están off (evita doble disparo), captura
-  `collision.relativeVelocity` (la velocidad del impacto) y llama a
+  `collision.relativeVelocity` (quedándose con la componente más
+  desfavorable del último paso de física), saca el punto de contacto
+  y resuelve la plataforma por la x del casco
+  (`LandingPad.FindAt`). Llama a
   `GameManager.Instance.FinishLanding(...)`.
+- **`PlayImpactBurst(contactPoint, severity)`**: delega en
+  `LanderEffects`; la severidad (0..1) decide polvo suave vs. fuego
+  y chispas.
 
 > Usa **Input System** (`Keyboard.current`): si `Keyboard.current` es
 > `null` (nunca ha llegado un evento de teclado), `Update` sale sin
@@ -337,7 +368,11 @@ Garantías de envío:
 Cada frame pinta: `FUEL`, `H-SPEED`, `V-SPEED` (solo descendente) y
 `ALTITUDE` (altura sobre el terreno, usando
 `TerrainGenerator.GetHeightAt(x)`). Es **solo visual**: no alimenta
-las stats enviadas (esas las mide `GameManager`).
+las stats enviadas (esas las mide `GameManager`). Además, `H-SPEED`
+y `V-SPEED` se tiñen de `#ff7a1a` al acercarse a los límites de
+aterrizaje (`GameManager.MaxHorizontalSpeed` /
+`MaxVerticalSpeed`): el aviso de "vas fuerte" es el color, sin texto
+nuevo.
 
 ### 5.5 `LandingPad.cs` — marcador de plataforma
 
@@ -346,28 +381,52 @@ Dos propiedades (`Width`, `ScoreMultiplier`) que
 generar la plataforma. `GameManager` lee `ScoreMultiplier` para el
 puntos.
 
+Además, el componente mide su `EdgeCollider2D` la primera vez que
+hace falta y guarda `CenterX` y `HalfWidth` en coordenadas de mundo.
+Un registro estático (`OnEnable` / `OnDisable`) permite resolver con
+`LandingPad.FindAt(worldX)` qué plataforma hay bajo el casco, sin
+depender del collider del contacto; `DistanceFromCenter` alimenta la
+parte de precisión de la nota.
+
 ### 5.6 `TerrainGenerator.cs` — el terreno procedural
 
-El script más grande (~640 líneas). Corre en `Awake()`:
+El script más grande (~1190 líneas). Corre en `Awake()` y genera un
+terreno **infinito a lo ancho**, trozo a trozo:
 
-1. **Perfil**: `sampleCount = 160` puntos, anclas de
-   `controlPointCount = 15` con altura aleatoria alrededor de
-   `averageHeight = −3.2` ± `heightVariation = 2.2`, más detalle de
-   Perlin (`detailAmount = 0.12`). Todo escalado al tamaño de la
-   cámara ortográfica.
-2. **Semilla**: `randomSeed = 0` → semilla aleatoria en cada partida
-   (terreno distinto siempre); un valor fijo lo reproduciría.
-3. **Zonas de aterrizaje**: `numberOfPads = 3` plataformas aplanadas
-   que no se solapan (100 intentos de colocación), anchos de
-   `wide (16%)` a `narrow (7.5%)` del terreno. **Cuanto más estrecha,
-   mayor el multiplicador** (de 5X a 2X) — así el riesgo paga.
-4. **Dibujo**: un `LineRenderer` para el perfil del terreno y otro
-   (más grueso, por encima) para cada plataforma.
-5. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
+1. **Trozos**: `chunkUnits = 60` unidades por trozo y
+   `streamRadius = 2` trozos vivos a cada lado del jugador: al volar
+   se generan los de delante y se sueltan los de atrás
+   (`Update()` → `EnsureChunks(focusX)`).
+2. **Perfil**: función pura de `x` (`ProfileHeight`) — anclas cada
+   `anchorSpacing = 1.12` unidades unidas en **recta** (el trazado
+   angular del terreno original) más detalle de Perlin continuo
+   (`detailFrequency = 0.255`; `detailAmount` en la escena vale 1).
+   La altura de cada ancla sale de `AnchorHeight(i)`, determinista
+   por índice y semilla, así que **cualquier trozo calcula lo mismo y
+   empalman sin costura**.
+3. **Semilla**: mapa **fijo** por defecto (`DefaultMapSeed`), así que
+   todas las partidas ocurren en el mismo mundo. `randomizeEachRun`
+   (Inspector) recupera el terreno distinto en cada arranque y
+   `randomSeed` ≠ 0 permite elegir otra semilla concreta.
+4. **Zonas de aterrizaje**: `padsPerChunk = 2` (3 en el trozo de
+   salida, con la zona central reservada como base segura). **Cuanto
+   más lejos del origen, mayor el multiplicador** y más estrecha la
+   plataforma — así el riesgo paga.
+5. **Suelo lunar** (`BakeChunk`): textura por trozo con el degradado
+   crema (`regolith*Color`), manchas (`cratersPerUnit`), motas
+   (`pebblesPerUnit`) y compactado bajo cada plataforma. La corteza
+   del borde es **apenas más clara que el regolito**: antes iba casi
+   a blanco y se leía como una franja blanca con corte seco contra el
+   cielo. Va en `sortingOrder = -1`, detrás de las plataformas.
+6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
    componente `LandingPad`).
-6. **Etiquetas**: un `TextMeshPro` "2X"…"5X" bajo cada plataforma.
-7. `GetHeightAt(worldX)` interpola la altura para el HUD.
+7. **Cuevas**: desactivadas (`cavesPerChunk = 0`) para quedarse con el
+   relieve del terreno original; subiendo ese valor en el Inspector
+   vuelven (techo, suelo, repisas).
+8. **Etiquetas**: un `TextMeshPro` con el multiplicador bajo cada
+   plataforma.
+9. `GetHeightAt(worldX)` interpola la altura para el HUD.
 
 > Todo objeto generado se llama `Generated_*` y `ClearGeneratedObjects`
 > lo borra antes de regenerar, así que se puede re-generar en caliente.
@@ -376,7 +435,7 @@ El script más grande (~640 líneas). Corre en `Awake()`:
 
 | Script | Qué hace |
 | --- | --- |
-| `CameraFollow.cs` | `LateUpdate` con `Vector3.Lerp` sigue al lander con offset Z −10 |
+| `CameraFollow.cs` | `LateUpdate` con `Vector3.Lerp` sigue al lander con offset Z −10; `lookDown` (1,2) mantiene el suelo en pantalla, `minCameraY`/`maxCameraY` acotan el recorrido |
 | `CircularText.cs` | `[ExecuteAlways]`: reparte un texto (p. ej. "BAKE NFT · …") en círculo con TMP y lo rota; reconstruye los hijos al cambiar el texto |
 | `CyberButtonHover.cs` | micro-animación de botones uGUI: escala y glow al pasar/pressionar el ratón (corutina de 0.12 s) |
 
@@ -1167,8 +1226,10 @@ Inspector. Terreno: campos de `TerrainGenerator` (semilla, nº de
 plataformas, anchos).
 
 **¿Cómo se reproduce una partida exacta?**
-Fijar `randomSeed` de `TerrainGenerator` a ≠ 0 (semilla fija) — con 0
-aleatoriza en cada arranque.
+El mapa ya es fijo (`DefaultMapSeed` en `TerrainGenerator`): cada
+arranque genera el mismo terreno. Para otro mundo concreto, pon
+`randomSeed` ≠ 0 en el Inspector; `randomizeEachRun` vuelve a
+aleatorizarlo.
 
 **¿Dónde están los logros y cómo se desbloquean?**
 Catálogo en la tabla `achievements` (backend), progreso en
