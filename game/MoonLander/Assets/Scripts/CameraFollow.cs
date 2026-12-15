@@ -8,8 +8,8 @@ public class CameraFollow : MonoBehaviour
     [SerializeField] private float cameraOffset = -10f;
     [Tooltip("La cámara mira un poco por debajo de la nave para que el suelo nunca se vaya de pantalla.")]
     [SerializeField] private float lookDown = 1.2f;
-    [Tooltip("La cámara nunca baja de aquí (para no perder el suelo).")]
-    [SerializeField] private float minCameraY = -2f;
+    [Tooltip("La cámara nunca baja de aquí (para no perder el suelo). Bajo para seguir al lander a los valles profundos.")]
+    [SerializeField] private float minCameraY = -9f;
     [Tooltip("La cámara nunca sube de aquí.")]
     [SerializeField] private float maxCameraY = 30f;
 

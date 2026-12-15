@@ -141,8 +141,13 @@ public class GameManager : MonoBehaviour
 
 		bool onPad = pad != null;
 
+		// Aterrizar vale en cualquier sitio: plataformas o terreno
+		// llano. Solo mandan los límites de velocidad e inclinación;
+		// sin plataforma no hay multiplicador (se usa 1) y el terreno
+		// no tiene centro que premiar.
+		int multiplier = onPad ? pad.ScoreMultiplier : 1;
+
 		bool success =
-			onPad &&
 			descentSpeed <= maxVerticalSpeed &&
 			horizontalSpeed <= maxHorizontalSpeed &&
 			angle <= maxLandingAngle;
@@ -181,7 +186,7 @@ public class GameManager : MonoBehaviour
 
 			int earnedPoints = Mathf.RoundToInt(
 				baseLandingPoints *
-				pad.ScoreMultiplier *
+				multiplier *
 				reward
 			);
 
@@ -197,7 +202,9 @@ public class GameManager : MonoBehaviour
 
 			ShowResult(
 				LandingTitle(quality),
-				$"+{earnedPoints} PTS · {pad.ScoreMultiplier}X MULTIPLIER",
+				onPad
+					? $"+{earnedPoints} PTS · {multiplier}X MULTIPLIER"
+					: $"+{earnedPoints} PTS · OPEN GROUND",
 				successColor
 			);
 		}
@@ -213,7 +220,7 @@ public class GameManager : MonoBehaviour
 		}
 		else
 		{
-			lander.PlayImpactBurst(contactPoint, 1f);
+			lander.PlayExplosion(contactPoint);
 
 			ShowResult(
 				"CRASH",
@@ -251,18 +258,19 @@ public class GameManager : MonoBehaviour
 		);
 
 		float softness = 1f - worst;
-		float centering = 1f;
 
-		if (pad != null && pad.HalfWidth > 0.01f)
-		{
-			float offset = pad.DistanceFromCenter(
-				ship.transform.position.x
-			);
+		// Sin plataforma no hay centro que premiar: la nota es solo
+		// lo suave que fue el contacto.
+		if (pad == null || pad.HalfWidth <= 0.01f)
+			return Mathf.Clamp01(softness);
 
-			centering = 1f - Mathf.Clamp01(
-				offset / (pad.HalfWidth * 1.05f)
-			);
-		}
+		float offset = pad.DistanceFromCenter(
+			ship.transform.position.x
+		);
+
+		float centering = 1f - Mathf.Clamp01(
+			offset / (pad.HalfWidth * 1.05f)
+		);
 
 		return Mathf.Clamp01(
 			softness * 0.72f + centering * 0.28f

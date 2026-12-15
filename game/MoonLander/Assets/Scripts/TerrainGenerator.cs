@@ -23,8 +23,8 @@ public class TerrainGenerator : MonoBehaviour
 	[SerializeField] private float anchorSpacing = 1.8f;
 	[Tooltip("Frecuencia del detalle de Perlin en x.")]
 	[SerializeField] private float detailFrequency = 0.255f;
-	[Tooltip("Altura del relieve: 1 = original, 0.45 = suelo más regular.")]
-	[SerializeField] private float reliefScale = 0.45f;
+	[Tooltip("Altura del relieve: 1 = original, 0.45 = suelo más regular. >1 = montañas altas.")]
+	[SerializeField] private float reliefScale = 0.85f;
 
     [Header("Landing zones")]
     [SerializeField] private int numberOfPads = 3;
@@ -50,7 +50,7 @@ public class TerrainGenerator : MonoBehaviour
     [Tooltip("Semilla fija del mapa. 0 = la semilla por defecto del juego.")]
     [SerializeField] private int randomSeed = 0;
     [Tooltip("Terreno distinto en cada partida, en vez del mapa fijo.")]
-    [SerializeField] private bool randomizeEachRun = false;
+    [SerializeField] private bool randomizeEachRun = true;
     [SerializeField] private bool disableOldTerrain = true;
 
     [Header("Suelo lunar")]
@@ -129,6 +129,7 @@ public class TerrainGenerator : MonoBehaviour
     private float noiseOffA;
     private float noiseOffB;
     private float noiseOffBound;
+    private float noiseOffAnchor;
 
     private void Awake()
     {
@@ -181,6 +182,7 @@ public class TerrainGenerator : MonoBehaviour
         noiseOffA = (float)random.NextDouble() * 1000f;
         noiseOffB = (float)random.NextDouble() * 1000f;
         noiseOffBound = (float)random.NextDouble() * 1000f;
+        noiseOffAnchor = (float)random.NextDouble() * 1000f;
 
         cachedLander = FindFirstObjectByType<LanderController>();
 
@@ -270,18 +272,28 @@ public class TerrainGenerator : MonoBehaviour
     }
 
     /**
-     * Altura de la ancla `index`: determinista (mismo índice, misma
-     * altura) para que los trozos coincidan aunque se generen en
-     * momentos distintos. `reliefScale` aplana el relieve para que el
-     * suelo sea más regular.
+     * Altura de la ancla `index`: ruido de Perlin CONTINUO sobre el
+     * índice (dos octavas). Al ser continuo, las anclas vecinas se
+     * parecen: no hay escalones ni picos imposibles entre muestras
+     * consecutivas, pero el perfil sigue siendo determinista (mismo
+     * índice + misma semilla = misma altura) y cualquier trozo
+     * calcula lo mismo.
      */
     private float AnchorHeight(int index)
     {
-        uint h = Hash((uint)index, 0x9E3779B9u, (uint)generationSeed);
-        float t = (h & 0xFFFFFFu) / 16777215f;
+        // Dos octavas: montaña grande (~3 anclas de período) + dientes
+        // medianos (~1 ancla). Ambas recortadas a -1..1.
+        float n1 = Mathf.PerlinNoise(noiseOffAnchor + index * 0.34f, 0.37f) - 0.5f;
+        float n2 = Mathf.PerlinNoise(noiseOffAnchor * 1.7f + index * 1.15f, 4.11f) - 0.5f;
+
+        float u = Mathf.Clamp((n1 * 2f) * 0.8f + (n2 * 2f) * 0.35f, -1f, 1f);
+
+        // Curva suave hacia los extremos: más contraste de relieve sin
+        // volver a los picos de una sola ancla.
+        float shaped = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 0.85f);
 
         return averageHeight * verticalScale +
-            (t * 2f - 1f) * heightVariation * verticalScale * reliefScale;
+            shaped * heightVariation * verticalScale * reliefScale;
     }
 
     private ChunkData BuildChunkData(int index)
@@ -359,8 +371,11 @@ public class TerrainGenerator : MonoBehaviour
             int mult = Mathf.Clamp(minimumMultiplier + distBonus + rng.Next(0, 3), minimumMultiplier, maximumMultiplier + distanceBonusMultiplier);
 
             // Tamaño dictado por el multiplicador: más mult = más pequeña.
+            // Suelo MUY estrecho a propósito: 0.3–1 unidades (el casco
+            // mide ~0.28), así que en las plataformas caras solo cabe
+            // aterrizar con puntería casi perfecta.
             float multT = Mathf.InverseLerp(minimumMultiplier, maximumMultiplier + distanceBonusMultiplier, mult);
-            float padWidth = Mathf.Lerp(2.6f, 0.6f, multT);
+            float padWidth = Mathf.Lerp(1f, 0.35f, multT);
             // Pequeña variación para que no sean todas iguales.
             padWidth *= Mathf.Lerp(0.9f, 1.1f, (float)rng.NextDouble());
             float half = padWidth * 0.5f;
@@ -399,18 +414,31 @@ public class TerrainGenerator : MonoBehaviour
 
         // Zona de salida amable en el origen: valle llano y despejado
         // para que la nave no aparezca dentro de una montaña.
-        if (data.xMin <= 0f && data.xMax >= 0f)
+        // IMPORTANTE: el aplanaado se aplica en TODOS los trozos que
+        // tocan [-18, 18] (no solo el que contiene el 0): antes la
+        // mitad izquierda (trozo -1) se quedaba sin tocar y en x = 0
+        // había un corte vertical entre el terreno crudo y el valle.
+        if (data.xMin < 18f && data.xMax > -18f)
         {
             float spawnY = averageHeight * verticalScale;
             for (int i = 0; i < n; i++)
             {
                 float ax = Mathf.Abs(points[i].x);
                 if (ax > 18f) continue;
+                // Mezcla puramente suave: 1 dentro de |x| <= 8 (todo
+                // llano), 0 en |x| >= 18 (terreno crudo). El antiguo
+                // suelo de 0.55 en el factor daba un salto seco justo
+                // en el borde de los 18.
                 float f = 1f - Mathf.SmoothStep(8f, 18f, ax);
-                // Aplana por completo el centro y suaviza la transición.
-                float target = spawnY;
-                points[i].y = Mathf.Lerp(points[i].y, target, Mathf.Max(0.55f, f));
+                points[i].y = Mathf.Lerp(points[i].y, spawnY, f);
             }
+        }
+
+        // Base de aterrizaje garantizada en el origen (solo en el
+        // trozo que lo contiene: así no salen dos bases gemelas).
+        if (data.xMin <= 0f && data.xMax >= 0f)
+        {
+            float spawnY = averageHeight * verticalScale;
 
             // Base de aterrizaje garantizada en el origen (si no hay ya).
             bool hasSpawnPad = false;
@@ -421,7 +449,7 @@ public class TerrainGenerator : MonoBehaviour
             if (!hasSpawnPad)
             {
                 // Base segura de salida: multiplicador 1 = la más grande.
-                float padW = 2.6f;
+                float padW = 1.7f;
                 int padSegments = Mathf.Max(2, Mathf.CeilToInt(padW / data.dx));
                 int centerIndex = Mathf.Clamp(Mathf.RoundToInt((0f - data.xMin) / data.dx), padSegments, n - padSegments - 1);
                 int start = centerIndex - padSegments / 2;

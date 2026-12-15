@@ -50,7 +50,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.26";
+const GAME_BUILD_VERSION = "1.2.30";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía

@@ -1570,9 +1570,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5588f3aba56a7eb41bacc308949ca4c4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
-  maxVerticalSpeed: 2.5
-  maxHorizontalSpeed: 1.5
-  maxLandingAngle: 10
+  maxVerticalSpeed: 2
+  maxHorizontalSpeed: 1.1
+  maxLandingAngle: 7
   baseLandingPoints: 1000
   pointsText: {fileID: 88843296}
   resultText: {fileID: 1244618866}
@@ -1889,8 +1889,8 @@ MonoBehaviour:
   sampleCount: 200
   controlPointCount: 13
   averageHeight: -2.2
-  heightVariation: 2.5
-  detailAmount: 1
+  heightVariation: 6
+  detailAmount: 1.4
   numberOfPads: 3
   minimumPadWidthFraction: 0.018
   widePadWidthFraction: 0.055

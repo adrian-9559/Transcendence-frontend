@@ -165,6 +165,13 @@ public class LanderController : MonoBehaviour
             effects.PlayImpactBurst(contactPoint, severity);
     }
 
+    /** Explosión completa del casco (crash): fogonazo, onda y escombros. */
+    public void PlayExplosion(Vector2 contactPoint)
+    {
+        if (effects != null)
+            effects.PlayExplosion(contactPoint);
+    }
+
 	private void OnCollisionEnter2D(Collision2D collision)
 	{
 		if (!controlsEnabled)
@@ -208,7 +215,7 @@ public class LanderController : MonoBehaviour
 		else
 		{
 			if (effects != null)
-				effects.PlayImpactBurst(contactPoint, 1f);
+				effects.PlayExplosion(contactPoint);
 
 			Freeze();
 		}

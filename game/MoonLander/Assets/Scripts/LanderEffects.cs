@@ -31,11 +31,14 @@ public class LanderEffects : MonoBehaviour
         new Color(0.83f, 0.8f, 0.72f, 0.55f);
 
     private const int MaxSparks = 28;
+    private const int MaxDebris = 14;
     // El polvo baja del orden de la nave: así el suelo lo tapa al
     // nacer y el casco queda por delante de la nube (z más cercana).
     private const int SortingDust = 0;
     private const int SortingFlame = 3;
     private const int SortingSparks = 4;
+    private const int SortingDebris = 5;
+    private const int SortingShockwave = 6;
 
     private LanderController lander;
     private TerrainGenerator terrain;
@@ -60,10 +63,23 @@ public class LanderEffects : MonoBehaviour
 
     private FX[] dust;
     private FX[] sparks;
+    private FX[] debris;
     private float dustAccumulator;
     private float sparkAccumulator;
     private bool landed;
     private bool initialized;
+
+    // Animación de explosión: fogonazo + onda de choque que crece y
+    // se desvanece. Se actualiza a mano en Update (sin corutinas).
+    private SpriteRenderer explosionFlash;
+    private SpriteRenderer shockwave;
+    private Sprite chunkSprite;
+    private Sprite shockwaveSprite;
+    private float explosionFlashTime;
+    private float shockwaveTime;
+    private Vector2 explosionCenter;
+    private const float ExplosionFlashDuration = 0.3f;
+    private const float ShockwaveDuration = 0.5f;
 
     /**
      * Partícula ligera: un SpriteRenderer reutilizado del pool. Se
@@ -82,6 +98,7 @@ public class LanderEffects : MonoBehaviour
         public float drag;
         public float gravity;
         public float rotation;
+        public float spin; // grados/segundo (escombros que giran)
         public Color color;
         public bool active;
     }
@@ -128,6 +145,8 @@ public class LanderEffects : MonoBehaviour
         UpdateDust(dt);
         UpdatePool(dust, dt);
         UpdatePool(sparks, dt);
+        UpdatePool(debris, dt);
+        UpdateExplosion(dt);
     }
 
     /* ─────────────────────────── Motor ─────────────────────────── */
@@ -561,6 +580,209 @@ public class LanderEffects : MonoBehaviour
         }
     }
 
+    /**
+     * Explosión del casco al estrellarse: fogonazo que crece y se
+     * apaga, onda de choque expansiva, bola de fuego, chispas y
+     * escombros del casco saliendo despedidos girando. Oculta la
+     * nave (el casco ya no existe) para que la animación sea la
+     * protagonista.
+     */
+    public void PlayExplosion(Vector2 contactPoint)
+    {
+        if (!initialized)
+            return;
+
+        landed = true;
+        explosionCenter = contactPoint;
+
+        // El casco desaparece: solo queda la explosión.
+        if (hull != null)
+            hull.enabled = false;
+
+        // Se apaga la llama al instante.
+        ignition = 0f;
+        if (flameOuter != null) flameOuter.enabled = false;
+        if (flameCore != null) flameCore.enabled = false;
+        if (flameGlow != null) flameGlow.enabled = false;
+
+        // Fogonazo y onda de choque.
+        explosionFlashTime = ExplosionFlashDuration;
+        shockwaveTime = ShockwaveDuration;
+
+        explosionFlash.enabled = true;
+        shockwave.enabled = true;
+
+        // Nube de impacto + chispas: la rutina de siempre a severidad
+        // máxima, con más puffs para que la bola de fuego llene.
+        int firePuffs = 30;
+        for (int i = 0; i < firePuffs; i++)
+        {
+            FX puff = GetFree(dust);
+            if (puff == null)
+                break;
+
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            Vector2 direction = new Vector2(
+                Mathf.Cos(angle),
+                Mathf.Sin(angle)
+            );
+
+            puff.active = true;
+            puff.position = contactPoint + direction * Random.Range(0f, 0.35f);
+            puff.velocity = direction * Random.Range(1.4f, 3.4f)
+                + Vector2.up * Random.Range(0.6f, 1.8f);
+
+            puff.life = 0f;
+            puff.lifetime = Random.Range(0.35f, 0.8f);
+            puff.startSize = Random.Range(0.12f, 0.26f);
+            puff.growth = Random.Range(0.3f, 0.7f);
+            puff.drag = 2.2f;
+            puff.gravity = 0.8f;
+            puff.rotation = Random.Range(0f, 360f);
+            puff.spin = Random.Range(-90f, 90f);
+
+            // Fuego: amarillo en el centro, naranja fuera.
+            puff.color = Color.Lerp(
+                new Color(1f, 0.85f, 0.4f, 0.95f),
+                new Color(1f, 0.3f, 0.06f, 0.9f),
+                Random.value
+            );
+
+            puff.view.enabled = true;
+        }
+
+        // Chispas: rápidas y con gravedad, salen en abanico.
+        for (int i = 0; i < 22; i++)
+        {
+            FX spark = GetFree(sparks);
+            if (spark == null)
+                break;
+
+            spark.active = true;
+            spark.position = contactPoint;
+            spark.velocity = new Vector2(
+                Random.Range(-3.4f, 3.4f),
+                Random.Range(0.6f, 3.6f)
+            );
+            spark.life = 0f;
+            spark.lifetime = Random.Range(0.3f, 0.7f);
+            spark.startSize = Random.Range(0.02f, 0.06f);
+            spark.growth = -0.01f;
+            spark.drag = 0.5f;
+            spark.gravity = 4f;
+            spark.rotation = Random.Range(0f, 360f);
+            spark.spin = Random.Range(-540f, 540f);
+            spark.color = new Color(
+                1f,
+                Random.Range(0.55f, 0.9f),
+                0.25f,
+                1f
+            );
+            spark.view.enabled = true;
+        }
+
+        // Escombros del casco: trozos que giran, rebotan y se apagan.
+        Color hullLight = new Color(0.92f, 0.9f, 0.85f, 1f);
+        Color hullDark = new Color(0.45f, 0.44f, 0.42f, 1f);
+
+        for (int i = 0; i < MaxDebris; i++)
+        {
+            FX chunk = GetFree(debris);
+            if (chunk == null)
+                break;
+
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            Vector2 direction = new Vector2(
+                Mathf.Cos(angle),
+                Mathf.Sin(angle)
+            );
+
+            chunk.active = true;
+            chunk.position = contactPoint + direction * Random.Range(0f, 0.2f);
+            chunk.velocity = direction * Random.Range(1.2f, 3.2f)
+                + Vector2.up * Random.Range(1f, 2.6f);
+
+            chunk.life = 0f;
+            chunk.lifetime = Random.Range(0.9f, 1.7f);
+            chunk.startSize = Random.Range(0.05f, 0.12f);
+            chunk.growth = -0.02f;
+            chunk.drag = 0.9f;
+            chunk.gravity = 5.5f;
+            chunk.rotation = Random.Range(0f, 360f);
+            chunk.spin = Random.Range(-620f, 620f);
+
+            // Mitad casco claro, mitad oscuro; algunos ardiendo.
+            if (i % 3 == 0)
+                chunk.color = new Color(1f, 0.55f, 0.18f, 1f);
+            else
+                chunk.color = Random.value > 0.5f ? hullLight : hullDark;
+
+            chunk.view.enabled = true;
+        }
+
+        // Polvo de regolito levantado por el golpe.
+        PlayImpactBurst(contactPoint, 1f);
+    }
+
+    /** Fogonazo + onda de choque: crecen y se desvanecen. */
+    private void UpdateExplosion(float dt)
+    {
+        if (explosionFlashTime > 0f)
+        {
+            explosionFlashTime -= dt;
+
+            float t = 1f - Mathf.Clamp01(
+                explosionFlashTime / ExplosionFlashDuration
+            );
+
+            // Crece rápido y se apaga con caída cuadrática.
+            float size = Mathf.Lerp(0.4f, 3.2f, Mathf.Sqrt(t));
+            float alpha = (1f - t) * (1f - t);
+
+            explosionFlash.transform.position = new Vector3(
+                explosionCenter.x,
+                explosionCenter.y,
+                -0.12f
+            );
+            explosionFlash.transform.localScale = new Vector3(size, size, 1f);
+
+            Color flashColor = Color.Lerp(
+                new Color(1f, 1f, 0.95f, 1f),
+                new Color(1f, 0.6f, 0.2f, 1f),
+                t
+            );
+            flashColor.a = alpha * 0.95f;
+            explosionFlash.color = flashColor;
+
+            if (explosionFlashTime <= 0f)
+                explosionFlash.enabled = false;
+        }
+
+        if (shockwaveTime > 0f)
+        {
+            shockwaveTime -= dt;
+
+            float t = 1f - Mathf.Clamp01(
+                shockwaveTime / ShockwaveDuration
+            );
+
+            // Anillo que se expande a velocidad decreciente.
+            float size = Mathf.Lerp(0.6f, 5f, 1f - (1f - t) * (1f - t));
+            float alpha = (1f - t) * 0.7f;
+
+            shockwave.transform.position = new Vector3(
+                explosionCenter.x,
+                explosionCenter.y,
+                -0.13f
+            );
+            shockwave.transform.localScale = new Vector3(size, size, 1f);
+            shockwave.color = new Color(1f, 0.92f, 0.8f, alpha);
+
+            if (shockwaveTime <= 0f)
+                shockwave.enabled = false;
+        }
+    }
+
     private float GroundHeight(float x)
     {
         if (terrain != null)
@@ -600,6 +822,21 @@ public class LanderEffects : MonoBehaviour
                 )
             };
         }
+
+        // Escombros del casco: trozos que salen despedidos girando.
+        debris = new FX[MaxDebris];
+
+        for (int i = 0; i < debris.Length; i++)
+        {
+            debris[i] = new FX
+            {
+                view = CreateFxRenderer(
+                    "Generated_Debris_" + i,
+                    chunkSprite,
+                    SortingDebris
+                )
+            };
+        }
     }
 
     private void UpdatePool(FX[] pool, float dt)
@@ -625,6 +862,7 @@ public class LanderEffects : MonoBehaviour
             fx.velocity /= 1f + fx.drag * dt;
             fx.velocity.y -= fx.gravity * dt;
             fx.position += fx.velocity * dt;
+            fx.rotation += fx.spin * dt;
 
             float size = Mathf.Max(
                 0.004f,
@@ -672,6 +910,8 @@ public class LanderEffects : MonoBehaviour
     {
         softSprite = CreateSoftSprite(64);
         flameSprite = CreateFlameSprite(64, 128);
+        chunkSprite = CreateChunkSprite(32);
+        shockwaveSprite = CreateShockwaveSprite(96);
 
         Shader shader = Shader.Find(
             "Universal Render Pipeline/2D/Sprite-Unlit-Default"
@@ -723,6 +963,18 @@ public class LanderEffects : MonoBehaviour
             "Generated_IgnitionFlash",
             softSprite,
             SortingFlame + 2
+        );
+
+        explosionFlash = CreateFxRenderer(
+            "Generated_ExplosionFlash",
+            softSprite,
+            SortingShockwave + 1
+        );
+
+        shockwave = CreateFxRenderer(
+            "Generated_Shockwave",
+            shockwaveSprite != null ? shockwaveSprite : softSprite,
+            SortingShockwave
         );
 
         GameObject lightObject = new GameObject(
@@ -846,6 +1098,127 @@ public class LanderEffects : MonoBehaviour
     }
 
     /**
+     * Trozo de casco: rectángulo irregular con borde astillado y un
+     * par de remaches. Pequeño en pantalla; el giro lo aporta `spin`.
+     */
+    private static Sprite CreateChunkSprite(int size)
+    {
+        Texture2D texture = new Texture2D(
+            size,
+            size,
+            TextureFormat.RGBA32,
+            false
+        );
+
+        texture.name = "Generated_DebrisChunkTexture";
+        texture.filterMode = FilterMode.Bilinear;
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        Color32[] pixels = new Color32[size * size];
+        float center = (size - 1) * 0.5f;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x - center) / center;
+                float ny = (y - center) / center;
+
+                // Borde astillado: el radio del trozo varía con el
+                // ángulo (ruido barato por cuadrante) para que no sea
+                // un cuadrado puro.
+                float angle = Mathf.Atan2(ny, nx);
+                float jag = 0.72f + 0.28f * Mathf.PerlinNoise(
+                    Mathf.Cos(angle) * 2.3f + 7f,
+                    Mathf.Sin(angle) * 2.3f + 3f
+                );
+
+                float distance = Mathf.Sqrt(nx * nx + ny * ny);
+                bool inside = distance <= jag;
+
+                // Remache claro arriba-izquierda.
+                bool rivet = nx > -0.35f && nx < -0.1f &&
+                             ny > 0.1f && ny < 0.35f;
+
+                pixels[y * size + x] = inside
+                    ? (rivet
+                        ? new Color32(235, 235, 230, 255)
+                        : new Color32(255, 255, 255, 255))
+                    : new Color32(255, 255, 255, 0);
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, false);
+
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
+            0,
+            SpriteMeshType.FullRect
+        );
+    }
+
+    /**
+     * Anillo de onda de choque: banda circular suave (se desvanece
+     * hacia dentro y hacia afuera) para la explosión.
+     */
+    private static Sprite CreateShockwaveSprite(int size)
+    {
+        Texture2D texture = new Texture2D(
+            size,
+            size,
+            TextureFormat.RGBA32,
+            false
+        );
+
+        texture.name = "Generated_ShockwaveTexture";
+        texture.filterMode = FilterMode.Bilinear;
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        Color32[] pixels = new Color32[size * size];
+        float center = (size - 1) * 0.5f;
+        const float ringRadius = 0.82f;
+        const float ringWidth = 0.14f;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - center) / center;
+                float dy = (y - center) / center;
+                float distance = Mathf.Sqrt(dx * dx + dy * dy);
+
+                // Banda con caída suave a ambos lados.
+                float band = 1f - Mathf.Abs(distance - ringRadius) / ringWidth;
+                float alpha = Mathf.Clamp01(band);
+                alpha = alpha * alpha * (3f - 2f * alpha);
+
+                pixels[y * size + x] = new Color32(
+                    255,
+                    255,
+                    255,
+                    (byte)Mathf.RoundToInt(alpha * 255f)
+                );
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, false);
+
+        return Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            size,
+            0,
+            SpriteMeshType.FullRect
+        );
+    }
+
+    /**
      * Llama en forma de lengua: ancha y opaca en la boquilla (arriba)
      * y afilada abajo, con vetas verticales para que el fuego no sea
      * una mancha plana. El pivote está arriba para colgarla del motor.
@@ -935,6 +1308,8 @@ public class LanderEffects : MonoBehaviour
 
         DestroyRuntimeSprite(softSprite);
         DestroyRuntimeSprite(flameSprite);
+        DestroyRuntimeSprite(chunkSprite);
+        DestroyRuntimeSprite(shockwaveSprite);
     }
 
     private static void DestroyRuntimeSprite(Sprite sprite)
