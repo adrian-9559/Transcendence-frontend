@@ -132,6 +132,79 @@
     filter 0.4s ease;
 }
 
+/* Las naves flotan y encienden la llama solo sobre la tarjeta
+   apuntada (hover), con foco o elegida: en reposo, quietas y
+   sin llama. */
+.mode-card:hover .mode-race-lead,
+.mode-card:hover .mode-race-rival,
+.mode-card:hover .mode-single,
+.mode-card:focus-visible .mode-race-lead,
+.mode-card:focus-visible .mode-race-rival,
+.mode-card:focus-visible .mode-single,
+.mode-card[data-state="selected"] .mode-race-lead,
+.mode-card[data-state="selected"] .mode-race-rival,
+.mode-card[data-state="selected"] .mode-single {
+  animation: mode-hover 2.6s ease-in-out infinite;
+}
+
+.mode-card:hover .mode-race-rival,
+.mode-card:focus-visible .mode-race-rival,
+.mode-card[data-state="selected"] .mode-race-rival {
+  animation-delay: -1.2s;
+}
+
+/* llama de propulsión bajo cada nave: apagada en reposo */
+.mode-thrust {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 50%;
+  translate: -50% 0;
+  width: 42%;
+  height: 1rem;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.mode-card:hover .mode-thrust,
+.mode-card:focus-visible .mode-thrust,
+.mode-card[data-state="selected"] .mode-thrust {
+  opacity: 1;
+}
+
+.mode-card:hover .mode-thrust svg,
+.mode-card:focus-visible .mode-thrust svg,
+.mode-card[data-state="selected"] .mode-thrust svg {
+  animation: mode-thrust-flick 0.45s ease-in-out infinite alternate;
+  transform-origin: top center;
+}
+
+.mode-card:hover .mode-race-rival .mode-thrust svg,
+.mode-card:focus-visible .mode-race-rival .mode-thrust svg,
+.mode-card[data-state="selected"] .mode-race-rival .mode-thrust svg {
+  animation-delay: -0.22s;
+}
+
+@keyframes mode-thrust-flick {
+  from {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleY(0.65);
+    opacity: 0.6;
+  }
+}
+
+@keyframes mode-hover {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+
 .mode-title {
   transition:
     color 0.35s ease,
@@ -206,6 +279,15 @@
   .mode-play {
     transition: none;
   }
+
+  .mode-race-lead,
+  .mode-race-rival {
+    animation: none;
+  }
+
+  .mode-thrust svg {
+    animation: none;
+  }
 }
 
 /* Interruptor de "reducir movimiento" de la página de ajustes. Combina con la
@@ -221,4 +303,10 @@ html[data-motion="reduced"] .blink {
 html[data-motion="reduced"] .mode-card,
 html[data-motion="reduced"] .mode-play {
   transition: none;
+}
+
+html[data-motion="reduced"] .mode-race-lead,
+html[data-motion="reduced"] .mode-race-rival,
+html[data-motion="reduced"] .mode-thrust svg {
+  animation: none;
 }
