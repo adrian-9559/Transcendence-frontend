@@ -425,18 +425,33 @@ public class TerrainGenerator : MonoBehaviour
             {
                 float ax = Mathf.Abs(points[i].x);
                 if (ax > 18f) continue;
-                // Mezcla puramente suave: 1 dentro de |x| <= 8 (todo
-                // llano), 0 en |x| >= 18 (terreno crudo). El antiguo
-                // suelo de 0.55 en el factor daba un salto seco justo
-                // en el borde de los 18.
-                float f = 1f - Mathf.SmoothStep(8f, 18f, ax);
-                points[i].y = Mathf.Lerp(points[i].y, spawnY, f);
+
+                /* Mezcla suave: 1 dentro de |x| <= 8 (todo llano), 0
+                   en |x| >= 18 (terreno crudo).
+
+                   OJO con `Mathf.SmoothStep(from, to, value)`: NO
+                   normaliza `value` de [from, to] a [0,1] — lo recorta
+                   a [0,1] y devuelve un valor ENTRE from y to. Llamarlo
+                   como `SmoothStep(8, 18, ax)` devolvía 8..18, así que
+                   `1 - …` salía NEGATIVO (−7..−17) y el terreno se
+                   EXTRAPOLABA 18× en vez de aplanarse: era el corte en
+                   V que se veía justo en el centro. Hay que
+                   normalizar a mano. */
+                float t = Mathf.Clamp01((ax - 8f) / 10f);
+                float s = t * t * (3f - 2f * t);
+                points[i].y = Mathf.Lerp(points[i].y, spawnY, 1f - s);
             }
         }
 
-        // Base de aterrizaje garantizada en el origen (solo en el
-        // trozo que lo contiene: así no salen dos bases gemelas).
-        if (data.xMin <= 0f && data.xMax >= 0f)
+        // Base de aterrizaje garantizada en el origen: SOLO en el
+        // trozo que empieza en x = 0. Antes la condición era inclusiva
+        // en los dos lados (`xMin <= 0 && xMax >= 0`) y los DOS
+        // trozos que tocan el 0 creaban su propia base, cada uno con
+        // el centro recortado hacia su lado: salían dos bases "1X"
+        // gemelas con un escalón justo en el centro. El tramo llano ya
+        // está a spawnY (lo dejó el aplanaado de arriba), así que aquí
+        // solo se delimita el pad desde x = 0.
+        if (data.xMin <= 0f && data.xMax > 0f)
         {
             float spawnY = averageHeight * verticalScale;
 
@@ -451,20 +466,12 @@ public class TerrainGenerator : MonoBehaviour
                 // Base segura de salida: multiplicador 1 = la más grande.
                 float padW = 1.7f;
                 int padSegments = Mathf.Max(2, Mathf.CeilToInt(padW / data.dx));
-                int centerIndex = Mathf.Clamp(Mathf.RoundToInt((0f - data.xMin) / data.dx), padSegments, n - padSegments - 1);
-                int start = centerIndex - padSegments / 2;
-                int end = start + padSegments;
+                int start = 0;
+                int end = Mathf.Min(padSegments, n - 1);
+
                 for (int j = start; j <= end; j++)
                     points[j].y = spawnY;
-                int blend = Mathf.Max(4, padSegments);
-                for (int k = 1; k <= blend; k++)
-                {
-                    float f = 1f - (float)k / (blend + 1f);
-                    float smooth = f * f * (3f - 2f * f);
-                    int li = start - k, ri = end + k;
-                    if (li >= 0) points[li].y = Mathf.Lerp(points[li].y, spawnY, smooth);
-                    if (ri < n) points[ri].y = Mathf.Lerp(points[ri].y, spawnY, smooth);
-                }
+
                 PadData pad = new PadData();
                 pad.x0 = points[start].x;
                 pad.x1 = points[end].x;
