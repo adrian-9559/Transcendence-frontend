@@ -102,11 +102,18 @@ export function ControlsPanel({
 
   return (
     <div className="space-y-4">
-      {/* Solo con pantalla táctil: los botones en pantalla salen
-          siempre ahí (sin ellos no se podría jugar) y nunca en un
-          ordenador, así que lo único que se elige es cómo son. */}
-      {isTouchDevice && (
-        <div className="divide-y divide-vector-line border-y border-vector-line">
+      {/* Una sola lista, con una raya entre fila y fila. Arriba, raya
+          solo en la pausa: en ajustes ya la pone la cabecera de la
+          sección y saldrían dos seguidas. */}
+      <div
+        className={`divide-y divide-vector-line border-b border-vector-line ${
+          onBack ? "border-t" : ""
+        }`}
+      >
+        {/* Solo con pantalla táctil: los botones en pantalla salen
+            siempre ahí (sin ellos no se podría jugar) y nunca en un
+            ordenador, así que lo único que se elige es cómo son. */}
+        {isTouchDevice && (
           <Row label="TOUCH LAYOUT" hint="BUTTONS OR STICK">
             {TOUCH_LAYOUTS.map(([value, label]) => (
               <button
@@ -121,17 +128,7 @@ export function ControlsPanel({
               </button>
             ))}
           </Row>
-        </div>
-      )}
-
-      <div className="text-center">
-        <p className="hud text-vector">KEY BINDINGS</p>
-        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-          REMAP YOUR CONTROLS
-        </p>
-      </div>
-
-      <div className="divide-y divide-vector-line border-y border-vector-line">
+        )}
         {BINDING_ROWS.map(({ action, label, hint }) => (
           <Row key={action} label={label} hint={hint}>
             {bindings[action].map((code, index) => {
