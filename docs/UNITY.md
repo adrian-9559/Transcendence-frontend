@@ -607,7 +607,7 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
 | `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros); con el `matchId` y el `outcome` de `match-result` la web apunta cómo acabó (`PATCH /api/matches/:id/outcome`, `success` → `landed`) para el historial del perfil |
 | `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los indicadores + marca `telemetryLive` |
-| `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | invitado: modal con GUEST — SCORE NOT SAVED; con sesión caducada: `router.push("/signin?next=/game")` |
+| `moonlander:auth-required` (sin detail) | con un 401 (sesión caducada a mitad de partida; el invitado no llega a mandar nada) | con sesión caducada: `router.push("/signin?next=/game")` |
 
 `telemetryLive` (desde la build 1.2.38): `createUnityInstance`
 resuelve —`ready`— y la escena tarda unos segundos más en arrancar.
@@ -628,8 +628,13 @@ en `docs/img/13-loading.png`.
 
 Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
 y Unity usa su panel uGUI de respaldo. `/game` no es ruta privada: el
-invitado juega, Unity recibe el `401` al guardar y la web lo da por
-bueno (la partida no se guarda, no se le echa).
+invitado juega y la partida no se manda: mientras el juego está
+montado, `unity-game.tsx` envuelve el `fetch` de la página (Unity
+hace sus peticiones con él) y, sin sesión, contesta el
+`POST /api/matches` con un 200 vacío sin que salga nada a la red. Así
+no hay 401 ni errores en la consola; la web apunta la partida en el
+navegador (`lib/guest-matches.ts`) y el modal dice GUEST — SCORE NOT
+SAVED.
 
 ---
 

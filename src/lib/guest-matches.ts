@@ -3,8 +3,9 @@ import type { LeaderboardPeriod } from "@/lib/leaderboard";
 /**
  * Las partidas del invitado (PLAY AS GUEST), guardadas en el navegador.
  *
- * Sin sesión el backend no guarda nada (el `POST /api/matches` da 401),
- * así que la web apunta aquí cada resultado que le manda Unity para que
+ * Sin sesión la partida no se manda al backend (la web no deja salir el
+ * `POST /api/matches` del invitado, ver `unity-game.tsx`), así que la
+ * web apunta aquí cada resultado que le manda Unity para que
  * el ranking pueda poner al invitado en su sitio y animarle a entrar.
  *
  * `sessionStorage` y no `localStorage`, a propósito: dura lo que la

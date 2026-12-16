@@ -92,6 +92,25 @@ const GAME_BUILD_VERSION = "1.2.39";
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
 
+/** ¿Es el `POST /api/matches` con el que Unity guarda la partida? */
+function isMatchPost(input: RequestInfo | URL, init?: RequestInit): boolean {
+  const method = (
+    init?.method ?? (input instanceof Request ? input.method : "GET")
+  ).toUpperCase();
+  if (method !== "POST") return false;
+  const raw =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  try {
+    return new URL(raw, window.location.href).pathname === "/api/matches";
+  } catch {
+    return false;
+  }
+}
+
 export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const instanceRef = useRef<UnityInstance | null>(null);
@@ -117,11 +136,46 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     signedInRef.current = isSignedIn;
   }, [isSignedIn]);
 
-  /* Sin sesión Unity recibe un 401 al guardar y avisa con
-     `auth-required`. Para el invitado eso es lo normal: el modal dice
-     que no se ha guardado y ofrece entrar, sin echarle de la partida.
-     Solo si había sesión (caducó a mitad de partida) se manda al
-     login, guardando `/game` para volver después. */
+  /* El invitado no manda la partida al servidor: sin sesión el
+     `POST /api/matches` solo puede dar 401, y ese 401 deja dos errores
+     en la consola (el del navegador y el `Debug.LogError` de Unity).
+     Unity hace sus peticiones con el `fetch` de la página (lo llama el
+     loader, `fetchWithProgress`), así que mientras el juego está
+     montado ese `fetch` se envuelve: si no hay sesión, el POST de la
+     partida se contesta aquí mismo con un 200 vacío y no sale nada a
+     la red. Unity lo toma por "enviado" (sin `match`, no avisa de
+     nada) y la web ya apunta la partida del invitado en el navegador
+     (`recordGuestMatch`). Con sesión todo va como siempre. */
+  useEffect(() => {
+    const realFetch = window.fetch;
+    const guardedFetch: typeof window.fetch = (input, init) => {
+      if (!signedInRef.current && isMatchPost(input, init)) {
+        return Promise.resolve(
+          new Response("{}", {
+            status: 200,
+            /* Con Content-Length: sin él, el loader de Unity avisa en
+               la consola ("served without Content-Length"). */
+            headers: {
+              "Content-Type": "application/json",
+              "Content-Length": "2",
+            },
+          }),
+        );
+      }
+      return realFetch.call(window, input, init);
+    };
+    window.fetch = guardedFetch;
+    return () => {
+      if (window.fetch === guardedFetch) window.fetch = realFetch;
+    };
+  }, []);
+
+  /* `auth-required` llega cuando Unity recibe un 401 al guardar. El
+     invitado ya no lo provoca (su POST no sale, ver arriba), pero si
+     llegara se le trata igual: el modal dice que no se ha guardado y
+     ofrece entrar, sin echarle de la partida. Solo si había sesión
+     (caducó a mitad de partida) se manda al login, guardando `/game`
+     para volver después. */
   useEffect(() => {
     /* Cómo acabó la partida se apunta en el historial (ver
        `app/api/matches/[id]/outcome`). Unity manda por separado el id
@@ -185,8 +239,8 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               at: Date.now(),
             });
           }
-          /* El 401 puede llegar antes que el resultado: el invitado
-             sale ya como `guest` y no se queda en SYNCING… */
+          /* El invitado no espera ningún guardado: sale ya como
+             `guest` y no se queda en SYNCING… */
           setSync(signedInRef.current ? "saving" : "guest");
           setUnlocked([]);
           /* El menú de pausa no pinta nada encima del resultado. */
