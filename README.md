@@ -89,6 +89,12 @@ pantalla). La pausa es `Esc` y trae **CONTROLS**: rebind de teclas y
 también EXIT TO MENU. Es la pantalla completa del navegador; donde no
 existe (Safari de iPhone) el juego ocupa la ventana entera.
 
+Mientras la partida está en pantalla, la web apaga la selección de
+texto en toda la página: en móvil, los toques rápidos al propulsor no
+seleccionan indicadores ni el modal de resultado (y el menú de
+mantener pulsado de iOS y el destello al tocar también; los campos de
+texto, como el chat, siguen seleccionando con normalidad).
+
 Abajo, el **panel de instrumentos analógicos**: artificial horizon de
 orientación, altitud, caída y lateral (con zona roja en sus límites) y
 combustible, con placas grabadas bajo cada reloj. Los pintan los datos
@@ -123,7 +129,8 @@ contesta. Umbrales recalibrados a la escala real del juego el
 
 Nombre, avatar (forma + ojos), nivel (lo calcula el backend desde el
 `totalScore`), logros recientes y edición de perfil. El avatar también
-se usa en el ranking y el chat.
+se usa en el ranking y el chat, y el del header lleva el color propio
+del perfil (blanco en el tema MONO).
 
 ### Ranking (`/leaderboard`)
 
@@ -132,7 +139,9 @@ se usa en el ranking y el chat.
 Tabla con filtros de modo (`ALL / LANDING / RACE`), métrica, periodo
 (`ALL TIME / 24H / WEEK / MONTH`) y ámbito (`ALL PILOTS / FRIENDS`).
 Lee en vivo de las partidas guardadas (ruta propia
-`src/app/api/leaderboard/route.ts`).
+`src/app/api/leaderboard/route.ts`). Sin sesión también se ve uno a
+mismo en la tabla, con las partidas de la pestaña actual (no se
+guardan al cerrar).
 
 ### Ajustes (`/settings`)
 
