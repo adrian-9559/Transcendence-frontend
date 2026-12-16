@@ -46,6 +46,16 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Unity: copias y metadatos locales (nunca commitear)
+# _backups son duplicados de scripts: si entraran, Unity los compilaría
+# como clases repetidas y rompería la build. provenance.json es el
+# recibo de cada build y se regenera solo (se borra tras copiar).
+game/MoonLander/_backups/
+**/unity-build.provenance.json
+
+# editores
+.vscode/
+
 # agent browser-test artefacts
 .playwright-mcp/
 .serena/

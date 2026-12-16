@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -91,8 +91,30 @@ async function askServer(): Promise<AuthUser | null> {
   }
 }
 
+/**
+ * Las rutas que exigen sesión, espejo del `PRIVATE` del proxy.
+ *
+ * Se duplica la lista a propósito y no se importa: el proxy corre en el
+ * servidor y esto en el navegador, y una constante compartida obligaría
+ * a un módulo común entre los dos mundos por cuatro cadenas. Si se
+ * añade una ruta privada, hay que añadirla en los dos sitios.
+ *
+ * `/game` no está, igual que en el proxy: el invitado puede jugar.
+ */
+const PRIVATE_PATHS = [
+  "/profile",
+  "/chat",
+  "/friends",
+  "/achievements",
+];
+
+function isPrivatePath(pathname: string): boolean {
+  return PRIVATE_PATHS.some((route) => pathname.startsWith(route));
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const hint = useSessionHint();
 
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -110,16 +132,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser(confirmed);
       setStatus(confirmed ? "authenticated" : "unauthenticated");
-    });
-
-    return () => {
-      live = false;
       /* La cookie puede haber cambiado —un login, un logout— y la
          instantánea cacheada se relee para que el siguiente render ya
          diga la verdad. */
       invalidateHint();
+    });
+
+    return () => {
+      live = false;
     };
   }, [pathname]);
+
+  /* Volver a la pestaña con la sesión ya cerrada: sin esto, la página
+     abierta se quedaría pintando contenido privado hasta la siguiente
+     navegación, porque el proxy solo actúa al pedir una ruta. Al
+     hacerse visible el documento se vuelve a preguntar al servidor, y
+     si ya no hay sesión el efecto de abajo manda al login. */
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState !== "visible") return;
+
+      void askServer().then((confirmed) => {
+        setUser(confirmed);
+        setStatus(confirmed ? "authenticated" : "unauthenticated");
+        invalidateHint();
+      });
+    };
+
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, []);
+
+  /* Sin sesión confirmada no hay página privada que mirar: al login,
+     guardando dónde estaba para volver después, y nunca desde el
+     propio `/signin`, que es donde se aterriza. */
+  useEffect(() => {
+    if (status !== "unauthenticated") return;
+    if (!isPrivatePath(pathname)) return;
+
+    router.replace(`/signin?next=${encodeURIComponent(pathname)}`);
+  }, [status, pathname, router]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

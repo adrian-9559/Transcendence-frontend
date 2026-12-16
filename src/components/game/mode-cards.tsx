@@ -1,7 +1,7 @@
 "use client";
 
 import type { Mode } from "@/data/modes";
-import { Lander, Ridge, Stars } from "@/components/layout/vector-scene";
+import { Lander, Ridge, Stars, Thrust, WarpStars } from "@/components/layout/vector-scene";
 
 type ModeCardsProps = {
   modes: Mode[];
@@ -99,9 +99,30 @@ export function ModeCards({
 
             <div className="mode-scene pointer-events-none absolute inset-0 text-neon-soft">
               <Stars />
-              <div className="absolute right-8 top-[22%] h-14 w-12">
-                <Lander className="h-full w-full" />
-              </div>
+              {comingSoon ? (
+                <>
+                  <WarpStars />
+                  <div className="mode-race-lead absolute right-7 top-[24%] h-14 w-12">
+                    <Lander className="h-full w-full" />
+                    <div className="mode-thrust">
+                      <Thrust className="h-full w-full" />
+                    </div>
+                  </div>
+                  <div className="mode-race-rival absolute right-16 top-[17%] h-14 w-12 opacity-85">
+                    <Lander className="h-full w-full" />
+                    <div className="mode-thrust">
+                      <Thrust className="h-full w-full" />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="mode-single absolute right-8 top-[22%] h-14 w-12">
+                  <Lander className="h-full w-full" />
+                  <div className="mode-thrust">
+                    <Thrust className="h-full w-full" />
+                  </div>
+                </div>
+              )}
               <Ridge
                 variant={mode.variant}
                 className="absolute inset-x-0 bottom-0 h-1/2"

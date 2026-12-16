@@ -91,21 +91,53 @@ Los nueve logros del documento de diseño, copiados de
 
 ```sql
 insert into achievements (code, title, description, tiers, unit, scope, mode, metric) values
-('ACH-001', 'The Fast and the Furious',        'Alcanza una velocidad de 1000 / 1500 / 2000.',                                  '[1000,1500,2000]',      'U/S',      'global',  null,       'maxSpeed'),
-('ACH-002', 'Controlador aéreo',                'Mantén una velocidad media de 250 / 500 / 750 durante una partida en el modo aterrizaje.', '[250,500,750]',    'U/S',      'match',   'landing',  'avgSpeed'),
+('ACH-001', 'The Fast and the Furious',        'Alcanza una velocidad de 5 / 9 / 14.',                                          '[5,9,14]',               'U/S',      'global',  null,       'maxSpeed'),
+('ACH-002', 'Controlador aéreo',                'Mantén una velocidad media de 3 / 5 / 7 durante una partida en el modo aterrizaje.', '[3,5,7]',            'U/S',      'match',   'landing',  'avgSpeed'),
 ('ACH-003', 'Salvador de los dinosaurios',      'Destruye 10 / 35 / 80 asteroides durante una sola partida en el modo carrera.',   '[10,35,80]',             'AST',      'match',   'race',     'asteroidsDestroyed'),
-('ACH-004', 'Autoestopista galáctico',          'Recorre 10.000 / 50.000 / 100.000 km.',                                           '[10000,50000,100000]',   'KM',       'global',  null,       'distance'),
+('ACH-004', 'Autoestopista galáctico',          'Recorre 1.000 / 5.000 / 15.000 km.',                                           '[1000,5000,15000]',      'KM',       'global',  null,       'distance'),
 ('ACH-005', 'Taladro que perfora los cielos',   'Destruye 1000 / 5000 / 10000 toneladas del terreno.',                            '[1000,5000,10000]',      'T',        'global',  null,       'terrainTons'),
 ('ACH-006', 'Tocaorbitales',                    'Ataca al menos una vez a todos los jugadores de la partida.',                    '[1]',                   'MATCHES',  'match',   null,       'hitAllPlayers'),
 ('ACH-007', 'Machaca orbitales',                'Golpea a jugadores 100 / 500 / 1000 veces.',                                     '[100,500,1000]',         'HITS',     'global',  null,       'playerHits'),
-('ACH-008', 'Soy mejor que tú',                 'Logra una puntuación de 10.000 / 20.000 / 50.000.',                              '[10000,20000,50000]',    'PTS',      'match',   null,       'score'),
-('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 500.000 / 1.000.000 / 5.000.000.',              '[500000,1000000,5000000]','PTS',      'global',  null,       'totalScore')
+('ACH-008', 'Soy mejor que tú',                 'Logra una puntuación de 3.000 / 6.500 / 11.000.',                                '[3000,6500,11000]',      'PTS',      'match',   null,       'score'),
+('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 100.000 / 300.000 / 750.000.',                  '[100000,300000,750000]','PTS',      'global',  null,       'totalScore')
 on conflict (code) do nothing;
 ```
 
 **A partir de aquí, añadir un logro = un `INSERT`.** Ni frontend ni
 backend se despliegan: la web lo pinta la próxima vez que abra el
 perfil.
+
+#### Umbrales recalibrados el 16 de diciembre de 2026
+
+Los de arriba **no son los del documento de diseño original** (1000 /
+1500 / 2000 de velocidad…). Ese documento estaba escrito para otro
+juego: con la escala real de este —velocidades de 4 a 16 u/s, partidas
+de 5 a 150 de recorrido—, `ACH-001`, `ACH-002` y `ACH-004` eran
+**inalcanzables para siempre** y `ACH-008`/`ACH-009` solo en sus
+niveles I.
+
+Se recalaron midiendo partidas reales (bot que empuja 7 s y cae):
+
+| Logro | Métrica | Medido en partida | Umbrales nuevos |
+| --- | --- | --- | --- |
+| ACH-001 | `maxSpeed` | 4 sin empujar, **15.6** con 7 s de empuje | `[5, 9, 14]` |
+| ACH-002 | `avgSpeed` | 2.2 partida corta, **6.6** vuelo largo | `[3, 5, 7]` |
+| ACH-004 | `distance` | 5 partida corta, **150** vuelo largo (acumulado) | `[1000, 5000, 15000]` |
+| ACH-008 | `score` | tope teórico **13.500** = 1000 × mult 9 × 1.5 (una partida = un aterrizaje) | `[3000, 6500, 11000]` |
+| ACH-009 | `totalScore` | acumulado; alineado con `LEVEL_THRESHOLDS` (100k/300k/750k = niveles 2/3/4) | `[100000, 300000, 750000]` |
+
+`ACH-003`, `ACH-005`, `ACH-006` y `ACH-007` **no se tocan**: su
+problema no es el umbral sino la métrica —asteroides, destrucción de
+terreno y multiplayer no existen en el juego—, así que siguen a 0 hasta
+que esas mecánicas existan. Cambiarles el umbral no desbloquearía nada
+con la métrica siempre en 0.
+
+> **Ojo con `src/data/achievements.ts`**: ese archivo ya **no** es la
+> semilla de esta tabla (trae ocho logros con métricas distintas:
+> `first_touchdown`, `soft_landing`…). Es solo el respaldo que se pinta
+> si `GET /api/achievements` no responde, y está desfasado. La tabla
+> manda; si algún día se usa ese respaldo de verdad, hay que reescribirlo
+> con estas nueve filas.
 
 ---
 

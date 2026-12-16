@@ -2,8 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { modes } from "@/data/modes";
+import { useAuth } from "@/components/auth/auth-provider";
+import { recordGuestMatch } from "@/lib/guest-matches";
+import { GameInstruments } from "@/components/game/game-instruments";
+import { TouchControls, type TouchLayout } from "@/components/game/touch-controls";
 
 /* ── Unity WebGL player ────────────────────────────────────────
    Carga el build copiado en `public/unity/moonlander/Build/` con el
@@ -32,6 +37,30 @@ type UnityInstance = {
   SendMessage: (objectName: string, methodName: string, param: string) => void;
 };
 
+/* ── Resultado de la partida (puente Unity → web) ──────────────
+   Unity lo manda con `moonlander:match-result` al terminar (ver
+   `WebBridge.cs`); el guardado y los logros llegan aparte con
+   `moonlander:match-saved` y el 401 con `moonlander:auth-required`.
+   El modal se pinta aquí —con las clases de la app— para que salga
+   con el estilo y el color de tema del usuario. */
+type MatchOutcome = "success" | "hard" | "crash";
+
+type MatchResult = {
+  outcome: MatchOutcome;
+  title: string;
+  subtitle: string;
+  points: number;
+};
+
+type UnlockedTier = {
+  code: string;
+  tier: number;
+};
+
+/* `guest`: se juega sin sesión (PLAY AS GUEST). La partida no se
+   guarda y el modal lo dice, sin mandar al login. */
+type SyncState = "saving" | "saved" | "auth" | "guest" | "error";
+
 declare global {
   interface Window {
     createUnityInstance?: (
@@ -50,7 +79,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.1.2";
+const GAME_BUILD_VERSION = "1.2.39";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
@@ -129,9 +158,131 @@ function saveBindings(bindings: Bindings): void {
 export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const instanceRef = useRef<UnityInstance | null>(null);
+  const router = useRouter();
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /* Resultado de la partida: lo notifica Unity al terminar y el
+     modal lo pinta con el estilo de la app (ver comentario del tipo
+     MatchResult). `sync` cuenta si el POST al backend ya llegó. */
+  const [result, setResult] = useState<MatchResult | null>(null);
+  const [sync, setSync] = useState<SyncState>("saving");
+  const [unlocked, setUnlocked] = useState<UnlockedTier[]>([]);
+
+  /* ¿Hay sesión? Los listeners de abajo se registran una sola vez,
+     así que leen el valor actual de esta ref y no el del primer
+     render. */
+  const { isSignedIn } = useAuth();
+  const signedInRef = useRef(isSignedIn);
+
+  useEffect(() => {
+    signedInRef.current = isSignedIn;
+  }, [isSignedIn]);
+
+  /* Sin sesión Unity recibe un 401 al guardar y avisa con
+     `auth-required`. Para el invitado eso es lo normal: el modal dice
+     que no se ha guardado y ofrece entrar, sin echarle de la partida.
+     Solo si había sesión (caducó a mitad de partida) se manda al
+     login, guardando `/game` para volver después. */
+  useEffect(() => {
+    const onResult = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      try {
+        const parsed = JSON.parse(detail) as Partial<MatchResult>;
+        if (
+          parsed &&
+          (parsed.outcome === "success" ||
+            parsed.outcome === "hard" ||
+            parsed.outcome === "crash") &&
+          typeof parsed.title === "string"
+        ) {
+          const points =
+            typeof parsed.points === "number" ? parsed.points : 0;
+          setResult({
+            outcome: parsed.outcome,
+            title: parsed.title,
+            subtitle:
+              typeof parsed.subtitle === "string" ? parsed.subtitle : "",
+            points,
+          });
+          /* El invitado no guarda en el backend: la partida se apunta
+             en el navegador para que el ranking le enseñe dónde
+             quedaría (ver lib/guest-matches.ts). */
+          if (!signedInRef.current) {
+            recordGuestMatch({
+              mode: modeId,
+              points,
+              outcome: parsed.outcome,
+              at: Date.now(),
+            });
+          }
+          /* El 401 puede llegar antes que el resultado: el invitado
+             sale ya como `guest` y no se queda en SYNCING… */
+          setSync(signedInRef.current ? "saving" : "guest");
+          setUnlocked([]);
+          /* El menú de pausa no pinta nada encima del resultado. */
+          setMenuOpen(false);
+          setMenuView("root");
+        }
+      } catch {
+        // JSON ilegible: sin modal, la partida ya se registró igual.
+      }
+    };
+
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      try {
+        const parsed = JSON.parse(detail) as {
+          unlocked?: UnlockedTier[];
+        };
+        setUnlocked(
+          Array.isArray(parsed?.unlocked) ? parsed.unlocked : [],
+        );
+        setSync("saved");
+      } catch {
+        setSync("saved");
+      }
+    };
+
+    const onAuthRequired = () => {
+      if (!signedInRef.current) {
+        setSync("guest");
+        return;
+      }
+      setSync("auth");
+      router.push("/signin?next=/game");
+    };
+
+    window.addEventListener("moonlander:match-result", onResult);
+    window.addEventListener("moonlander:match-saved", onSaved);
+    window.addEventListener("moonlander:auth-required", onAuthRequired);
+
+    return () => {
+      window.removeEventListener("moonlander:match-result", onResult);
+      window.removeEventListener("moonlander:match-saved", onSaved);
+      window.removeEventListener(
+        "moonlander:auth-required",
+        onAuthRequired,
+      );
+    };
+  }, [router, modeId]);
+
+  /* La escena vive de verdad cuando empieza a emitir telemetría
+     (HUDController, ~12 Hz). `ready` solo dice que el runtime
+     resolvió — Unity aún enseña su splash "MADE WITH Unity" unos
+     segundos— así que los relojes y los botones táctiles esperan a
+     esta señal para no salir sobre el logo con valores a cero. */
+  const [telemetryLive, setTelemetryLive] = useState(false);
+
+  useEffect(() => {
+    const onFirstTelemetry = () => setTelemetryLive(true);
+    window.addEventListener("moonlander:telemetry", onFirstTelemetry, {
+      once: true,
+    });
+    return () =>
+      window.removeEventListener("moonlander:telemetry", onFirstTelemetry);
+  }, []);
 
   /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
      opciones (rebind de teclas). Abrirlo pausa la partida. */
@@ -142,6 +293,61 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     action: BindingAction;
     index: number;
   } | null>(null);
+
+  /* Controles táctiles (móvil): visibilidad y distribución, en
+     `localStorage` como los bindings. AUTO los enseña solo si el
+     aparato es táctil; ON/OFF los fuerzan. */
+  type TouchMode = "auto" | "on" | "off";
+  const TOUCH_MODE_KEY = "moonlander.touch-mode";
+  const TOUCH_LAYOUT_KEY = "moonlander.touch-layout";
+
+  const [touchMode, setTouchMode] = useState<TouchMode>(() => {
+    if (typeof window === "undefined") return "auto";
+    const saved = window.localStorage.getItem(TOUCH_MODE_KEY);
+    return saved === "on" || saved === "off" || saved === "auto"
+      ? saved
+      : "auto";
+  });
+  const [touchLayout, setTouchLayout] = useState<TouchLayout>(() => {
+    if (typeof window === "undefined") return "buttons";
+    return window.localStorage.getItem(TOUCH_LAYOUT_KEY) === "stick"
+      ? "stick"
+      : "buttons";
+  });
+  const [isTouchDevice] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      "ontouchstart" in window ||
+      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0)
+    );
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TOUCH_MODE_KEY, touchMode);
+    } catch {
+      // localStorage lleno o bloqueado: vive en esta sesión.
+    }
+  }, [touchMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TOUCH_LAYOUT_KEY, touchLayout);
+    } catch {
+      // localStorage lleno o bloqueado: vive en esta sesión.
+    }
+  }, [touchLayout]);
+
+  const showTouch =
+    ready &&
+    telemetryLive &&
+    !error &&
+    touchMode !== "off" &&
+    (touchMode === "on" || isTouchDevice);
+
+  const sendTouch = (command: `${string}:${"0" | "1"}`) => {
+    sendToGame("SetTouch", command);
+  };
 
   /* Espejo de `bindings` para que el `pushState` del arranque (en un
      closure viejo) mande siempre las teclas actuales. */
@@ -467,6 +673,16 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     onClose();
   };
 
+  /* Reintento desde el modal de resultado: recarga la escena entera
+     en Unity (partida limpia) y esconde el modal; la escena nueva
+     notificará el siguiente final como si nada. */
+  const retry = () => {
+    setResult(null);
+    setUnlocked([]);
+    setSync("saving");
+    sendToGame("Restart", "");
+  };
+
   const openMenu = () => {
     setMenuView("root");
     setCapturing(null);
@@ -510,7 +726,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           alterna igual que aquel (abrir/cerrar). El wrapper lleva
           la posición porque `.cw-orb` declara `position: relative`
           y ganaría a la utilidad `absolute` de Tailwind. */}
-      <div className="absolute right-4 top-4 z-[70]">
+      <div className="game-menu-btn absolute right-4 top-4 z-[70]">
         <button
           type="button"
           onClick={() => (menuOpen ? closeMenu() : openMenu())}
@@ -541,24 +757,76 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           className="block h-full w-full object-contain"
         />
 
-        {!ready && !error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/85">
-            <p className="hud blink text-vector">LOADING MODULE</p>
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(progress * 100)}
-              className="h-2 w-56 overflow-hidden border border-vector-line"
-            >
-              <div
-                className="h-full bg-neon transition-[width]"
-                style={{ width: `${Math.round(progress * 100)}%` }}
-              />
+        {/* Relojes del HUD: llegan con la telemetría de Unity y se
+            quedan por debajo del menú de pausa y del modal (z-10),
+            que los tapan al abrirlos. Solo cuando la escena emite de
+            verdad (`telemetryLive`): en la carga y sobre el splash
+            "MADE WITH Unity" saldrían a cero. */}
+        {ready && telemetryLive && <GameInstruments />}
+
+        {/* Controles táctiles para móvil: botones o joystick según lo
+            elegido en OPTIONS. */}
+        {showTouch && (
+          <TouchControls
+            layout={touchLayout}
+            suspended={menuOpen || result !== null}
+            send={sendTouch}
+          />
+        )}
+
+        {/* Pantalla de carga propia: tapa el canvas hasta que la
+            escena emite (`telemetryLive`). Mientras descarga hay barra
+            de progreso; con la runtime cargada, aviso de inicialización.
+            Sustituye a la splash "MADE WITH Unity" del player, que
+            queda apagada en ProjectSettings. */}
+        {!telemetryLive && !error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-void px-6 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <p className="hud text-[0.6rem] tracking-widest text-vector-dim">
+                LUNAR TRAILS · VECTOR ARCADE
+              </p>
+              <h2 className="hud glow-text text-xl text-vector sm:text-3xl">
+                LUNAR LANDER
+              </h2>
+              <span aria-hidden className="block h-px w-40 bg-vector-line" />
             </div>
-            <p className="hud text-vector-dim">
-              {Math.round(progress * 100)}%
-            </p>
+
+            {ready ? (
+              <>
+                <p className="hud blink text-neon">INITIALIZING MODULE</p>
+                <div aria-hidden className="flex gap-2">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span
+                      key={i}
+                      className="blink block h-1.5 w-1.5 bg-neon"
+                      style={{ animationDelay: `${i * 0.22}s` }}
+                    />
+                  ))}
+                </div>
+                <p className="hud text-[0.6rem] tracking-widest text-vector-mid">
+                  PREPARING FLIGHT DECK
+                </p>
+              </>
+            ) : (
+              <>
+                <div
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress * 100)}
+                  aria-label="Loading"
+                  className="h-2 w-56 overflow-hidden border border-vector-line"
+                >
+                  <div
+                    className="h-full bg-neon transition-[width]"
+                    style={{ width: `${Math.round(progress * 100)}%` }}
+                  />
+                </div>
+                <p className="hud text-vector-dim">
+                  {Math.round(progress * 100)}%
+                </p>
+              </>
+            )}
           </div>
         )}
 
@@ -672,6 +940,84 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               ) : (
                 <div className="space-y-4">
                   <div className="text-center">
+                    <p className="hud text-vector">CONTROLS</p>
+                    <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                      KEYS, TOUCH & LAYOUT
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-vector-line border-y border-vector-line">
+                    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <div className="min-w-0 sm:shrink-0">
+                        <p className="hud text-[0.7rem] text-vector">
+                          TOUCH CONTROLS
+                        </p>
+                        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                          ON-SCREEN FLYING
+                        </p>
+                      </div>
+                      <span className="flex flex-wrap gap-2 sm:justify-end">
+                        {(
+                          [
+                            ["auto", "AUTO"],
+                            ["on", "ON"],
+                            ["off", "OFF"],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setTouchMode(value)}
+                            aria-label={`Touch controls ${label}`}
+                            aria-pressed={touchMode === value}
+                            className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
+                              touchMode === value
+                                ? "border-neon bg-neon/10 text-neon"
+                                : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <div className="min-w-0 sm:shrink-0">
+                        <p className="hud text-[0.7rem] text-vector">
+                          TOUCH LAYOUT
+                        </p>
+                        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                          BUTTONS OR STICK
+                        </p>
+                      </div>
+                      <span className="flex flex-wrap gap-2 sm:justify-end">
+                        {(
+                          [
+                            ["buttons", "◀ ▶ ▲"],
+                            ["stick", "STICK+▲"],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setTouchLayout(value)}
+                            aria-label={`Touch layout ${label}`}
+                            aria-pressed={touchLayout === value}
+                            className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
+                              touchLayout === value
+                                ? "border-neon bg-neon/10 text-neon"
+                                : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-center">
                     <p className="hud text-vector">KEY BINDINGS</p>
                     <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
                       REMAP YOUR CONTROLS
@@ -745,6 +1091,100 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+        {/* Modal de fin de partida: lo notifica Unity y lo pinta la
+            web, así sale con el estilo de la app y el color de tema
+            del usuario (`text-neon` sigue al acento elegido). El éxito
+            va en neón, el aterrizaje duro en fuego y el crash en
+            alerta, como en el resto del sitio. */}
+        {result && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Match result"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
+          >
+            <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
+              <div className="space-y-4 text-center">
+                <p
+                  className={`hud text-lg font-semibold ${
+                    result.outcome === "success"
+                      ? "text-neon"
+                      : result.outcome === "hard"
+                        ? "text-[#ff7a1a]"
+                        : "text-[#ff3b52]"
+                  }`}
+                >
+                  {result.title}
+                </p>
+                {result.subtitle && (
+                  <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
+                    {result.subtitle}
+                  </p>
+                )}
+
+                {/* Puntuaje de la partida: en vuelo siempre es 0, así
+                    que el HUD ya no lo enseña y sale aquí al aterrizar. */}
+                {result.outcome === "success" && (
+                  <p className="hud text-2xl font-semibold tracking-widest text-neon">
+                    {result.points.toLocaleString("en-US")}
+                    <span className="ml-2 text-[0.7rem] text-vector-mid">
+                      PTS
+                    </span>
+                  </p>
+                )}
+
+                {unlocked.length > 0 && (
+                  <div className="border-y border-vector-line py-3">
+                    <p className="hud text-[0.65rem] tracking-widest text-neon">
+                      ACHIEVEMENTS UNLOCKED
+                    </p>
+                    <ul className="hud mt-2 space-y-1 text-[0.7rem] tracking-widest text-vector">
+                      {unlocked.map((item) => (
+                        <li key={`${item.code}-${item.tier}`}>
+                          {item.code} · TIER {item.tier}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <p className="hud text-[0.65rem] tracking-widest text-vector-mid">
+                  {sync === "saving" && "SYNCING…"}
+                  {sync === "saved" && "SYNCED ✓"}
+                  {sync === "auth" && "NOT SIGNED IN — GOING TO LOGIN…"}
+                  {sync === "guest" && "GUEST — SCORE NOT SAVED"}
+                  {sync === "error" && "NOT SAVED — NO CONNECTION"}
+                </p>
+
+                <div className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    onClick={retry}
+                    className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                  >
+                    RETRY
+                  </button>
+                  {sync === "guest" && (
+                    <button
+                      type="button"
+                      onClick={() => router.push("/signin?next=/game")}
+                      className="hud w-full cursor-pointer border border-neon py-2.5 text-neon transition-colors hover:bg-neon hover:text-void"
+                    >
+                      SIGN IN TO SAVE SCORES
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={exitToMenu}
+                    className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                  >
+                    EXIT TO MENU
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}

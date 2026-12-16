@@ -1,0 +1,31 @@
+/**
+ * Puente Unity → web: convierte las llamadas C# en eventos DOM sobre
+ * `window`, que `unity-game.tsx` escucha para pintar el modal de
+ * resultado con el estilo de la app y redirigir al login con un 401.
+ */
+mergeInto(LibraryManager.library, {
+  MoonlanderNotifyResult: function (jsonPtr) {
+    var json = UTF8ToString(jsonPtr);
+    window.dispatchEvent(
+      new CustomEvent("moonlander:match-result", { detail: json })
+    );
+  },
+
+  MoonlanderNotifySaved: function (jsonPtr) {
+    var json = UTF8ToString(jsonPtr);
+    window.dispatchEvent(
+      new CustomEvent("moonlander:match-saved", { detail: json })
+    );
+  },
+
+  MoonlanderNotifyAuthRequired: function () {
+    window.dispatchEvent(new CustomEvent("moonlander:auth-required"));
+  },
+
+  MoonlanderNotifyTelemetry: function (jsonPtr) {
+    var json = UTF8ToString(jsonPtr);
+    window.dispatchEvent(
+      new CustomEvent("moonlander:telemetry", { detail: json })
+    );
+  },
+});

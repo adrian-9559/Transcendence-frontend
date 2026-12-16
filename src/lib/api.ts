@@ -152,11 +152,15 @@ export async function apiLogin(credentials: {
     ? { email: identifier.toLowerCase(), password: credentials.password }
     : { username: identifier, password: credentials.password };
 
-  const data = await call<Record<string, unknown>>("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const data = await call<Record<string, unknown>>(
+    "/api/auth/login",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    { retries: 1 },
+  );
 
   return toAuthResult(data, "login");
 }
@@ -184,15 +188,19 @@ export async function apiRegister(input: {
   password: string;
   name: string;
 }): Promise<{ pending: true; user: SessionUser } | { pending: false; result: AuthResult }> {
-  const data = await call<Record<string, unknown>>("/api/auth/register", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: input.email.trim().toLowerCase(),
-      password: input.password,
-      name: input.name.trim(),
-    }),
-  });
+  const data = await call<Record<string, unknown>>(
+    "/api/auth/register",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+        name: input.name.trim(),
+      }),
+    },
+    { retries: 1 },
+  );
 
   const user = toUser(data.user);
 
@@ -224,11 +232,15 @@ export async function apiGoogleLogin(input: {
       ? { idToken: input.idToken, name: input.name.trim() }
       : { idToken: input.idToken };
 
-  const data = await call<Record<string, unknown>>("/api/auth/google", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const data = await call<Record<string, unknown>>(
+    "/api/auth/google",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    { retries: 1 },
+  );
 
   return toAuthResult(data, "login");
 }

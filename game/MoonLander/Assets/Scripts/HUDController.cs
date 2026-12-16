@@ -11,6 +11,41 @@ public class HUDController : MonoBehaviour
     [SerializeField] private float groundLevel;
 	[SerializeField] private TerrainGenerator terrainGenerator;
 
+    [Header("Aviso en vivo de los límites de aterrizaje")]
+    [Tooltip("Color de una lectura dentro de los límites.")]
+    [SerializeField] private Color safeSpeedColor =
+        new Color(0.949f, 0.996f, 1f);
+    [Tooltip("Color al pasarse de los límites (web: --color-fire).")]
+    [SerializeField] private Color dangerSpeedColor =
+        new Color(1f, 0.478f, 0.102f);
+    [Tooltip("Punto (0..1 del límite) en el que empieza a teñirse.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float warningStart = 0.65f;
+
+    /** Frecuencia de la telemetría hacia los relojes de la web. */
+    private const float TelemetryInterval = 1f / 12f;
+    private float telemetryClock;
+
+    private void Start()
+    {
+        // En WebGL los relojes de la web sustituyen a estos textos:
+        // si quedaran ahí sin actualizar saldrían como etiquetas sin
+        // valor (FUEL:, ALTITUDE:…). Fuera de la web siguen ellos.
+        if (WebBridge.OnWeb)
+        {
+            Hide(fuelText);
+            Hide(horizontalText);
+            Hide(verticalText);
+            Hide(altitudeText);
+        }
+    }
+
+    private static void Hide(TMP_Text text)
+    {
+        if (text != null)
+            text.gameObject.SetActive(false);
+    }
+
     private void Update()
     {
         if (lander == null)
@@ -32,9 +67,93 @@ public class HUDController : MonoBehaviour
 			lander.transform.position.y - groundY
 		);
 
-        fuelText.text = $"FUEL: {lander.Fuel:0}";
-        horizontalText.text = $"H-SPEED: {horizontalSpeed:0.00}";
-        verticalText.text = $"V-SPEED: {verticalSpeed:0.00}";
-        altitudeText.text = $"ALTITUDE: {altitude:0.0} m";
+        GameManager rules = GameManager.Instance;
+
+        // Fuera de la web (Editor) siguen los textos de Unity, con su
+        // aviso de color por límite. En WebGL los pinta la web como
+        // instrumentos analógicos, y esto quedaría duplicado.
+        if (!WebBridge.OnWeb)
+        {
+            fuelText.text = $"FUEL: {lander.Fuel:0}";
+            horizontalText.text = $"H-SPEED: {horizontalSpeed:0.00}";
+            verticalText.text = $"V-SPEED: {verticalSpeed:0.00}";
+            altitudeText.text = $"ALTITUDE: {altitude:0.0} m";
+
+            if (rules != null)
+            {
+                horizontalText.color = LimitColor(
+                    horizontalSpeed,
+                    rules.MaxHorizontalSpeed
+                );
+
+                verticalText.color = LimitColor(
+                    verticalSpeed,
+                    rules.MaxVerticalSpeed
+                );
+            }
+        }
+
+        // Telemetría para los relojes de la web: ~12 Hz basta para que
+        // las agujas se muevan suaves sin inundar el DOM con eventos.
+        telemetryClock += Time.deltaTime;
+
+        if (telemetryClock >= TelemetryInterval)
+        {
+            telemetryClock = 0f;
+            EmitTelemetry(horizontalSpeed, verticalSpeed, altitude, rules);
+        }
+    }
+
+    private void EmitTelemetry(
+        float horizontalSpeed,
+        float verticalSpeed,
+        float altitude,
+        GameManager rules)
+    {
+        Telemetry payload = new Telemetry
+        {
+            fuel = lander.Fuel,
+            fuelMax = lander.MaxFuel,
+            vSpeed = verticalSpeed,
+            hSpeed = horizontalSpeed,
+            altitude = altitude,
+            angle = lander.SignedAngle,
+            vLimit = rules != null ? rules.MaxVerticalSpeed : 0f,
+            hLimit = rules != null ? rules.MaxHorizontalSpeed : 0f,
+        };
+
+        WebBridge.NotifyTelemetry(JsonUtility.ToJson(payload));
+    }
+
+    /** Lectura del HUD en el formato que espera la web. */
+    [System.Serializable]
+    private class Telemetry
+    {
+        public float fuel;
+        public float fuelMax;
+        public float vSpeed;
+        public float hSpeed;
+        public float altitude;
+        public float angle;
+        public float vLimit;
+        public float hLimit;
+    }
+
+    private Color LimitColor(float value, float limit)
+    {
+        if (limit <= 0.001f)
+            return safeSpeedColor;
+
+        float danger = Mathf.InverseLerp(
+            limit * warningStart,
+            limit,
+            value
+        );
+
+        return Color.Lerp(
+            safeSpeedColor,
+            dangerSpeedColor,
+            danger
+        );
     }
 }

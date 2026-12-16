@@ -53,6 +53,26 @@ public class UnlockedTier
     public int tier;
 }
 
+/** Fin de partida para el modal de la web (evento match-result). */
+[Serializable]
+public class MatchResultEvent
+{
+    public string outcome;
+    public string title;
+    public string subtitle;
+    public int points;
+    public int multiplier;
+    public float quality;
+}
+
+/** Confirmación de guardado para la web (evento match-saved). */
+[Serializable]
+public class MatchSavedEvent
+{
+    public string matchId;
+    public UnlockedTier[] unlocked;
+}
+
 /** Teclas enviadas desde la web (opciones del menú del módulo). */
 [Serializable]
 public class KeyBindings
@@ -98,6 +118,39 @@ public class APIManager : MonoBehaviour
     public static string[] LeftKeys = { "ArrowLeft", "KeyA" };
     public static string[] RightKeys = { "ArrowRight", "KeyD" };
     public static string[] ThrustKeys = { "Space", "ArrowUp", "KeyW" };
+
+    /**
+     * Entrada táctil (móvil): la web la manda con
+     * `SendMessage("SetTouch", "left:1")`. Vive aquí y no en el
+     * `LanderController` porque es estado global como las teclas, y
+     * así sobrevive a la recarga de la escena igual que ellas. En
+     * móvil no hay teclado (`Keyboard.current == null`), así que sin
+     * esto no habría forma de volar.
+     */
+    public static bool TouchLeft;
+    public static bool TouchRight;
+    public static bool TouchThrust;
+
+    /** `SetTouch("thrust:1" | "left:0" | …)` desde los botones táctiles. */
+    public void SetTouch(string command)
+    {
+        if (string.IsNullOrEmpty(command))
+            return;
+
+        string[] parts = command.Split(':');
+
+        if (parts.Length != 2)
+            return;
+
+        bool pressed = parts[1] == "1";
+
+        switch (parts[0])
+        {
+            case "left": TouchLeft = pressed; break;
+            case "right": TouchRight = pressed; break;
+            case "thrust": TouchThrust = pressed; break;
+        }
+    }
 
     /** Pausa del módulo: `Time.timeScale = 0` congela física y
         cronómetro (el tiempo pausado no cuenta en `timeMs`).
@@ -241,6 +294,18 @@ public class APIManager : MonoBehaviour
         Debug.Log("Modo recibido de la web: " + mode);
     }
 
+    /**
+     * Reinicio desde el modal de la web (`SendMessage("Restart")`):
+     * recarga la escena entera, como el botón RESTART del menú de
+     * Unity. Lleva parámetro aunque lo ignore porque `SendMessage`
+     * desde JS siempre manda uno.
+     */
+    public void Restart(string _)
+    {
+        if (GameManager.Instance != null)
+            GameManager.Instance.RestartGame();
+    }
+
     public void SendMatch(MatchPayload payload)
     {
         StartCoroutine(PostMatch(payload));
@@ -315,6 +380,20 @@ public class APIManager : MonoBehaviour
                     yield break;
                 }
 
+                // 401: sin sesión en la web (nadie logueado o caducada).
+                // Reintentar no sirve —el body no es el problema—: se
+                // avisa a la página y ella redirige al login.
+                if (request.result ==
+                        UnityWebRequest.Result.ProtocolError &&
+                    request.responseCode == 401)
+                {
+                    Debug.LogError(
+                        "Error enviando resultado: HTTP/1.1 401 " +
+                        "Unauthorized (sin sesión)");
+                    WebBridge.NotifyAuthRequired();
+                    yield break;
+                }
+
                 // 4xx: el rechazo es del cuerpo o de la sesión; con el
                 // mismo body no se va a aceptar, así que no se insiste.
                 bool rejected =
@@ -337,8 +416,9 @@ public class APIManager : MonoBehaviour
 
     /**
      * Lee el 201: `{ match: { id }, unlocked: [...] }`. Los logros ya
-     * están guardados en el backend en este punto; aquí solo se deja
-     * constancia (el aviso en pantalla es cosa de la web).
+     * están guardados en el backend en este punto; se avisa a la web
+     * para que el modal de resultado los enseñe (y si no hay página
+     * que avisar —Editor—, se deja constancia en el log).
      */
     private void HandleSuccess(string body)
     {
@@ -368,5 +448,13 @@ public class APIManager : MonoBehaviour
         Debug.Log(
             "Partida guardada " + parsed.data.match.id +
             " | logros desbloqueados: " + unlockedCount);
+
+        MatchSavedEvent saved = new MatchSavedEvent
+        {
+            matchId = parsed.data.match.id,
+            unlocked = parsed.data.unlocked ?? new UnlockedTier[0],
+        };
+
+        WebBridge.NotifySaved(JsonUtility.ToJson(saved));
     }
 }

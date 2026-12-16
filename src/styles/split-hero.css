@@ -246,11 +246,149 @@
   top: 26%;
 }
 
+/* ── race half, minimal: formation flight ────────────────────
+   Dos naves como en partida real, en formación: la de delante un
+   poco más baja (más cerca del suelo) y la otra justo detrás,
+   arriba, con un leve solape. Misma escala, sin etiquetas. Cada
+   una con su llama de propulsión, como recién despegadas. */
+.split-half[data-side="right"] .split-scene-lander--lead {
+  right: 10%;
+  top: 26%;
+}
+
+.split-half[data-side="right"] .split-scene-lander--rival {
+  right: 18%;
+  top: 19%;
+  opacity: 0.85;
+  animation-delay: -1.2s;
+}
+
+/* ── vuelo: solo sobre la mitad apuntada ─────────────────────
+   Las naves flotan y encienden la llama únicamente cuando el
+   puntero está sobre su mitad (o tiene el foco / está elegida):
+   en reposo, naves quietas y sin llama. */
+.split-half[data-near="0"] .split-scene-lander,
+.split-half:focus-within .split-scene-lander,
+.split-half[data-state="selected"] .split-scene-lander {
+  animation: split-hover 2.6s ease-in-out infinite;
+}
+
+.split-half[data-near="0"] .split-scene-lander--rival,
+.split-half:focus-within .split-scene-lander--rival,
+.split-half[data-state="selected"] .split-scene-lander--rival {
+  animation-delay: -1.2s;
+}
+
+@keyframes split-hover {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+/* llama bajo cada nave: dos chevrones hacia abajo con el mismo
+   trazo vectorial. Apagada en reposo; se enciende con la mitad. */
+.split-thrust {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 50%;
+  translate: -50% 0;
+  width: 42%;
+  height: 1.15rem;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.split-half[data-near="0"] .split-thrust,
+.split-half:focus-within .split-thrust,
+.split-half[data-state="selected"] .split-thrust {
+  opacity: 1;
+}
+
+.split-half[data-near="0"] .split-thrust svg,
+.split-half:focus-within .split-thrust svg,
+.split-half[data-state="selected"] .split-thrust svg {
+  animation: split-thrust-flick 0.45s ease-in-out infinite alternate;
+  transform-origin: top center;
+}
+
+.split-half[data-near="0"] .split-scene-lander--rival .split-thrust svg,
+.split-half:focus-within .split-scene-lander--rival .split-thrust svg,
+.split-half[data-state="selected"] .split-scene-lander--rival .split-thrust svg {
+  animation-delay: -0.22s;
+}
+
+@keyframes split-thrust-flick {
+  from {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleY(0.65);
+    opacity: 0.6;
+  }
+}
+
 .split-scene-ridge {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
   height: 45%;
+}
+
+/* ── warp: velocidad luz solo en multijugador ────────────────
+   Estelas verticales cayendo rápido sobre la mitad RACE, como
+   entrando en velocidad luz. La otra mitad keeps sus estrellas
+   quietas: así se distinguen a simple vista. */
+.warp-stars {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+/* el warp solo se enciende sobre el modo apuntado */
+.split-half[data-near="0"] .warp-stars,
+.split-half:focus-within .warp-stars,
+.split-half[data-state="selected"] .warp-stars,
+.mode-card:hover .warp-stars,
+.mode-card:focus-visible .warp-stars,
+.mode-card[data-state="selected"] .warp-stars {
+  opacity: 1;
+}
+
+.warp-streak {
+  position: absolute;
+  top: -15%;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, currentColor);
+  border-radius: 999px;
+  animation: warp-fall linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.split-half[data-near="0"] .warp-streak,
+.split-half:focus-within .warp-streak,
+.split-half[data-state="selected"] .warp-streak,
+.mode-card:hover .warp-streak,
+.mode-card:focus-visible .warp-streak,
+.mode-card[data-state="selected"] .warp-streak {
+  animation-play-state: running;
+}
+
+@keyframes warp-fall {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(135vh);
+  }
 }
 
 /* the accent glow each half sits in. Same hue for both — the palette
@@ -755,8 +893,21 @@
   .split-play,
   .split-play-btn,
   .split-cue-label,
-  .split-chevrons-run {
+  .split-chevrons-run,
+  .split-half[data-side="right"] .split-scene-lander--lead,
+  .split-half[data-side="right"] .split-scene-lander--rival {
     transition: none;
+  }
+
+  .split-half[data-side="right"] .split-scene-lander--lead,
+  .split-half[data-side="right"] .split-scene-lander--rival,
+  .split-thrust svg {
+    animation: none;
+  }
+
+  /* sin movimiento no hay warp: quedan las estrellas quietas */
+  .warp-stars {
+    display: none;
   }
 }
 
@@ -771,9 +922,22 @@ html[data-motion="reduced"] .split-chevrons-run {
   transition: none;
 }
 
+html[data-motion="reduced"] .split-half[data-side="right"] .split-scene-lander--lead,
+html[data-motion="reduced"] .split-half[data-side="right"] .split-scene-lander--rival,
+html[data-motion="reduced"] .split-thrust svg,
+html[data-motion="reduced"] .mode-race-lead,
+html[data-motion="reduced"] .mode-race-rival {
+  animation: none;
+}
+
 /* the nudge is the one looping movement in the hero, so it is the one
    thing here that has to stop dead */
 html[data-motion="reduced"] .split-cue-mark,
 html[data-motion="reduced"] .blink {
   animation: none;
+}
+
+/* sin movimiento no hay warp: quedan las estrellas quietas */
+html[data-motion="reduced"] .warp-stars {
+  display: none;
 }
