@@ -1,21 +1,54 @@
-/* ── Modo inmersivo del módulo Unity ────────────────────────────
-   Al lanzar una partida la página es SOLO juego: sin scroll, sin
-   el dock de navegación de arriba y sin el orbe del chat (el que
-   manda es el orbe del menú del módulo, que lleva las mismas
-   clases `cw-*` para que sea gemelo visual del del chat).
+/* ── Pantalla del juego ─────────────────────────────────────────
+   Por defecto el juego va en una caja que NO llena la página: como
+   mucho 760 px de ancho (16:10, la proporción del canvas de Unity,
+   960×600) y nunca más alta de lo que deja libre la ventana. La barra
+   de abajo (MENU, PAUSE, CONTROLS) lleva el mismo ancho. Para jugar en
+   grande está el botón de pantalla completa de la esquina. */
+.game-screen__crt,
+.game-screen__bar {
+  width: min(100%, 760px, max(18rem, calc((100svh - 14rem) * 1.6)));
+}
 
-   La clase la pone `unity-game.tsx` al montar y la quita al
-   desmontar; el propio módulo cubre el resto con un
-   `fixed inset-0` por si algo se colara por debajo. */
+.game-screen__crt {
+  aspect-ratio: 16 / 10;
+  /* Arrastrar el dedo sobre el juego (o sus mandos táctiles) no mueve
+     la página. */
+  touch-action: none;
+}
 
+/* En pantalla completa la caja es toda la ventana: sin borde ni barra. */
+.game-screen--full .game-screen__crt {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Móvil en vertical: una caja cuadrada, para que el juego no quede
+   como una tira finita. */
+@media (max-aspect-ratio: 1 / 1) {
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, calc(100svh - 12rem));
+  }
+
+  .game-screen__crt {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* ── Pantalla completa imitada (iPhone) ─────────────────────────
+   Safari de iPhone no deja poner en pantalla completa nada que no sea
+   un vídeo: ahí el juego ocupa la ventana y se esconden el dock, el
+   pie y el orbe del chat. La clase la pone `unity-game.tsx` solo
+   mientras dura y la quita al salir. */
 body.game-immersive {
   overflow: hidden;
 }
 
-body.game-immersive header {
-  display: none;
-}
-
+body.game-immersive header,
+body.game-immersive footer,
 body.game-immersive .cw-dock {
   display: none;
 }
@@ -74,10 +107,10 @@ body.game-immersive .cw-dock {
     height: 7px;
   }
 
-  /* El orbe del menú, justo debajo de los relojes a la derecha. */
-  .game-menu-btn {
-    top: 118px;
-    right: 8px;
+  /* Debajo del botón de pantalla completa de la esquina, que si no
+     tapa el último reloj. */
+  .game-screen .game-hud {
+    top: 52px;
   }
 
   /* Sin panel abajo, los mandos bajan al borde. */
