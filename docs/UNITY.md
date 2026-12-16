@@ -790,7 +790,7 @@ que se elige en CONTROLS es `TOUCH LAYOUT: BUTTONS/STICK` (en
   —nunca sobre la carga ni sobre el arranque de la escena— y por
   debajo del menú/modal.
 - **Controles táctiles** (`touch-controls.tsx`, desde la build
-  1.2.38): `◀ ▶ + ▲` o joystick + `▲`, con `pointer` events y
+  1.2.38): `↺ ↻ + ▲` (girar y empujar) o joystick + `▲`, con `pointer` events y
   multitoque. Solo mandan cambios a Unity (§7.2) y se sueltan al
   suspender. Visibles siempre en aparato táctil, nunca sin él.
 - **Modal de resultado** (desde la build 1.2.31): escucha los tres

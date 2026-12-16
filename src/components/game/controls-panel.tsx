@@ -22,7 +22,7 @@ const BINDING_ROWS: { action: BindingAction; label: string; hint: string }[] = [
 ];
 
 const TOUCH_LAYOUTS = [
-  ["buttons", "◀ ▶ ▲"],
+  ["buttons", "BUTTONS"],
   ["stick", "STICK+▲"],
 ] as const;
 

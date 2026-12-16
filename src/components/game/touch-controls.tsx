@@ -7,7 +7,9 @@ import type { TouchLayout } from "@/lib/game-controls";
    Para jugar en móvil, donde no hay teclado físico. Dos
    distribuciones a elegir en CONTROLS (pausa o /settings):
 
-   - `buttons`: ◀ ▶ a la izquierda y THRUST grande a la derecha.
+   - `buttons`: girar ↺ ↻ a la izquierda y THRUST grande a la
+     derecha. Los de giro llevan flechas curvas, no ◀ ▶: giran la
+     nave, no la mueven de lado.
    - `stick`: joystick virtual a la izquierda (eje X = giro) y
      botón THRUST a la derecha.
 
@@ -78,12 +80,12 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
       ) : (
         <div className="flex gap-3">
           <HoldButton
-            label="◀"
+            label={<TurnArrow />}
             aria="Girar a la izquierda"
             onChange={(pressed) => setPressed("left", pressed)}
           />
           <HoldButton
-            label="▶"
+            label={<TurnArrow mirrored />}
             aria="Girar a la derecha"
             onChange={(pressed) => setPressed("right", pressed)}
           />
@@ -99,6 +101,30 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
   );
 }
 
+/**
+ * Flecha curva de giro (↺). Dibujada en SVG porque la fuente pixel no
+ * trae ↺ ↻. `mirrored` la voltea para el giro a la derecha (↻). Usa
+ * `currentColor`: al pulsar se invierte con el botón.
+ */
+function TurnArrow({ mirrored }: { mirrored?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className={`h-10 w-10 sm:h-12 sm:w-12 ${mirrored ? "-scale-x-100" : ""}`}
+    >
+      <path
+        d="M20 12.7 A8.5 8.5 0 0 0 4 12.7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <polygon points="2.5,16.9 1,11.6 7,13.8" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** Botón que manda pulsado/soltado (dedo, ratón o lápiz). */
 function HoldButton({
   label,
@@ -106,7 +132,7 @@ function HoldButton({
   big,
   onChange,
 }: {
-  label: string;
+  label: React.ReactNode;
   aria: string;
   big?: boolean;
   onChange: (pressed: boolean) => void;
