@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { modes } from "@/data/modes";
+import { useAuth } from "@/components/auth/auth-provider";
 import { GameInstruments } from "@/components/game/game-instruments";
 import { TouchControls, type TouchLayout } from "@/components/game/touch-controls";
 
@@ -55,7 +56,9 @@ type UnlockedTier = {
   tier: number;
 };
 
-type SyncState = "saving" | "saved" | "auth" | "error";
+/* `guest`: se juega sin sesión (PLAY AS GUEST). La partida no se
+   guarda y el modal lo dice, sin mandar al login. */
+type SyncState = "saving" | "saved" | "auth" | "guest" | "error";
 
 declare global {
   interface Window {
@@ -166,8 +169,21 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const [sync, setSync] = useState<SyncState>("saving");
   const [unlocked, setUnlocked] = useState<UnlockedTier[]>([]);
 
-  /* Sin sesión el 401 es seguro: la página redirige al login
-     guardando `/game` para volver después del signin. */
+  /* ¿Hay sesión? Los listeners de abajo se registran una sola vez,
+     así que leen el valor actual de esta ref y no el del primer
+     render. */
+  const { isSignedIn } = useAuth();
+  const signedInRef = useRef(isSignedIn);
+
+  useEffect(() => {
+    signedInRef.current = isSignedIn;
+  }, [isSignedIn]);
+
+  /* Sin sesión Unity recibe un 401 al guardar y avisa con
+     `auth-required`. Para el invitado eso es lo normal: el modal dice
+     que no se ha guardado y ofrece entrar, sin echarle de la partida.
+     Solo si había sesión (caducó a mitad de partida) se manda al
+     login, guardando `/game` para volver después. */
   useEffect(() => {
     const onResult = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail;
@@ -187,7 +203,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               typeof parsed.subtitle === "string" ? parsed.subtitle : "",
             points: typeof parsed.points === "number" ? parsed.points : 0,
           });
-          setSync("saving");
+          /* El 401 puede llegar antes que el resultado: el invitado
+             sale ya como `guest` y no se queda en SYNCING… */
+          setSync(signedInRef.current ? "saving" : "guest");
           setUnlocked([]);
           /* El menú de pausa no pinta nada encima del resultado. */
           setMenuOpen(false);
@@ -214,6 +232,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     };
 
     const onAuthRequired = () => {
+      if (!signedInRef.current) {
+        setSync("guest");
+        return;
+      }
       setSync("auth");
       router.push("/signin?next=/game");
     };
@@ -1119,6 +1141,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   {sync === "saving" && "SYNCING…"}
                   {sync === "saved" && "SYNCED ✓"}
                   {sync === "auth" && "NOT SIGNED IN — GOING TO LOGIN…"}
+                  {sync === "guest" && "GUEST — SCORE NOT SAVED"}
                   {sync === "error" && "NOT SAVED — NO CONNECTION"}
                 </p>
 
@@ -1130,6 +1153,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   >
                     RETRY
                   </button>
+                  {sync === "guest" && (
+                    <button
+                      type="button"
+                      onClick={() => router.push("/signin?next=/game")}
+                      className="hud w-full cursor-pointer border border-neon py-2.5 text-neon transition-colors hover:bg-neon hover:text-void"
+                    >
+                      SIGN IN TO SAVE SCORES
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={exitToMenu}

@@ -607,7 +607,7 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
 | `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros) |
 | `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los relojes analógicos + marca `telemetryLive` |
-| `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | `router.push("/signin?next=/game")` |
+| `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | invitado: modal con GUEST — SCORE NOT SAVED; con sesión caducada: `router.push("/signin?next=/game")` |
 
 `telemetryLive` (desde la build 1.2.38): `createUnityInstance`
 resuelve —`ready`— y la escena tarda unos segundos más en arrancar.
@@ -627,9 +627,9 @@ puntos parpadeantes cuando ya solo falta arrancar la escena. Muestra
 en `docs/img/13-loading.png`.
 
 Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
-y Unity usa su panel uGUI de respaldo. El `401` también está cubierto
-en la entrada: `/game` es ruta privada (proxy + `AuthProvider`), así
-que sin sesión ni siquiera se llega al menú de modos.
+y Unity usa su panel uGUI de respaldo. `/game` no es ruta privada: el
+invitado juega, Unity recibe el `401` al guardar y la web lo da por
+bueno (la partida no se guarda, no se le echa).
 
 ---
 
@@ -791,11 +791,12 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
   (`wire glow-ring`, titular en neón/fuego/alerta según desenlace,
   subtítulo, logros si los hay, estado SYNCING/SYNCED) con RETRY
   (`SendMessage("Restart")` + esconde el modal) y EXIT TO MENU.
-  Con `auth-required` redirige a `/signin?next=/game`.
-- **`/game` exige sesión**: está en `PRIVATE` de `proxy.ts` y en
-  `PRIVATE_PATHS` de `auth-provider.tsx` (hay que mantener las dos
-  listas en sincronía). Sin sesión no hay partida que guardar, así
-  que ni se entra al menú de modos.
+  Con `auth-required`: si se juega como invitado, el modal enseña
+  GUEST — SCORE NOT SAVED y un botón SIGN IN TO SAVE SCORES; si había
+  sesión (caducó a mitad de partida), redirige a `/signin?next=/game`.
+- **`/game` se puede jugar como invitado**: no está en `PRIVATE` de
+  `proxy.ts` ni en `PRIVATE_PATHS` de `auth-provider.tsx` (hay que
+  mantener las dos listas en sincronía).
 
 ### 8.2 `mode-select-screen.tsx` / `SplitHero`
 
