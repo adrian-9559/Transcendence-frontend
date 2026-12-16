@@ -1239,21 +1239,34 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       {!isFull && !isTouchDevice && (
         <dl className="game-screen__bar flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-2">
           {[
-            { keys: bindings.left, label: "ROTATE LEFT" },
-            { keys: bindings.right, label: "ROTATE RIGHT" },
-            { keys: bindings.thrust, label: "THRUST" },
-            { keys: ["Escape"], label: "PAUSE" },
-            { keys: ["KeyF"], label: "FULLSCREEN" },
-          ].map(({ keys, label }) => (
+            /* Girar va junto: cada juego de teclas, izquierda y derecha
+               seguidas (← → y A D). */
+            {
+              sets: bindings.left.map((code, i) => [code, bindings.right[i]]),
+              label: "ROTATE",
+            },
+            { sets: bindings.thrust.map((code) => [code]), label: "THRUST" },
+            { sets: [["Escape"]], label: "PAUSE" },
+            { sets: [["KeyF"]], label: "FULLSCREEN" },
+          ].map(({ sets, label }) => (
             <div key={label} className="flex items-center gap-2">
-              <dt className="flex gap-1">
-                {keys.map((code) => (
-                  <kbd
-                    key={code}
-                    className="hud grid min-w-8 place-items-center border border-vector-dim px-1.5 py-1 !text-[0.875rem] !tracking-normal text-vector"
-                  >
-                    {code === "Escape" ? "ESC" : keyLabel(code)}
-                  </kbd>
+              <dt className="flex items-center gap-1">
+                {sets.map((codes, i) => (
+                  <span key={codes.join()} className="flex items-center gap-1">
+                    {i > 0 && (
+                      <span aria-hidden className="px-0.5 text-vector-dim">
+                        /
+                      </span>
+                    )}
+                    {codes.filter(Boolean).map((code) => (
+                      <kbd
+                        key={code}
+                        className="hud grid min-w-8 place-items-center border border-vector-dim px-1.5 py-1 !text-[0.875rem] !tracking-normal text-vector"
+                      >
+                        {code === "Escape" ? "ESC" : keyLabel(code)}
+                      </kbd>
+                    ))}
+                  </span>
                 ))}
               </dt>
               <dd className="hud !text-[0.875rem] !tracking-[0.12em] text-vector">{label}</dd>
