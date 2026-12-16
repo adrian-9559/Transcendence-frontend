@@ -126,6 +126,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const [sync, setSync] = useState<SyncState>("saving");
   const [unlocked, setUnlocked] = useState<UnlockedTier[]>([]);
 
+  /* Menú del módulo: raíz (pausa/salir/controles) y vista de
+     controles (`ControlsPanel`). Abrirlo pausa la partida. Va
+     antes que los listeners de abajo, que lo cierran al acabar. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuView, setMenuView] = useState<"root" | "options">("root");
+
   /* ¿Hay sesión? Los listeners de abajo se registran una sola vez,
      así que leen el valor actual de esta ref y no el del primer
      render. */
@@ -311,10 +317,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       window.removeEventListener("moonlander:telemetry", onFirstTelemetry);
   }, []);
 
-  /* Menú del módulo: raíz (pausa/salir/controles) y vista de
-     controles (`ControlsPanel`). Abrirlo pausa la partida. */
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuView, setMenuView] = useState<"root" | "options">("root");
   /* Teclas y táctil: guardados en el navegador y compartidos con la
      página de ajustes (`@/lib/game-controls`). */
   const controls = useGameControls();

@@ -32,8 +32,9 @@ export const DEFAULT_BINDINGS: Bindings = {
 const BINDINGS_STORAGE = "moonlander.bindings";
 const TOUCH_LAYOUT_STORAGE = "moonlander.touch-layout";
 
-/** Teclas que Unity sabe traducir (hay que mantenerlas en sincronía
-    con `APIManager.ControlFor`, §docs/UNITY.md). */
+/** Teclas que se dejan asignar: las que Unity sabe traducir
+    (`APIManager.ControlFor`, §docs/UNITY.md) menos la S, que no hace
+    nada con las teclas de siempre y solo confundía. */
 const SUPPORTED_CODES = new Set([
   "ArrowLeft",
   "ArrowRight",
@@ -42,7 +43,6 @@ const SUPPORTED_CODES = new Set([
   "Space",
   "KeyW",
   "KeyA",
-  "KeyS",
   "KeyD",
 ]);
 

@@ -79,7 +79,7 @@ export function ControlsPanel({
 
   /* Captura de tecla: la siguiente que se pulse va a la ranura
      elegida; ESC cancela. Solo valen las que entiende el juego
-     (flechas, espacio, W A S D): con otra sigue esperando. Escucha en
+     (flechas, espacio, W A D): con otra sigue esperando. Escucha en
      fase de captura y corta el evento, para que el juego no lo vea
      (ESC cerraría la pausa, F pondría la pantalla completa). */
   useEffect(() => {
@@ -156,7 +156,7 @@ export function ControlsPanel({
         {/* Tres líneas cortas: en el móvil no se parten a mitad. */}
         CLICK A SLOT, PRESS A KEY
         <br />
-        ARROWS · SPACE · W A S D
+        ARROWS · SPACE · W A D
         <br />
         ESC CANCELS
       </p>

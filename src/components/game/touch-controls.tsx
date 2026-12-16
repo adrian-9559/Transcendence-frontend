@@ -47,7 +47,9 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
     thrust: false,
   });
   const sendRef = useRef(send);
-  sendRef.current = send;
+  useEffect(() => {
+    sendRef.current = send;
+  }, [send]);
 
   const setPressed = useCallback((action: TouchAction, pressed: boolean) => {
     if (pressedRef.current[action] === pressed) return;

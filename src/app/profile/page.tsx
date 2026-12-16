@@ -2,7 +2,6 @@ import {
   achievements,
   tiersUnlocked,
 } from "@/data/achievements";
-import { DeleteAccountButton } from "@/components/settings/delete-account-button";
 import { PilotAvatar } from "@/components/profile/pilot-avatar";
 import { signOutAction } from "@/app/actions/auth";
 
