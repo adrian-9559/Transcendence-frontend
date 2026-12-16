@@ -38,6 +38,27 @@
   }
 }
 
+/* ── Sin selección de texto mientras se juega ─────────────────
+   Al dar toques rápidos al propulsor, el móvil lo toma por un doble
+   toque y selecciona la palabra más cercana (un indicador, el modal
+   de resultado…), con su lupa y su menú de copiar. Mientras el juego
+   está en pantalla no hay nada que seleccionar: se desactiva en toda
+   la página, también el menú de mantener pulsado (iOS) y el destello
+   gris al tocar. Los campos de texto, si los hay (el chat), siguen
+   funcionando. */
+body:has(.game-screen) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body:has(.game-screen) :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 /* ── Pantalla completa imitada (iPhone) ─────────────────────────
    Safari de iPhone no deja poner en pantalla completa nada que no sea
    un vídeo: ahí el juego ocupa la ventana y se esconden el dock, el
