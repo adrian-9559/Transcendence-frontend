@@ -176,13 +176,16 @@ function filters(value: unknown): LeaderboardFilters {
  * tocan los valores: un `value` raro se pinta como esté, porque
  * inventar un 0 sería un piloto con marcador en cero que en realidad
  * tiene puntos.
+ *
+ * `accessToken` null es el invitado: se pide sin `Authorization` y el
+ * backend devuelve el ranking público con `me: null`.
  */
 export async function apiLeaderboard(
-  accessToken: string,
+  accessToken: string | null,
   search: string,
 ): Promise<LeaderboardData> {
   const data = await call<Record<string, unknown>>(`/api/leaderboard${search}`, {
-    headers: bearer(accessToken),
+    headers: accessToken ? bearer(accessToken) : undefined,
   });
 
   const rawEntries = Array.isArray(data?.entries) ? data.entries : [];

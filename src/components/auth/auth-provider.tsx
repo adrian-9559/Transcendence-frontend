@@ -98,13 +98,14 @@ async function askServer(): Promise<AuthUser | null> {
  * servidor y esto en el navegador, y una constante compartida obligaría
  * a un módulo común entre los dos mundos por cuatro cadenas. Si se
  * añade una ruta privada, hay que añadirla en los dos sitios.
+ *
+ * `/game` no está, igual que en el proxy: el invitado puede jugar.
  */
 const PRIVATE_PATHS = [
   "/profile",
   "/chat",
   "/friends",
   "/achievements",
-  "/game",
 ];
 
 function isPrivatePath(pathname: string): boolean {
@@ -168,10 +169,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /* Sin sesión confirmada no hay página privada que mirar: al login,
-     guardando dónde estaba para volver después. `/game` también es
-     privada —sin sesión la partida no se puede guardar y el 401 no
-     tiene arreglo desde el juego— y nunca desde el propio `/signin`,
-     que es donde se aterriza. */
+     guardando dónde estaba para volver después, y nunca desde el
+     propio `/signin`, que es donde se aterriza. */
   useEffect(() => {
     if (status !== "unauthenticated") return;
     if (!isPrivatePath(pathname)) return;
