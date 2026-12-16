@@ -77,11 +77,15 @@ y `INITIALIZING MODULE` cuando solo falta arrancar la escena.
 
 ![Partida: la nave con el motor encendido sobre el regolito](docs/img/10-gameplay.png)
 
-El módulo Unity ocupa la página entera (modo inmersivo, sin scroll ni
-dock) y trae su propio menú (orbe arriba a la derecha): pausa,
-rebind de teclas, **controles táctiles** (botones ◀ ▶ ▲ o joystick +
-empuje, a elegir en OPTIONS: `AUTO / ON / OFF` y `BUTTONS / STICK`,
-pensados para móvil), fullscreen y salida.
+El juego va dentro de la página, con el dock arriba, y nada encima
+mientras se juega. Debajo lleva una barra: **MENU** (volver a los
+modos), **PAUSE** (`Esc`), **CONTROLS** y **FULLSCREEN** (`F`).
+CONTROLS tiene el rebind de teclas y los **controles táctiles**
+(botones ◀ ▶ ▲ o joystick + empuje: `AUTO / ON / OFF` y
+`BUTTONS / STICK`, pensados para móvil). La pantalla completa es la del
+navegador; donde no existe (Safari de iPhone) el juego ocupa la
+ventana entera. En el móvil en vertical el juego usa todo el alto
+libre.
 
 Abajo, el **panel de instrumentos analógicos**: artificial horizon de
 orientación, altitud, caída y lateral (con zona roja en sus límites) y

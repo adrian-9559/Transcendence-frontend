@@ -1,21 +1,59 @@
-/* ── Modo inmersivo del módulo Unity ────────────────────────────
-   Al lanzar una partida la página es SOLO juego: sin scroll, sin
-   el dock de navegación de arriba y sin el orbe del chat (el que
-   manda es el orbe del menú del módulo, que lleva las mismas
-   clases `cw-*` para que sea gemelo visual del del chat).
+/* ── Pantalla del juego ─────────────────────────────────────────
+   El juego va dentro de la página, con la barra (MENU, PAUSE,
+   CONTROLS, FULLSCREEN) debajo y del mismo ancho. El ancho sale del
+   alto que queda libre, para que pantalla y barra quepan siempre sin
+   scroll: 16:10 es la proporción del canvas de Unity (960×600). Los
+   12rem son el dock de arriba, la barra y los márgenes. */
+.game-screen__crt,
+.game-screen__bar {
+  width: min(100%, max(18rem, calc((100svh - 12rem) * 1.6)));
+}
 
-   La clase la pone `unity-game.tsx` al montar y la quita al
-   desmontar; el propio módulo cubre el resto con un
-   `fixed inset-0` por si algo se colara por debajo. */
+.game-screen__crt {
+  aspect-ratio: 16 / 10;
+  /* Arrastrar el dedo sobre el juego (o sus mandos táctiles) no mueve
+     la página: antes no hacía falta porque el juego la tapaba entera. */
+  touch-action: none;
+}
 
+/* En pantalla completa solo queda la barra: casi todo el alto es juego. */
+.game-screen--full .game-screen__crt,
+.game-screen--full .game-screen__bar {
+  width: min(100%, calc((100svh - 4rem) * 1.6));
+}
+
+/* En vertical (móvil) el 16:10 deja el juego diminuto y medio
+   móvil vacío: ahí la pantalla ocupa todo el alto libre. El juego se
+   adapta al tamaño del canvas, como cuando iba a pantalla completa. */
+@media (max-aspect-ratio: 1 / 1) {
+  .game-screen__crt {
+    aspect-ratio: auto;
+    width: 100%;
+    height: calc(100svh - 9.5rem);
+  }
+
+  .game-screen__bar,
+  .game-screen--full .game-screen__bar {
+    width: 100%;
+  }
+
+  .game-screen--full .game-screen__crt {
+    width: 100%;
+    height: calc(100svh - 4.25rem);
+  }
+}
+
+/* ── Pantalla completa imitada (iPhone) ─────────────────────────
+   Safari de iPhone no deja poner en pantalla completa nada que no sea
+   un vídeo: ahí el juego ocupa la ventana y se esconden el dock, el
+   pie y el orbe del chat. La clase la pone `unity-game.tsx` solo
+   mientras dura y la quita al salir. */
 body.game-immersive {
   overflow: hidden;
 }
 
-body.game-immersive header {
-  display: none;
-}
-
+body.game-immersive header,
+body.game-immersive footer,
 body.game-immersive .cw-dock {
   display: none;
 }
@@ -72,12 +110,6 @@ body.game-immersive .cw-dock {
   .game-hud .gauge-rivet {
     width: 7px;
     height: 7px;
-  }
-
-  /* El orbe del menú, justo debajo de los relojes a la derecha. */
-  .game-menu-btn {
-    top: 118px;
-    right: 8px;
   }
 
   /* Sin panel abajo, los mandos bajan al borde. */

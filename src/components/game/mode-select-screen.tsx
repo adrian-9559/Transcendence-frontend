@@ -16,9 +16,9 @@ const UnityGame = dynamic(
    distinto (elegir ilumina, lanzar pone MODULE PENDING).
 
    Mientras se juega, el héroe **desaparece** y el módulo Unity
-   ocupa la página entera desde arriba (antes se quedaba debajo y
-   había que hacer scroll: parecía que PLAY no hacía nada). Al
-   salir del menú del juego vuelve el héroe con la última mitad
+   ocupa su sitio, justo debajo del dock (antes se quedaba debajo
+   del héroe y había que hacer scroll: parecía que PLAY no hacía
+   nada). Al salir con MENU vuelve el héroe con la última mitad
    elegida iluminada. */
 
 export function ModeSelectScreen() {
