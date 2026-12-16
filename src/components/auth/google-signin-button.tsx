@@ -168,7 +168,7 @@ export function GoogleSignInButton({ next }: { next: string }) {
       >
         <div
           aria-hidden="true"
-          className="hud flex w-full items-center justify-center gap-3 border border-vector-line px-3 py-3 text-center text-vector transition-colors group-hover:border-neon group-hover:text-neon group-focus-within:border-neon group-focus-within:text-neon"
+          className="hud flex w-full items-center justify-center gap-2 border border-vector-line px-3.5 py-3 text-center text-vector transition-colors group-hover:border-neon group-hover:text-neon group-focus-within:border-neon group-focus-within:text-neon"
         >
           <GoogleMark />
           SIGN IN WITH GOOGLE

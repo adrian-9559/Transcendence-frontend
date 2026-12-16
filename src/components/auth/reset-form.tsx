@@ -111,7 +111,7 @@ export function ResetForm() {
 
   if (!tokenChecked) {
     return (
-      <div className="wire bg-void p-6 sm:p-8">
+      <div className="wire bg-void p-5 sm:p-8">
         <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
           NEW PASSWORD
         </h1>
@@ -124,7 +124,7 @@ export function ResetForm() {
 
   if (!token) {
     return (
-      <div className="wire bg-void p-6 sm:p-8">
+      <div className="wire bg-void p-5 sm:p-8">
         <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
           NEW PASSWORD
         </h1>
@@ -147,7 +147,7 @@ export function ResetForm() {
   }
 
   return (
-    <div className="wire bg-void p-6 sm:p-8">
+    <div className="wire bg-void p-5 sm:p-8">
       <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
         NEW PASSWORD
       </h1>
