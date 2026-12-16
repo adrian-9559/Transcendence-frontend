@@ -353,7 +353,7 @@ export function ProfileEditor({
                   aria-label="Avatar color"
                   className="avatar-color-grid"
                 >
-                  {themes.filter((option) => option.id !== "mono").map((option) => (
+                  {themes.map((option) => (
                     <button
                       key={option.id}
                       type="button"
@@ -362,11 +362,12 @@ export function ProfileEditor({
                       aria-checked={option.id === avatarColor}
                       data-state={option.id === avatarColor ? "selected" : undefined}
                       onClick={() => setAvatarDraft(eyeShape, eyeLook, option.id)}
-                      className="pick-card flex aspect-square items-center justify-center border p-2"
+                      style={{ "--sw": option.neon } as React.CSSProperties}
+                      className="pick-card flex items-center justify-center border p-2"
                     >
                       <span
                         aria-hidden="true"
-                        className="size-7 rounded-full border-2 border-vector"
+                        className="swatch-dot size-7 rounded-full border-2 border-vector"
                         style={{ backgroundColor: option.neon }}
                       />
                     </button>
