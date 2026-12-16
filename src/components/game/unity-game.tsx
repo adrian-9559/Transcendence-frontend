@@ -188,6 +188,31 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      Solo si había sesión (caducó a mitad de partida) se manda al
      login, guardando `/game` para volver después. */
   useEffect(() => {
+    /* Cómo acabó la partida se apunta en el historial (ver
+       `app/api/matches/[id]/outcome`). Unity manda por separado el id
+       de la partida guardada (`match-saved`) y el resultado
+       (`match-result`), en cualquier orden: se guarda el primero que
+       llega y, cuando están los dos, se apunta. Si pasan más de 30 s
+       entre uno y otro se descarta, para no mezclar partidas. */
+    const pending: {
+      matchId?: { value: string; at: number };
+      outcome?: { value: "landed" | "hard" | "crash"; at: number };
+    } = {};
+    const pairOutcome = () => {
+      const { matchId, outcome } = pending;
+      if (!matchId || !outcome) return;
+      delete pending.matchId;
+      delete pending.outcome;
+      if (Math.abs(matchId.at - outcome.at) > 30_000) return;
+      void fetch(`/api/matches/${matchId.value}/outcome`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outcome: outcome.value }),
+      }).catch(() => {
+        // Sin red: la partida queda guardada, solo sin resultado.
+      });
+    };
+
     const onResult = (event: Event) => {
       const detail = (event as CustomEvent<string>).detail;
       try {
@@ -208,6 +233,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               typeof parsed.subtitle === "string" ? parsed.subtitle : "",
             points,
           });
+          if (signedInRef.current) {
+            pending.outcome = {
+              value: parsed.outcome === "success" ? "landed" : parsed.outcome,
+              at: Date.now(),
+            };
+            pairOutcome();
+          }
           /* El invitado no guarda en el backend: la partida se apunta
              en el navegador para que el ranking le enseñe dónde
              quedaría (ver lib/guest-matches.ts). */
@@ -236,8 +268,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       const detail = (event as CustomEvent<string>).detail;
       try {
         const parsed = JSON.parse(detail) as {
+          matchId?: unknown;
           unlocked?: UnlockedTier[];
         };
+        if (typeof parsed?.matchId === "string") {
+          pending.matchId = { value: parsed.matchId, at: Date.now() };
+          pairOutcome();
+        }
         setUnlocked(
           Array.isArray(parsed?.unlocked) ? parsed.unlocked : [],
         );

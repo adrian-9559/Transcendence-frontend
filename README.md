@@ -122,12 +122,23 @@ contesta. Umbrales recalibrados a la escala real del juego el
 ![Perfil: piloto, nivel y logros recientes](docs/img/05-profile.png)
 
 Nombre, avatar (forma + ojos), nivel (lo calcula el backend desde el
-`totalScore`), logros recientes y edición de perfil. El avatar también
-se usa en el ranking y el chat.
+`totalScore`, la suma de todas tus partidas: es tu experiencia), logros
+recientes y edición de perfil. El avatar también se usa en el ranking y
+el chat.
+
+Debajo de la ficha va **MATCHES**, tu historial: arriba tu HIGH SCORE
+(la mejor partida) y cuántas has jugado; debajo las 10 últimas con
+fecha, cómo acabó (LANDED / HARD / CRASH; un choque da 0 puntos),
+tiempo y puntos, la mejor marcada, y LOAD MORE para ver más. Lo lee de
+`GET /api/matches` (`src/components/profile/match-history.tsx`).
 
 ### Ranking (`/leaderboard`)
 
 ![Ranking global con filtros](docs/img/06-leaderboard.png)
+
+Ordena por **HIGH SCORE**: la mejor puntuación de cada piloto en una
+sola partida (no la suma de todas). Los invitados también se comparan
+así, con su mejor partida de la pestaña.
 
 Tabla con filtros de modo (`ALL / LANDING / RACE`), métrica, periodo
 (`ALL TIME / 24H / WEEK / MONTH`) y ámbito (`ALL PILOTS / FRIENDS`).

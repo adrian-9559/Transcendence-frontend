@@ -90,11 +90,11 @@ export function recordGuestMatch(match: GuestMatch): void {
 }
 
 /**
- * Puntuación acumulada y partidas del invitado en el periodo, igual que
- * la métrica `score` del backend (suma de puntos; un choque cuenta como
- * partida con 0 puntos).
+ * Mejor puntuación en una sola partida y partidas del invitado en el
+ * periodo, igual que la métrica `bestScore` del backend (un choque
+ * cuenta como partida con 0 puntos).
  */
-export function guestTotals(
+export function guestBest(
   matches: GuestMatch[],
   period: LeaderboardPeriod,
   now: number = Date.now(),
@@ -104,7 +104,7 @@ export function guestTotals(
     window === null ? matches : matches.filter((match) => match.at >= now - window);
 
   return {
-    value: inPeriod.reduce((sum, match) => sum + match.points, 0),
+    value: inPeriod.reduce((best, match) => Math.max(best, match.points), 0),
     matchesPlayed: inPeriod.length,
   };
 }

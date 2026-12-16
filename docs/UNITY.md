@@ -605,7 +605,7 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | Evento (`detail`) | Cuándo lo emite Unity | Qué hace la web (`unity-game.tsx`) |
 | --- | --- | --- |
 | `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
-| `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros) |
+| `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros); con el `matchId` y el `outcome` de `match-result` la web apunta cómo acabó (`PATCH /api/matches/:id/outcome`, `success` → `landed`) para el historial del perfil |
 | `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los relojes analógicos + marca `telemetryLive` |
 | `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | invitado: modal con GUEST — SCORE NOT SAVED; con sesión caducada: `router.push("/signin?next=/game")` |
 
