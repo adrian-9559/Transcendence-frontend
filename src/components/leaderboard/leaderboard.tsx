@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { PilotMark } from "@/components/profile/pilot-mark";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BridgeError, ask } from "@/lib/bridge";
@@ -93,7 +94,7 @@ function formatValue(metric: LeaderboardMetric, value: number): string {
 }
 
 export function Leaderboard() {
-  const { user } = useAuth();
+  const { user, isSignedIn } = useAuth();
 
   const [metric, setMetric] = useState<LeaderboardMetric>("score");
   const [mode, setMode] = useState<LeaderboardMode>("all");
@@ -114,7 +115,13 @@ export function Leaderboard() {
      nueva se ve la pantalla de carga en vez de la tabla vieja. */
   const requestKey = `${metric}|${mode}|${period}|${scope}|${offset}|${attempt}`;
   const [result, setResult] = useState<{ key: string; data: LeaderboardData } | null>(null);
-  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  /* `unauthorized` (un 401) se guarda aparte del texto: qué decir
+     depende de si hay sesión, y eso se decide al pintar. */
+  const [failure, setFailure] = useState<{
+    key: string;
+    message: string;
+    unauthorized: boolean;
+  } | null>(null);
 
   useEffect(() => {
     /* `live` se apaga al desmontar o al cambiar de filtro: una respuesta
@@ -138,11 +145,10 @@ export function Leaderboard() {
         setFailure({
           key: requestKey,
           message:
-            reason instanceof BridgeError && reason.status === 401
-              ? "Your session expired — sign in again"
-              : reason instanceof BridgeError
-                ? reason.message
-                : "The ranking is unavailable right now",
+            reason instanceof BridgeError
+              ? reason.message
+              : "The ranking is unavailable right now",
+          unauthorized: reason instanceof BridgeError && reason.status === 401,
         });
       });
 
@@ -153,8 +159,20 @@ export function Leaderboard() {
 
   const fresh = result !== null && result.key === requestKey;
   const board = fresh ? result.data : null;
+  const failed = failure !== null && failure.key === requestKey ? failure : null;
+  /* Un 401 con sesión es que caducó; sin sesión es un invitado, que ve
+     el ranking general pero no el de amigos. */
+  const guestBlocked = failed !== null && failed.unauthorized && !isSignedIn;
   const error =
-    failure !== null && failure.key === requestKey ? failure.message : null;
+    failed === null
+      ? null
+      : !failed.unauthorized
+        ? failed.message
+        : isSignedIn
+          ? "Your session expired — sign in again"
+          : scope === "friends"
+            ? "Sign in to see your friends' ranking"
+            : "Sign in to see the ranking";
   const loading = !fresh && error === null;
 
   /* `me` es tu posición en el ranking COMPLETO y la página es solo una
@@ -326,13 +344,22 @@ export function Leaderboard() {
       {error ? (
         <div className="wire flex flex-col items-center gap-4 p-8 text-center">
           <p className="hud text-vector-mid">{error}</p>
-          <button
-            type="button"
-            onClick={() => setAttempt((value) => value + 1)}
-            className="hud cursor-pointer border border-neon px-4 py-2 text-neon transition-colors hover:bg-neon hover:text-void"
-          >
-            RETRY
-          </button>
+          {guestBlocked ? (
+            <Link
+              href="/signin?next=/leaderboard"
+              className="hud cursor-pointer border border-neon px-4 py-2 text-neon transition-colors hover:bg-neon hover:text-void"
+            >
+              SIGN IN
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAttempt((value) => value + 1)}
+              className="hud cursor-pointer border border-neon px-4 py-2 text-neon transition-colors hover:bg-neon hover:text-void"
+            >
+              RETRY
+            </button>
+          )}
         </div>
       ) : !board && loading ? (
         <div className="wire p-8 text-center">

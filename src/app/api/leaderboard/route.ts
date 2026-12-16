@@ -16,17 +16,24 @@ import { apiLeaderboard } from "@/lib/leaderboard";
  * El 401 del backend (token caducado) se traduce al mismo 401 que da
  * esta ruta sin cookie: para quien está en la pantalla es lo mismo —no
  * hay sesión— y la pantalla reacciona igual en los dos casos.
+ *
+ * Sin cookie (invitado) también se pide: el backend sirve el ranking
+ * público sin `me`. Solo `scope=friends` se corta aquí con 401, porque
+ * sin sesión no hay amigos.
  */
 export const dynamic = "force-dynamic";
 
 /** `GET` — el ranking con los filtros de la query. */
 export async function GET(request: Request): Promise<Response> {
   const accessToken = await tokenOrNull();
+  const url = new URL(request.url);
 
-  if (!accessToken) return refuse();
+  if (!accessToken && url.searchParams.get("scope") === "friends") {
+    return refuse();
+  }
 
   try {
-    return ok(await apiLeaderboard(accessToken, new URL(request.url).search));
+    return ok(await apiLeaderboard(accessToken, url.search));
   } catch (error) {
     return failure(error);
   }
