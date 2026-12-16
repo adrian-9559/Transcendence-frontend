@@ -91,13 +91,12 @@ pantalla). La pausa es `Esc` (o el botón ⏸ de arriba a la derecha) y trae
 salen solos en móvil y tablet; se elige `BUTTONS / STICK`). Es la pantalla completa del navegador; donde no
 existe (Safari de iPhone) el juego ocupa la ventana entera.
 
-Abajo, el **panel de instrumentos analógicos**: artificial horizon de
-orientación, altitud, caída y lateral (con zona roja en sus límites) y
-combustible, con placas grabadas bajo cada reloj. Los pintan los datos
-que Unity emite a ~12 Hz, así que siguen el color de tema elegido —
-y en móvil son la lectura principal (Unity esconde sus textos).
-
-![Panel de instrumentos analógicos](docs/img/12-instruments.png)
+Arriba, los **indicadores**: velocidad de bajada (DESCENT), lateral
+(SIDEWAYS), altura (ALTITUDE) y combustible (FUEL), en cajas alineadas
+con los botones de pausa y pantalla completa. Solo se pone en rojo lo
+que pasa del límite de aterrizaje y el combustible cuando queda poco.
+Los pintan los datos que Unity emite a ~12 Hz (Unity esconde sus
+textos).
 
 ![Modal de fin de partida estilo app](docs/img/11-result.png)
 

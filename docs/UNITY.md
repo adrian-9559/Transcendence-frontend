@@ -365,7 +365,7 @@ Garantías de envío:
 > `null` (nunca ha llegado un evento de teclado), `Update` sale sin
 > hacer nada. En pruebas automatizadas esto importa (§11.3).
 
-### 5.4 `HUDController.cs` — telemetría para los relojes de la web
+### 5.4 `HUDController.cs` — telemetría para los indicadores de la web
 
 Cada frame mide: combustible que queda, `H-SPEED`, `V-SPEED` (solo
 descendente), `ALTITUDE` (altura sobre el terreno, usando
@@ -373,8 +373,8 @@ descendente), `ALTITUDE` (altura sobre el terreno, usando
 **solo visual**: no alimenta las stats enviadas (esas las mide
 `GameManager`).
 
-En WebGL no pinta sus textos (la web los sustituye por el panel de
-instrumentos analógicos, ver §8.1): emite la lectura por el puente
+En WebGL no pinta sus textos (la web los sustituye por sus
+indicadores, ver §8.1): emite la lectura por el puente
 (`moonlander:telemetry`, ~12 Hz) y esconde los `TMP_Text` — incluido
 `POINTS`, que en vuelo siempre es 0 y sale en el modal al aterrizar.
 En el Editor siguen los textos de siempre, con `H-SPEED` y `V-SPEED`
@@ -606,12 +606,12 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | --- | --- | --- |
 | `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
 | `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros); con el `matchId` y el `outcome` de `match-result` la web apunta cómo acabó (`PATCH /api/matches/:id/outcome`, `success` → `landed`) para el historial del perfil |
-| `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los relojes analógicos + marca `telemetryLive` |
+| `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los indicadores + marca `telemetryLive` |
 | `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | invitado: modal con GUEST — SCORE NOT SAVED; con sesión caducada: `router.push("/signin?next=/game")` |
 
 `telemetryLive` (desde la build 1.2.38): `createUnityInstance`
 resuelve —`ready`— y la escena tarda unos segundos más en arrancar.
-Los relojes, los botones táctiles y la propia pantalla de carga
+Los indicadores, los botones táctiles y la propia pantalla de carga
 esperan a la **primera telemetría** (la escena vive de verdad): así
 no salen a cero ni se ve nada a medias entre `ready` y el juego.
 
@@ -783,9 +783,14 @@ que se elige en CONTROLS es `TOUCH LAYOUT: BUTTONS/STICK` (en
 - Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
   la clase del body.
 - Props: `modeId` (tarjeta elegida) y `onClose`.
-- **Instrumentos analógicos** (`game-instruments.tsx`, desde la build
-  1.2.36): panel de chapa con artificial horizon, altitud, caída,
-  lateral y combustible, dibujado en SVG con el neón del tema. Vive
+- **Indicadores** (`game-instruments.tsx`): cuatro cajas arriba con el
+  marco de los botones de pausa y pantalla completa — DESCENT y
+  SIDEWAYS (número y barra con marca en el límite), ALTITUDE y FUEL
+  (10 bloques). En rojo solo el número/barra que pasa del límite y el
+  combustible con ≤ 25 %. Rejilla a 8 px del borde y 8 px entre
+  cajas, alineada con esos botones: dos filas en caja estrecha (móvil),
+  una en ancha (container query sobre la caja del juego). Ya no
+  usa `angle` (la inclinación se ve en la nave). Vive
   de la telemetría (§6.5) y solo aparece con `ready && telemetryLive`
   —nunca sobre la carga ni sobre el arranque de la escena— y por
   debajo del menú/modal.
