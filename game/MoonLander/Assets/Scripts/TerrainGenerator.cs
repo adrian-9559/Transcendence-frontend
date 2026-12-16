@@ -412,22 +412,34 @@ public class TerrainGenerator : MonoBehaviour
             placed.Add(new Vector2(centerX, actualWidth));
         }
 
-        // Zona de salida amable en el origen: valle llano y despejado
-        // para que la nave no aparezca dentro de una montaña.
+        // Zona de salida: solo un núcleo ESTRECHO plano en torno al
+        // origen —la nave nace en el aire libre y la base garantizada
+        // necesita suelo llano— y a partir de ahí manda el relieve DEL
+        // MAPA, que puede traer montañas junto al punto de aterrizaje.
+        // Antes el núcleo llegaba hasta |x| = 8, que con la cámara
+        // (media pantalla ≈ 8 unidades) es TOTAAL el inicio: salía
+        // como una plancha. Ahora el plano ocupa |x| <= 2 y el mapa
+        // empieza a notarse a partir de |x| = 5.
+        //
         // IMPORTANTE: el aplanaado se aplica en TODOS los trozos que
-        // tocan [-18, 18] (no solo el que contiene el 0): antes la
-        // mitad izquierda (trozo -1) se quedaba sin tocar y en x = 0
-        // había un corte vertical entre el terreno crudo y el valle.
-        if (data.xMin < 18f && data.xMax > -18f)
+        // tocan la franja (no solo el que contiene el 0): si solo lo
+        // hiciera uno, en x = 0 habría un corte entre el terreno crudo
+        // y el valle. Ambos calculan lo mismo porque `ProfileHeight` es
+        // función pura de x y el factor solo depende de |x|.
+        const float spawnFlatHalf = 2f;
+        const float spawnBlendHalf = 5f;
+
+        if (data.xMin < spawnBlendHalf && data.xMax > -spawnBlendHalf)
         {
             float spawnY = averageHeight * verticalScale;
             for (int i = 0; i < n; i++)
             {
                 float ax = Mathf.Abs(points[i].x);
-                if (ax > 18f) continue;
+                if (ax > spawnBlendHalf) continue;
 
-                /* Mezcla suave: 1 dentro de |x| <= 8 (todo llano), 0
-                   en |x| >= 18 (terreno crudo).
+                /* Mezcla suave: 1 dentro del núcleo (todo llano a
+                   spawnY), 0 en |x| >= spawnBlendHalf (terreno crudo,
+                   con sus montañas).
 
                    OJO con `Mathf.SmoothStep(from, to, value)`: NO
                    normaliza `value` de [from, to] a [0,1] — lo recorta
@@ -437,7 +449,9 @@ public class TerrainGenerator : MonoBehaviour
                    EXTRAPOLABA 18× en vez de aplanarse: era el corte en
                    V que se veía justo en el centro. Hay que
                    normalizar a mano. */
-                float t = Mathf.Clamp01((ax - 8f) / 10f);
+                float t = Mathf.Clamp01(
+                    (ax - spawnFlatHalf) /
+                    (spawnBlendHalf - spawnFlatHalf));
                 float s = t * t * (3f - 2f * t);
                 points[i].y = Mathf.Lerp(points[i].y, spawnY, 1f - s);
             }
@@ -953,11 +967,17 @@ public class TerrainGenerator : MonoBehaviour
 
         void TryAddCrater(float cx, float r, float k)
         {
+            // Fuera de las plataformas (con 1u de margen para el labio).
             foreach (PadData pad in data.pads)
             {
                 if (cx + r > pad.x0 - 1f && cx - r < pad.x1 + 1f) return;
             }
-            if (data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 9f + r)
+            // Y un margen corto alrededor del origen, donde aterriza la
+            // nave al empezar. Antes eran 9u: un anillo enorme sin
+            // cráteres que hacía artificial todo el inicio. El trozo -1
+            // no lleva la base en `data.pads`, así que esta regla es la
+            // que protege su mitad del área de salida.
+            if (data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 3f + r)
                 return;
             craterCX.Add(cx);
             craterR.Add(r);
