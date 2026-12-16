@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { Mode } from "@/data/modes";
 import { useSettings } from "@/components/settings/settings-provider";
-import { Lander, Ridge, Stars } from "./vector-scene";
+import { Lander, Ridge, Stars, Thrust, WarpStars } from "./vector-scene";
 
 type SplitHeroProps = {
   modes: Mode[];
@@ -82,6 +82,11 @@ export function SplitHero({
      midline would hand the pointer to the wrong half as you move
      down. */
   const [hover, setHover] = useState<number | null>(null);
+  /* A dónde miran las flechas: la mitad bajo el puntero, sea o no
+     elegible. `hover` solo reclama mitades jugables (la de RACE no
+     ensancha), así que las flechas necesitan su propio apunte: si
+     no, nunca podrían mirar a la derecha. */
+  const [pointed, setPointed] = useState<number | null>(null);
   const hero = useRef<HTMLElement | null>(null);
 
   /* Whether the halves are stacked rows (narrow) rather than the
@@ -180,10 +185,13 @@ export function SplitHero({
   /* a mouse moves the cut; a finger has to be down, or the hero would
      answer a scroll passing over it. Las mitades en `coming-soon` no
      se reclaman: la composición se queda a su tamaño de reposo y el
-     aviso de la mitad no parpadea con el puntero. */
+     aviso de la mitad no parpadea con el puntero. Las flechas, en
+     cambio, sí apuntan a la mitad bajo el puntero sea cual sea, para
+     que cambien de dirección según el modo. */
   const track = (e: ReactPointerEvent) => {
     if (e.pointerType !== "mouse") return;
     const target = near(e.clientX, e.clientY);
+    setPointed(target);
     if (target !== null && modes[target]?.status === "coming-soon") {
       setHover(null);
       return;
@@ -205,11 +213,10 @@ export function SplitHero({
 
   /* Which way the chevrons point: at the half under the pointer, or —
      once the pointer is in the dead band or has left — at the one that
-     is locked. Hover first because it is the live gesture; the lock is
-     what they fall back to, so they never point at nothing while a mode
-     is chosen. */
+     is locked. El apunte (`pointed`) cubre ambas mitades, jugable o
+     no; el ensanche (`hover`) solo las jugables. */
   const locked = selected ? modes.findIndex((m) => m.id === selected) : -1;
-  const pointing = hover ?? (locked === -1 ? null : locked);
+  const pointing = pointed ?? (locked === -1 ? null : locked);
 
   return (
     <section
@@ -218,7 +225,10 @@ export function SplitHero({
       ref={hero}
       style={cut}
       onPointerMove={track}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        setHover(null);
+        setPointed(null);
+      }}
     >
       {modes.map((mode, i) => {
         const side = i === 0 ? "left" : "right";
@@ -231,7 +241,9 @@ export function SplitHero({
               ? "dimmed"
               : "idle";
         const isLaunched = launched === mode.id;
-        const d = hover === null ? null : Math.abs(i - hover);
+        /* La cercanía para resaltar: la mitad bajo el puntero, sea
+           jugable o no (`pointed`), no solo la reclamada (`hover`). */
+        const d = pointed === null ? null : Math.abs(i - pointed);
 
         return (
           <article
@@ -261,9 +273,30 @@ export function SplitHero({
             {/* the scene, behind everything and never a target */}
             <div className="split-scene" aria-hidden="true">
               <Stars />
-              <div className="split-scene-lander">
-                <Lander className="h-full w-full" />
-              </div>
+              {comingSoon ? (
+                <>
+                  <WarpStars />
+                  <div className="split-scene-lander split-scene-lander--lead">
+                    <Lander className="h-full w-full" />
+                    <div className="split-thrust">
+                      <Thrust className="h-full w-full" />
+                    </div>
+                  </div>
+                  <div className="split-scene-lander split-scene-lander--rival">
+                    <Lander className="h-full w-full" />
+                    <div className="split-thrust">
+                      <Thrust className="h-full w-full" />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="split-scene-lander">
+                  <Lander className="h-full w-full" />
+                  <div className="split-thrust">
+                    <Thrust className="h-full w-full" />
+                  </div>
+                </div>
+              )}
               <Ridge variant={mode.variant} className="split-scene-ridge" />
             </div>
 

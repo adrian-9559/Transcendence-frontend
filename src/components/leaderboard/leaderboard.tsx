@@ -1,241 +1,512 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import { Watcher } from "@/components/shared/eye-tracker";
-import { leaderboard } from "@/data/leaderboard";
+import { useEffect, useMemo, useState } from "react";
+import { PilotMark } from "@/components/profile/pilot-mark";
+import { useAuth } from "@/components/auth/auth-provider";
+import { BridgeError, ask } from "@/lib/bridge";
 import { readPilotAvatar } from "@/data/eye";
-import { isThemeId } from "@/data/themes";
+import type {
+  LeaderboardData,
+  LeaderboardMetric,
+  LeaderboardMode,
+  LeaderboardPeriod,
+  LeaderboardRow,
+  LeaderboardScope,
+} from "@/lib/leaderboard";
 
-type Filter = "ALL" | "ENDLESS" | "TIME ATTACK";
+/**
+ * La tabla del ranking, leída del backend en vivo.
+ *
+ * Antes pintaba el mock de `data/leaderboard.ts`; ahora pide
+ * `GET /api/leaderboard` con los filtros de la cabecera y pinta lo que
+ * vuelva. Dos cosas que vienen de la API y cambian el aspecto:
+ *
+ *   - El backend devuelve UN valor por fila (`value`), el de la métrica
+ *     elegida, no score/landings/time a la vez. Por eso la última
+ *     columna cambia de cabecera con el selector y las columnas del
+ *     mock (MODE, LANDINGS) se fueron: por fila ya no existen.
+ *   - Los modos del backend son `landing` y `race`, que es como además
+ *     se titulan los modos del juego, así que los filtros hablan igual
+ *     que la API en vez de traducirse por el camino.
+ *
+ * El filtrado es servidor: cada cambio relee la ruta con la query
+ * nueva, porque el ranking se calcula en cada petición (no hay caché)
+ * y paginar en cliente solo mentiría sobre el `total`.
+ */
 
-const filters: Filter[] = ["ALL", "ENDLESS", "TIME ATTACK"];
+/** Filas por página. El backend tope `limit` en 100; 50 es su defecto. */
+const PAGE = 50;
 
-const columns = [
-  { label: "RANK", align: "left" },
-  { label: "PILOT", align: "left" },
-  { label: "MODE", align: "left" },
-  { label: "SCORE", align: "right" },
-  { label: "LANDINGS", align: "right" },
-  { label: "FLIGHT TIME", align: "right" },
-] as const;
+const modes: { id: LeaderboardMode; label: string }[] = [
+  { id: "all", label: "ALL" },
+  { id: "landing", label: "LANDING" },
+  { id: "race", label: "RACE" },
+];
+
+const periods: { id: LeaderboardPeriod; label: string }[] = [
+  { id: "all", label: "ALL TIME" },
+  { id: "day", label: "24 H" },
+  { id: "week", label: "WEEK" },
+  { id: "month", label: "MONTH" },
+];
+
+const scopes: { id: LeaderboardScope; label: string }[] = [
+  { id: "all", label: "ALL PILOTS" },
+  { id: "friends", label: "FRIENDS" },
+];
+
+/** Las once métricas que el backend sabe agregar, en su orden de uso. */
+const metrics: { id: LeaderboardMetric; label: string }[] = [
+  { id: "score", label: "SCORE" },
+  { id: "bestScore", label: "BEST SCORE" },
+  { id: "distance", label: "DISTANCE" },
+  { id: "terrainTons", label: "TERRAIN TONS" },
+  { id: "playerHits", label: "PLAYER HITS" },
+  { id: "asteroidsDestroyed", label: "ASTEROIDS" },
+  { id: "maxSpeed", label: "MAX SPEED" },
+  { id: "avgSpeed", label: "AVG SPEED" },
+  { id: "fuel", label: "FUEL" },
+  { id: "timeMs", label: "FLIGHT TIME" },
+  { id: "matchesPlayed", label: "MATCHES" },
+];
+
+function metricLabel(metric: LeaderboardMetric): string {
+  return metrics.find((item) => item.id === metric)?.label ?? "SCORE";
+}
+
+/** `1:04:09` — el mismo reloj que usaba el mock, horas siempre. */
+function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** El valor formateado según la métrica que lo ordena. */
+function formatValue(metric: LeaderboardMetric, value: number): string {
+  if (metric === "timeMs") return formatClock(value);
+  if (metric === "fuel") {
+    return value.toLocaleString("en-US", { maximumFractionDigits: 1 });
+  }
+  return Math.round(value).toLocaleString("en-US");
+}
 
 export function Leaderboard() {
-  const [filter, setFilter] = useState<Filter>("ALL");
+  const { user } = useAuth();
 
-  const rows = leaderboard.filter(
-    (entry) => filter === "ALL" || entry.mode === filter,
-  );
+  const [metric, setMetric] = useState<LeaderboardMetric>("score");
+  const [mode, setMode] = useState<LeaderboardMode>("all");
+  const [period, setPeriod] = useState<LeaderboardPeriod>("all");
+  const [scope, setScope] = useState<LeaderboardScope>("all");
+  const [offset, setOffset] = useState(0);
+  /* Cambiar de filtro vuelve a la primera página: el offset viejo ya no
+     apunta a nada en un ranking recalculado. */
+  const reset = () => setOffset(0);
+
+  /* Un intento más cambia la clave y vuelve a disparar la petición:
+     el botón RETRY no necesita un conducto propio. */
+  const [attempt, setAttempt] = useState(0);
+
+  /* Cada petición se guarda con LA CLAVE de los filtros que la pidieron,
+     no aparte: así un cambio de filtro deja de mirar la respuesta
+     anterior sin necesidad de apagarla a mano, y mientras llega la
+     nueva se ve la pantalla de carga en vez de la tabla vieja. */
+  const requestKey = `${metric}|${mode}|${period}|${scope}|${offset}|${attempt}`;
+  const [result, setResult] = useState<{ key: string; data: LeaderboardData } | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+
+  useEffect(() => {
+    /* `live` se apaga al desmontar o al cambiar de filtro: una respuesta
+       tardía de la página anterior no puede pintar encima de la nueva. */
+    let live = true;
+    const query = new URLSearchParams({
+      metric,
+      mode,
+      period,
+      scope,
+      limit: String(PAGE),
+      offset: String(offset),
+    });
+
+    ask<LeaderboardData>(`/api/leaderboard?${query}`)
+      .then((data) => {
+        if (live) setResult({ key: requestKey, data });
+      })
+      .catch((reason: unknown) => {
+        if (!live) return;
+        setFailure({
+          key: requestKey,
+          message:
+            reason instanceof BridgeError && reason.status === 401
+              ? "Your session expired — sign in again"
+              : reason instanceof BridgeError
+                ? reason.message
+                : "The ranking is unavailable right now",
+        });
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [requestKey, metric, mode, period, scope, offset]);
+
+  const fresh = result !== null && result.key === requestKey;
+  const board = fresh ? result.data : null;
+  const error =
+    failure !== null && failure.key === requestKey ? failure.message : null;
+  const loading = !fresh && error === null;
+
+  /* `me` es tu posición en el ranking COMPLETO y la página es solo una
+     ventana: si tu fila no cae aquí, se añade al final la tuya con la
+     posición que dice `me`, que es el «vas el 7.º» de cualquier página. */
+  const rows = useMemo<LeaderboardRow[]>(() => {
+    if (!board) return [];
+
+    const entries = [...board.entries];
+    const mine =
+      board.me && user && !entries.some((row) => row.pilot.id === user.id)
+        ? {
+            rank: board.me.rank,
+            pilot: {
+              id: user.id,
+              name: user.name,
+              level: user.level ?? 1,
+              avatar: user.avatar,
+              avatarUrl: user.avatarUrl,
+            },
+            value: board.me.value,
+            matchesPlayed: board.me.matchesPlayed,
+          }
+        : null;
+
+    return mine ? [...entries, mine] : entries;
+  }, [board, user]);
+
+  /* Con `matchesPlayed` como métrica, la columna de partidas y la del
+     valor dirían lo mismo: se pinta una. */
+  const showMatches = metric !== "matchesPlayed";
+  const columns: { label: string; align: "left" | "right" }[] = [
+    { label: "RANK", align: "left" },
+    { label: "PILOT", align: "left" },
+    { label: "LEVEL", align: "right" },
+    ...(showMatches ? [{ label: "MATCHES", align: "right" as const }] : []),
+    { label: metricLabel(metric), align: "right" },
+  ];
+
+  const limit = board?.limit ?? PAGE;
+  const total = board?.total ?? 0;
+  const page = Math.floor(offset / limit) + 1;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const ready = board !== null && !loading;
+
+  /* La cabecera dice qué ranking estás mirando. Con todo por defecto es
+     el GLOBAL de siempre; al mover un filtro se enlista solo lo que
+     cambia, que es más corto que repetir las tres etiquetas. */
+  const headline =
+    [
+      mode !== "all" ? modes.find((item) => item.id === mode)?.label : null,
+      period !== "all" ? periods.find((item) => item.id === period)?.label : null,
+      scope !== "all" ? scopes.find((item) => item.id === scope)?.label : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "GLOBAL";
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-2">
-          {filters.map((item) => (
+      <div className="mb-6 flex items-baseline justify-between">
+        <h1 className="hud text-vector !text-[1.5rem] sm:!text-[1.85rem]">RANKING</h1>
+        <span className="hud text-vector-mid">{headline}</span>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Game mode">
+          {modes.map((item) => (
             <button
-              key={item}
+              key={item.id}
               type="button"
-              onClick={() => setFilter(item)}
-              aria-pressed={filter === item}
+              onClick={() => {
+                setMode(item.id);
+                reset();
+              }}
+              aria-pressed={mode === item.id}
               className={`hud cursor-pointer border px-3 py-1.5 transition-colors ${
-                filter === item
+                mode === item.id
                   ? "border-neon bg-neon text-void"
                   : "border-vector-line text-vector-dim hover:text-neon"
               }`}
             >
-              {item}
+              {item.label}
             </button>
           ))}
         </div>
-        <span className="hud text-vector-mid">
-          {String(rows.length).padStart(2, "0")} PILOTS
+        <span className="hud text-vector-mid" aria-live="polite">
+          {String(total).padStart(2, "0")} PILOTS
         </span>
       </div>
 
-      <div
-        className="wire hidden overflow-x-auto overscroll-x-contain lg:block"
-        role="region"
-        aria-label="Leaderboard table. Scroll horizontally to see all columns."
-        tabIndex={0}
-      >
-        <table className="w-full min-w-[640px] border-collapse">
-          <thead>
-            <tr className="border-b border-vector-line">
-              {columns.map((column) => (
-                <th
-                  key={column.label}
-                  scope="col"
-                  className={`hud px-4 py-3 text-vector-dim ${
-                    column.align === "right" ? "text-right" : "text-left"
-                  }`}
-                >
-                  {column.label}
-                </th>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <label
+          className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2"
+          htmlFor="leaderboard-metric"
+        >
+          <span className="hud-chip text-vector-dim">METRIC</span>
+          <span className="relative block min-w-0">
+            <select
+              id="leaderboard-metric"
+              value={metric}
+              onChange={(event) => {
+                setMetric(event.target.value as LeaderboardMetric);
+                reset();
+              }}
+              className="hud-chip min-h-11 w-full appearance-none border border-vector-line bg-void py-2 pl-3 pr-10 text-vector outline-none transition-colors hover:border-vector-mid focus:border-neon focus-visible:ring-1 focus-visible:ring-neon"
+            >
+              {metrics.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((entry, index) => {
-              const isYou = entry.pilot === "PILOT_001";
-              /* La cara sale de la fila, no de los ajustes de quien mira:
-                 cada piloto pinta la suya. Normalizada aquí porque el
-                 dato viene de fuera (hoy el mock, mañana el backend) y
-                 lo raro enseña el avatar por defecto. Quieta (`idle`):
-                 catorce caras siguiendo al cursor a la vez no se leen. */
-              const mark =
-                readPilotAvatar(entry.avatar) ?? { shape: "Cube", eyes: "Slant" };
-              const accent = isThemeId(entry.hue) ? entry.hue : null;
+            </select>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-vector-mid transition-colors"
+            >
+              ⌄
+            </span>
+          </span>
+        </label>
 
-              return (
-                <tr
-                  key={`${entry.pilot}-${entry.mode}`}
-                  className={`border-b border-vector-line transition-colors last:border-0 hover:bg-neon/5 ${
-                    isYou ? "bg-neon/10" : ""
-                  }`}
-                >
-                  <td
-                    className={`hud px-4 py-3 tabular-nums ${
-                      index < 3 ? "glow-text" : "text-vector-dim"
-                    }`}
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </td>
-                  <td className="pixel-case px-4 py-3">
-                    <span className="flex items-center gap-3">
-                      <span
-                        className="pilot-mark"
-                        data-theme={accent ?? undefined}
-                        style={{ "--pilot": "28px" } as CSSProperties}
-                        aria-hidden="true"
-                      >
-                        {entry.avatarUrl ? (
-                          <img
-                            src={entry.avatarUrl}
-                            alt=""
-                            width={28}
-                            height={28}
-                            className="rounded-full object-cover"
-                          />
-                        ) : (
-                          <Watcher
-                            size={28}
-                            frameSize={28}
-                            shape={mark.shape}
-                            eyes={mark.eyes}
-                            idle
-                          />
-                        )}
-                      </span>
-                      <span className={isYou ? "glow-text" : "text-vector"} style={{ fontFamily: 'var(--font-pixel-case)' }}>
-                        {entry.pilot}
-                        {isYou ? " (YOU)" : ""}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="hud px-4 py-3 text-vector-dim">{entry.mode}</td>
-                  <td className="hud px-4 py-3 text-right tabular-nums text-vector">
-                    {entry.score.toLocaleString("en-US")}
-                  </td>
-                  <td className="hud px-4 py-3 text-right tabular-nums text-vector-dim">
-                    {entry.landings}
-                  </td>
-                  <td className="hud px-4 py-3 text-right tabular-nums text-vector-dim">
-                    {entry.flightTime}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Period">
+            <span className="hud-chip text-vector-dim">PERIOD</span>
+            {periods.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setPeriod(item.id);
+                  reset();
+                }}
+                aria-pressed={period === item.id}
+                className={`hud cursor-pointer border px-3 py-1.5 transition-colors ${
+                  period === item.id
+                    ? "border-neon bg-neon text-void"
+                    : "border-vector-line text-vector-dim hover:text-neon"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
+            <span className="hud-chip text-vector-dim">WHO</span>
+            {scopes.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setScope(item.id);
+                  reset();
+                }}
+                aria-pressed={scope === item.id}
+                className={`hud cursor-pointer border px-3 py-1.5 transition-colors ${
+                  scope === item.id
+                    ? "border-neon bg-neon text-void"
+                    : "border-vector-line text-vector-dim hover:text-neon"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <ol
-        className="wire divide-y divide-vector-line lg:hidden"
-        aria-label="Pilot rankings"
-      >
-        {rows.map((entry, index) => {
-          const isYou = entry.pilot === "PILOT_001";
-          const mark =
-            readPilotAvatar(entry.avatar) ?? { shape: "Cube", eyes: "Slant" };
-          const accent = isThemeId(entry.hue) ? entry.hue : null;
-
-          return (
-            <li
-              key={`${entry.pilot}-${entry.mode}-mobile`}
-              className={`p-3 sm:p-4 ${isYou ? "bg-neon/10" : ""}`}
-            >
-              <article aria-label={`Rank ${index + 1}: ${entry.pilot}`}>
-                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                  <span
-                    className={`hud w-7 shrink-0 tabular-nums sm:w-8 ${
-                      index < 3 ? "glow-text" : "text-vector-dim"
-                    }`}
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    className="pilot-mark shrink-0"
-                    data-theme={accent ?? undefined}
-                    style={{ "--pilot": "28px" } as CSSProperties}
-                    aria-hidden="true"
-                  >
-                    {entry.avatarUrl ? (
-                      <img
-                        src={entry.avatarUrl}
-                        alt=""
-                        width={28}
-                        height={28}
-                        className="rounded-full object-cover"
-                      />
-                    ) : (
-                      <Watcher
-                        size={28}
-                        frameSize={28}
-                        shape={mark.shape}
-                        eyes={mark.eyes}
-                        idle
-                      />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`truncate text-[0.7rem] sm:text-xs ${
-                        isYou ? "glow-text" : "text-vector"
+      {error ? (
+        <div className="wire flex flex-col items-center gap-4 p-8 text-center">
+          <p className="hud text-vector-mid">{error}</p>
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="hud cursor-pointer border border-neon px-4 py-2 text-neon transition-colors hover:bg-neon hover:text-void"
+          >
+            RETRY
+          </button>
+        </div>
+      ) : !board && loading ? (
+        <div className="wire p-8 text-center">
+          <p className="hud text-vector-mid">LOADING RANKING…</p>
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="wire p-8 text-center">
+          <p className="hud text-vector-mid">NO PILOTS MATCH THESE FILTERS</p>
+        </div>
+      ) : (
+        <>
+          <div
+            className="wire hidden overflow-x-auto overscroll-x-contain lg:block"
+            role="region"
+            aria-label="Leaderboard table. Scroll horizontally to see all columns."
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[640px] border-collapse">
+              <thead>
+                <tr className="border-b border-vector-line">
+                  {columns.map((column) => (
+                    <th
+                      key={column.label}
+                      scope="col"
+                      className={`hud px-4 py-3 text-vector-dim ${
+                        column.align === "right" ? "text-right" : "text-left"
                       }`}
-                      style={{ fontFamily: "var(--font-pixel-case)" }}
                     >
-                      {entry.pilot}{isYou ? " (YOU)" : ""}
-                    </p>
-                    <p className="hud-chip mt-1 truncate text-vector-mid">
-                      {entry.mode}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="hud-chip text-vector-mid">SCORE</p>
-                    <p className="hud glow-text tabular-nums text-vector">
-                      {entry.score.toLocaleString("en-US")}
-                    </p>
-                  </div>
-                </div>
+                      {column.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const isYou = user !== null && row.pilot.id === user.id;
+                  const name = row.pilot.name ?? "UNNAMED PILOT";
+                  const mark = readPilotAvatar(row.pilot.avatar);
 
-                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-vector-line pt-3 pl-10 sm:pl-11">
-                  <div className="min-w-0">
-                    <dt className="hud-chip text-vector-mid">LANDINGS</dt>
-                    <dd className="hud mt-1 tabular-nums text-vector-dim">
-                      {entry.landings}
-                    </dd>
-                  </div>
-                  <div className="min-w-0 text-right">
-                    <dt className="hud-chip text-vector-mid">FLIGHT TIME</dt>
-                    <dd className="hud mt-1 tabular-nums text-vector-dim">
-                      {entry.flightTime}
-                    </dd>
-                  </div>
-                </dl>
-              </article>
-            </li>
-          );
-        })}
-      </ol>
+                  return (
+                    <tr
+                      key={`${row.pilot.id}-${row.rank}`}
+                      className={`border-b border-vector-line transition-colors last:border-0 hover:bg-neon/5 ${
+                        isYou ? "bg-neon/10" : ""
+                      }`}
+                    >
+                      <td
+                        className={`hud px-4 py-3 tabular-nums ${
+                          row.rank <= 3 ? "glow-text" : "text-vector-dim"
+                        }`}
+                      >
+                        {String(row.rank).padStart(2, "0")}
+                      </td>
+                      <td className="pixel-case px-4 py-3">
+                        <span className="flex items-center gap-3">
+                          <PilotMark
+                            avatar={row.pilot.avatar}
+                            avatarUrl={row.pilot.avatarUrl}
+                            hue={mark?.color ?? null}
+                            size={28}
+                          />
+                          <span
+                            className={isYou ? "glow-text" : "text-vector"}
+                            style={{ fontFamily: "var(--font-pixel-case)" }}
+                          >
+                            {name}
+                            {isYou ? " (YOU)" : ""}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="hud px-4 py-3 text-right tabular-nums text-vector-dim">
+                        {row.pilot.level}
+                      </td>
+                      {showMatches ? (
+                        <td className="hud px-4 py-3 text-right tabular-nums text-vector-dim">
+                          {row.matchesPlayed}
+                        </td>
+                      ) : null}
+                      <td className="hud px-4 py-3 text-right tabular-nums text-vector">
+                        {formatValue(metric, row.value)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <ol
+            className="wire divide-y divide-vector-line lg:hidden"
+            aria-label="Pilot rankings"
+          >
+            {rows.map((row) => {
+              const isYou = user !== null && row.pilot.id === user.id;
+              const name = row.pilot.name ?? "UNNAMED PILOT";
+              const mark = readPilotAvatar(row.pilot.avatar);
+
+              return (
+                <li
+                  key={`${row.pilot.id}-${row.rank}-mobile`}
+                  className={`p-3 sm:p-4 ${isYou ? "bg-neon/10" : ""}`}
+                >
+                  <article aria-label={`Rank ${row.rank}: ${name}`}>
+                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                      <span
+                        className={`hud w-7 shrink-0 tabular-nums sm:w-8 ${
+                          row.rank <= 3 ? "glow-text" : "text-vector-dim"
+                        }`}
+                      >
+                        {String(row.rank).padStart(2, "0")}
+                      </span>
+                      <PilotMark
+                        avatar={row.pilot.avatar}
+                        avatarUrl={row.pilot.avatarUrl}
+                        hue={mark?.color ?? null}
+                        size={28}
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`truncate text-[0.7rem] sm:text-xs ${
+                            isYou ? "glow-text" : "text-vector"
+                          }`}
+                          style={{ fontFamily: "var(--font-pixel-case)" }}
+                        >
+                          {name}
+                          {isYou ? " (YOU)" : ""}
+                        </p>
+                        <p className="hud-chip mt-1 truncate text-vector-mid">
+                          LV {row.pilot.level}
+                          {showMatches ? ` · ${row.matchesPlayed} MATCHES` : ""}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="hud-chip text-vector-mid">{metricLabel(metric)}</p>
+                        <p className="hud glow-text tabular-nums text-vector">
+                          {formatValue(metric, row.value)}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+
+      {ready && total > limit ? (
+        <nav
+          className="mt-6 flex items-center justify-between gap-4"
+          aria-label="Leaderboard pages"
+        >
+          <button
+            type="button"
+            onClick={() => setOffset(Math.max(0, offset - limit))}
+            disabled={offset === 0}
+            className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector-dim transition-colors enabled:hover:border-neon enabled:hover:text-neon disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← PREV
+          </button>
+          <span className="hud tabular-nums text-vector-mid">
+            PAGE {page} / {pages}
+          </span>
+          <button
+            type="button"
+            onClick={() => setOffset(offset + limit)}
+            disabled={offset + limit >= total}
+            className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector-dim transition-colors enabled:hover:border-neon enabled:hover:text-neon disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            NEXT →
+          </button>
+        </nav>
+      ) : null}
     </>
   );
 }
