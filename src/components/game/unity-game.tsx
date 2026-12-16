@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
+import { recordGuestMatch } from "@/lib/guest-matches";
 import { GameInstruments } from "@/components/game/game-instruments";
 import { TouchControls, type TouchLayout } from "@/components/game/touch-controls";
 
@@ -196,13 +197,26 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             parsed.outcome === "crash") &&
           typeof parsed.title === "string"
         ) {
+          const points =
+            typeof parsed.points === "number" ? parsed.points : 0;
           setResult({
             outcome: parsed.outcome,
             title: parsed.title,
             subtitle:
               typeof parsed.subtitle === "string" ? parsed.subtitle : "",
-            points: typeof parsed.points === "number" ? parsed.points : 0,
+            points,
           });
+          /* El invitado no guarda en el backend: la partida se apunta
+             en el navegador para que el ranking le enseñe dónde
+             quedaría (ver lib/guest-matches.ts). */
+          if (!signedInRef.current) {
+            recordGuestMatch({
+              mode: modeId,
+              points,
+              outcome: parsed.outcome,
+              at: Date.now(),
+            });
+          }
           /* El 401 puede llegar antes que el resultado: el invitado
              sale ya como `guest` y no se queda en SYNCING… */
           setSync(signedInRef.current ? "saving" : "guest");
@@ -252,7 +266,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         onAuthRequired,
       );
     };
-  }, [router]);
+  }, [router, modeId]);
 
   /* La escena vive de verdad cuando empieza a emitir telemetría
      (HUDController, ~12 Hz). `ready` solo dice que el runtime

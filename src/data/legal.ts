@@ -81,11 +81,11 @@ export const PRIVACY_DOC: LegalDoc = {
       heading: { en: "4. Cookies", es: "4. Cookies" },
       paragraphs: {
         en: [
-          "We use strictly necessary cookies only: an encrypted session cookie that keeps you logged in, and a local preference for theme and display settings. These are required for the site to work and do not require consent under EU rules.",
+          "We use strictly necessary cookies only: an encrypted session cookie that keeps you logged in, a local preference for theme and display settings, and, if you play as a guest, the scores of your guest runs, kept in that browser tab only until you close it. These are required for the site to work and do not require consent under EU rules.",
           "We do not use advertising, cross-site tracking, or third-party analytics cookies. If that ever changes, we will ask for your consent first.",
         ],
         es: [
-          "Solo usamos cookies estrictamente necesarias: una cookie de sesión cifrada que mantiene tu sesión iniciada y una preferencia local de tema y visualización. Son imprescindibles para que la web funcione y no requieren consentimiento según la normativa europea.",
+          "Solo usamos cookies estrictamente necesarias: una cookie de sesión cifrada que mantiene tu sesión iniciada, una preferencia local de tema y visualización y, si juegas como invitado, las puntuaciones de tus partidas de invitado, guardadas solo en esa pestaña del navegador hasta que la cierras. Son imprescindibles para que la web funcione y no requieren consentimiento según la normativa europea.",
           "No usamos cookies de publicidad, seguimiento entre sitios ni analítica de terceros. Si eso cambiara algún día, te pediríamos consentimiento antes.",
         ],
       },
