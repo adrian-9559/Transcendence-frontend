@@ -271,3 +271,5 @@ npm run dev    # http://localhost:5500 (el backend va en :3000)
 npm run build  # build de producción
 npm run lint   # eslint
 ```
+
+Cada push a `main` despliega automáticamente en Vercel.
