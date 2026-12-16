@@ -19,7 +19,7 @@ export const LEGAL_TEAM = "Transcendace Team";
 
 export const PRIVACY_DOC: LegalDoc = {
   slug: "privacy",
-  updated: "2026-12-01",
+  updated: "2026-12-16",
   title: { en: "Privacy Policy", es: "Política de privacidad" },
   intro: {
     en: "This Privacy Policy explains what personal data Transcendace Team collects when you use this website, why we collect it, and the rights you have under the General Data Protection Regulation (EU) 2016/679 (GDPR). This is a non-commercial student project: we collect the minimum data needed to run the game, your account, and the community features.",
@@ -81,11 +81,11 @@ export const PRIVACY_DOC: LegalDoc = {
       heading: { en: "4. Cookies", es: "4. Cookies" },
       paragraphs: {
         en: [
-          "We use strictly necessary cookies only: an encrypted session cookie that keeps you logged in, and a local preference for theme and display settings. These are required for the site to work and do not require consent under EU rules.",
+          "We use strictly necessary cookies only: an encrypted session cookie that keeps you logged in, a local preference for theme and display settings, and, if you play as a guest, the scores of your guest runs, kept in that browser tab only until you close it. These are required for the site to work and do not require consent under EU rules.",
           "We do not use advertising, cross-site tracking, or third-party analytics cookies. If that ever changes, we will ask for your consent first.",
         ],
         es: [
-          "Solo usamos cookies estrictamente necesarias: una cookie de sesión cifrada que mantiene tu sesión iniciada y una preferencia local de tema y visualización. Son imprescindibles para que la web funcione y no requieren consentimiento según la normativa europea.",
+          "Solo usamos cookies estrictamente necesarias: una cookie de sesión cifrada que mantiene tu sesión iniciada, una preferencia local de tema y visualización y, si juegas como invitado, las puntuaciones de tus partidas de invitado, guardadas solo en esa pestaña del navegador hasta que la cierras. Son imprescindibles para que la web funcione y no requieren consentimiento según la normativa europea.",
           "No usamos cookies de publicidad, seguimiento entre sitios ni analítica de terceros. Si eso cambiara algún día, te pediríamos consentimiento antes.",
         ],
       },
@@ -109,11 +109,11 @@ export const PRIVACY_DOC: LegalDoc = {
       heading: { en: "6. Sharing and processors", es: "6. Cesiones y encargados" },
       paragraphs: {
         en: [
-          "We do not sell your data and we do not share it with advertisers. Your username, avatar, scores, and achievements are visible to other players because that is the purpose of leaderboards and tournaments.",
+          "We do not sell your data and we do not share it with advertisers. Your username, avatar, scores, and achievements are visible to other players because that is the purpose of leaderboards and tournaments. The leaderboard (username, avatar, level, and scores) can also be seen by guests who play without an account.",
           "The backend API and chat WebSocket run on our hosting infrastructure (configured via the deployment environment). Hosting providers process data on our behalf under Art. 28 GDPR and only to operate the service.",
         ],
         es: [
-          "No vendemos tus datos ni los compartimos con anunciantes. Tu usuario, avatar, puntuaciones y logros son visibles para otros jugadores porque esa es la finalidad de las clasificaciones y torneos.",
+          "No vendemos tus datos ni los compartimos con anunciantes. Tu usuario, avatar, puntuaciones y logros son visibles para otros jugadores porque esa es la finalidad de las clasificaciones y torneos. La clasificación (usuario, avatar, nivel y puntuaciones) también la pueden ver los invitados que juegan sin cuenta.",
           "La API del backend y el WebSocket del chat corren en nuestra infraestructura de alojamiento (según el entorno de despliegue). Los proveedores de hosting tratan datos por nuestra cuenta bajo el art. 28 RGPD y solo para operar el servicio.",
         ],
       },

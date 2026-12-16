@@ -61,8 +61,9 @@ dónde volver tras entrar.
 
 Dos mitades (`SplitHero`): **ENDLESS** (una superficie, un tanque,
 aterriza y el siguiente descenso empieza más alto) y **RACE**
-(multijugador, `coming-soon`). `/game` **exige sesión**: sin ella, el
-proxy y el `AuthProvider` redirigen a `/signin?next=/game` (§3).
+(multijugador, `coming-soon`). `/game` **no exige sesión**: se puede
+jugar como invitado (PLAY AS GUEST en `/signin`). Sin sesión la partida
+no se guarda y el modal de resultado lo dice (GUEST — SCORE NOT SAVED).
 
 ### Partida (Unity embebido)
 
