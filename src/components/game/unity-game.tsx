@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Maximize2, Minimize2, Pause, Play, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
 import { recordGuestMatch } from "@/lib/guest-matches";
@@ -714,12 +714,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     sendToGame("Restart", "");
   };
 
-  const openMenu = () => {
-    setMenuView("root");
-    setCapturing(null);
-    setMenuOpen(true);
-  };
-
   const closeMenu = () => {
     setMenuView("root");
     setCapturing(null);
@@ -740,12 +734,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const openControls = () => {
-    setCapturing(null);
-    setMenuView("options");
-    setMenuOpen(true);
-  };
-
   const resetBindings = () => {
     setCapturing(null);
     setBindings({
@@ -761,9 +749,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
   ];
 
-  const barButton =
-    "hud inline-flex min-h-11 cursor-pointer items-center gap-2 px-3 text-vector transition-colors hover:text-neon disabled:cursor-not-allowed disabled:opacity-40";
-
   return (
     <section
       ref={sectionRef}
@@ -774,6 +759,20 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           : "game-screen mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-3 pt-4 pb-10 sm:px-8 sm:pt-8"
       }
     >
+      {/* Volver a elegir modo, encima de la caja, a la izquierda. */}
+      {!isFull && (
+        <div className="game-screen__bar flex">
+          <button
+            type="button"
+            onClick={exitToMenu}
+            className="hud inline-flex min-h-11 cursor-pointer items-center gap-2 pr-3 !text-[0.875rem] text-vector transition-colors hover:text-neon"
+          >
+            <ArrowLeft size={18} strokeWidth={2} aria-hidden />
+            MENU
+          </button>
+        </div>
+      )}
+
       <div className="game-screen__crt relative overflow-hidden border border-neon/50 bg-black shadow-[0_0_24px_var(--glow-soft)]">
         {/* Pantalla completa, en la esquina de la caja como en un
             reproductor de vídeo. Por encima del juego y de la carga,
@@ -957,15 +956,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     >
                       CONTINUE
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setMenuView("options")}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
+                    >
+                      CONTROLS
+                    </button>
                     {isFull && (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => setMenuView("options")}
-                          className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
-                        >
-                          CONTROLS
-                        </button>
                         <button
                           type="button"
                           onClick={exitToMenu}
@@ -1123,10 +1122,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     </button>
                     <button
                       type="button"
-                      onClick={closeMenu}
+                      onClick={() => {
+                        setCapturing(null);
+                        setMenuView("root");
+                      }}
                       className="hud flex-1 cursor-pointer border-2 border-neon bg-neon py-2 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
                     >
-                      DONE
+                      BACK
                     </button>
                   </div>
                 </div>
@@ -1230,47 +1232,35 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         )}
       </div>
 
-      {/* Barra del módulo, debajo de la caja y con su mismo ancho: a la
-          izquierda salir, a la derecha pausa y controles. En móvil
-          solo iconos (con su nombre para lectores de pantalla). En
-          pantalla completa no está: ahí manda la pausa. */}
-      <div
-        hidden={isFull}
-        className="game-screen__bar flex items-center justify-between gap-2 border-b border-vector-line"
-      >
-        <button type="button" onClick={exitToMenu} className={barButton}>
-          <ArrowLeft size={18} strokeWidth={2} aria-hidden />
-          <span>MENU</span>
-        </button>
-        <p className="hud hidden truncate text-vector-dim md:block">{title}</p>
-        <div className="flex items-center">
-          <button
-            type="button"
-            onClick={() => (menuOpen ? closeMenu() : openMenu())}
-            disabled={!ready || result !== null}
-            aria-label={menuOpen ? "Resume" : "Pause"}
-            aria-keyshortcuts="Escape"
-            className={barButton}
-          >
-            {menuOpen ? (
-              <Play size={18} strokeWidth={2} aria-hidden />
-            ) : (
-              <Pause size={18} strokeWidth={2} aria-hidden />
-            )}
-            <span className="hidden sm:inline">{menuOpen ? "RESUME" : "PAUSE"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={openControls}
-            disabled={!ready || result !== null}
-            aria-label="Controls"
-            className={barButton}
-          >
-            <SlidersHorizontal size={18} strokeWidth={2} aria-hidden />
-            <span className="hidden sm:inline">CONTROLS</span>
-          </button>
-        </div>
-      </div>
+      {/* Controles, debajo de la caja: qué tecla hace cada cosa, con las
+          teclas que tenga puestas el jugador (se cambian en la pausa →
+          CONTROLS). En un aparato táctil no salen: ahí están los botones
+          de la pantalla. En pantalla completa tampoco. */}
+      {!isFull && !isTouchDevice && (
+        <dl className="game-screen__bar flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-2">
+          {[
+            { keys: bindings.left, label: "ROTATE LEFT" },
+            { keys: bindings.right, label: "ROTATE RIGHT" },
+            { keys: bindings.thrust, label: "THRUST" },
+            { keys: ["Escape"], label: "PAUSE" },
+            { keys: ["KeyF"], label: "FULLSCREEN" },
+          ].map(({ keys, label }) => (
+            <div key={label} className="flex items-center gap-2">
+              <dt className="flex gap-1">
+                {keys.map((code) => (
+                  <kbd
+                    key={code}
+                    className="hud grid min-w-8 place-items-center border border-vector-dim px-1.5 py-1 !text-[0.875rem] !tracking-normal text-vector"
+                  >
+                    {code === "Escape" ? "ESC" : keyLabel(code)}
+                  </kbd>
+                ))}
+              </dt>
+              <dd className="hud !text-[0.875rem] !tracking-[0.12em] text-vector">{label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }
