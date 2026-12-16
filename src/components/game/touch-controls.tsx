@@ -72,7 +72,7 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
   return (
     <div
       aria-label="Touch controls"
-      className="pointer-events-none absolute inset-x-0 bottom-20 z-[5] flex items-end justify-between px-4 pb-2 sm:bottom-24 sm:px-6"
+      className="game-touch pointer-events-none absolute inset-x-0 bottom-20 z-[5] flex items-end justify-between px-4 pb-2 sm:bottom-24 sm:px-6"
     >
       {layout === "stick" ? (
         <Stick setPressed={setPressed} />

@@ -690,7 +690,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           alterna igual que aquel (abrir/cerrar). El wrapper lleva
           la posición porque `.cw-orb` declara `position: relative`
           y ganaría a la utilidad `absolute` de Tailwind. */}
-      <div className="absolute right-4 top-4 z-[70]">
+      <div className="game-menu-btn absolute right-4 top-4 z-[70]">
         <button
           type="button"
           onClick={() => (menuOpen ? closeMenu() : openMenu())}

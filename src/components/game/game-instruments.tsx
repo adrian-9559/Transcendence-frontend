@@ -522,7 +522,7 @@ export function GameInstruments() {
     <PanelDefsWrapper>
       <div
         aria-label="Instrumentos de vuelo"
-        className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-2 pb-2 sm:px-4 sm:pb-3"
+        className="game-hud pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-2 pb-2 sm:px-4 sm:pb-3"
       >
         <div className="gauge-panel relative px-3 py-3 sm:px-5 sm:py-4">
           {/* tornillos avellanados */}

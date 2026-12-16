@@ -40,6 +40,51 @@ body.game-immersive .cw-dock {
   }
 }
 
+/* ── Móvil: instrumentos arriba, mandos abajo ────────────────
+   En pantallas estrechas (móviles en vertical y apaisado) el panel
+   de abajo se pisa con los botones táctiles y los cinco relojes no
+   entran a gusto: los relojes suben arriba compactos, el botón de
+   menú baja justo debajo de ellos a la derecha, y los mandos quedan
+   solos abajo con sitio de sobra. En escritorio no cambia nada. */
+@media (max-width: 820px), (max-height: 500px) {
+  .game-hud {
+    top: 0;
+    bottom: auto;
+    padding-top: 6px;
+    padding-bottom: 0;
+  }
+
+  .game-hud .gauge-panel {
+    padding: 6px 8px 8px;
+  }
+
+  /* Relojes más compactos para que los cinco quepan en 360 px. */
+  .game-hud svg[role="img"] {
+    width: 46px;
+    height: 46px;
+  }
+
+  .game-hud .gauge-plate {
+    font-size: 0.45rem;
+    padding: 3px 4px;
+  }
+
+  .game-hud .gauge-rivet {
+    width: 7px;
+    height: 7px;
+  }
+
+  /* El orbe del menú, justo debajo de los relojes a la derecha. */
+  .game-menu-btn {
+    top: 118px;
+    right: 8px;
+  }
+
+  /* Sin panel abajo, los mandos bajan al borde. */
+  .game-touch {
+    bottom: 10px;
+  }
+}
 /* ── Panel de instrumentos: velocimetro antiguo ─────────────────
    Chapa cepillada con tornillos, esferas con pátina y placas
    grabadas bajo cada reloj. Los acentos siguen siendo los del tema
