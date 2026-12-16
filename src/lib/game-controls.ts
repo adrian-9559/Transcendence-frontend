@@ -48,6 +48,12 @@ const SUPPORTED_CODES = new Set([
   "KeyD",
 ]);
 
+/** ¿La entiende el juego? Las demás no se dejan asignar: Unity no
+    sabría qué hacer con ellas y al recargar se perderían. */
+export function isSupportedKey(code: string): boolean {
+  return SUPPORTED_CODES.has(code);
+}
+
 const KEY_LABELS: Record<string, string> = {
   ArrowLeft: "←",
   ArrowRight: "→",

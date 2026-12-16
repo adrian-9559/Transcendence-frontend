@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  isSupportedKey,
   keyLabel,
   type BindingAction,
   type GameControls,
@@ -82,17 +83,21 @@ export function ControlsPanel({
   } | null>(null);
 
   /* Captura de tecla: la siguiente que se pulse va a la ranura
-     elegida; ESC cancela. Escucha en fase de captura y corta el
-     evento, para que el juego no lo vea (ESC cerraría la pausa, F
-     pondría la pantalla completa). */
+     elegida; ESC cancela. Solo valen las que entiende el juego
+     (flechas, espacio, W A S D): con otra sigue esperando. Escucha en
+     fase de captura y corta el evento, para que el juego no lo vea
+     (ESC cerraría la pausa, F pondría la pantalla completa). */
   useEffect(() => {
     if (!capturing) return;
     const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (event.code !== "Escape") {
-        setKey(capturing.action, capturing.index, event.code);
+      if (event.code === "Escape") {
+        setCapturing(null);
+        return;
       }
+      if (!isSupportedKey(event.code)) return;
+      setKey(capturing.action, capturing.index, event.code);
       setCapturing(null);
     };
     window.addEventListener("keydown", onKey, { capture: true });
@@ -167,7 +172,7 @@ export function ControlsPanel({
       <p className="hud text-center text-[0.65rem] leading-relaxed tracking-widest text-vector-mid">
         CLICK A KEY, THEN PRESS THE NEW ONE
         <br />
-        DUPLICATES SWAP · ESC CANCELS
+        ARROWS, SPACE OR W A S D · ESC CANCELS
       </p>
 
       <div className="flex gap-2">
