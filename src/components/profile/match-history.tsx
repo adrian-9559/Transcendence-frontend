@@ -1,22 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ask } from "@/lib/bridge";
 import type { MatchHistory, MatchOutcome } from "@/lib/matches";
 
 /**
- * MATCHES — el historial de partidas del piloto en el perfil.
+ * MATCHES — el historial de partidas del piloto.
  *
- * Arriba su HIGH SCORE (la mejor partida, la que cuenta en el ranking)
- * y cuántas ha jugado; debajo las 10 últimas, de la más nueva a la más
- * vieja, y LOAD MORE para seguir. La mejor partida sale marcada. Las
- * partidas de antes de guardar el resultado salen con «—».
+ * Dos formas, como los logros:
+ * - `summary` (en `/profile`): HIGH SCORE, cuántas has jugado y las 5
+ *   últimas, con VIEW ALL. Tamaño fijo: no empuja lo que va debajo por
+ *   muchas partidas que tengas.
+ * - `full` (en `/profile/matches`): el historial entero por páginas de
+ *   15, con PREV / NEXT. Cada página sustituye a la anterior en vez de
+ *   sumarse, así que la pantalla tampoco crece.
  *
- * Lo lee de `GET /api/matches` (la ruta puente) desde el navegador: así
- * el resto del perfil no espera a esta lista para pintarse.
+ * La mejor partida sale con un recuadro tenue (si está en la página).
+ * Las partidas de antes de guardar el resultado salen con «—». Lo lee
+ * de `GET /api/matches` (la ruta puente) desde el navegador: así el
+ * resto de la página no espera a esta lista para pintarse.
  */
 
-const PAGE = 10;
+const SIZE = { summary: 5, full: 15 } as const;
 
 const OUTCOME_LABEL: Record<MatchOutcome, string> = {
   landed: "LANDED",
@@ -44,51 +50,43 @@ function when(iso: string): string {
 }
 
 type State =
-  | { status: "loading" }
-  | { status: "error" }
+  | { status: "loading"; history: MatchHistory | null }
+  | { status: "error"; history: MatchHistory | null }
   | { status: "ok"; history: MatchHistory };
 
-export function MatchHistorySection() {
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [more, setMore] = useState<"idle" | "loading" | "error">("idle");
+const BUTTON =
+  "hud-chip inline-flex min-h-11 cursor-pointer items-center justify-center border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-dim disabled:opacity-50";
 
-  const load = useCallback(async () => {
-    setState({ status: "loading" });
-    try {
-      const history = await ask<MatchHistory>(`/api/matches?limit=${PAGE}&offset=0`);
-      setState({ status: "ok", history });
-    } catch {
-      setState({ status: "error" });
-    }
-  }, []);
+export function MatchHistorySection({ variant }: { variant: "summary" | "full" }) {
+  const size = SIZE[variant];
+  const [page, setPage] = useState(0);
+  const [state, setState] = useState<State>({ status: "loading", history: null });
+
+  /* Al cambiar de página se queda pintada la anterior hasta que llega
+     la nueva: sin saltos de altura ni un «LOADING» a pantalla vacía. */
+  const load = useCallback(
+    async (target: number) => {
+      setState((prev) => ({ status: "loading", history: prev.history }));
+      try {
+        const history = await ask<MatchHistory>(
+          `/api/matches?limit=${size}&offset=${target * size}`,
+        );
+        setState({ status: "ok", history });
+      } catch {
+        setState((prev) => ({ status: "error", history: prev.history }));
+      }
+    },
+    [size],
+  );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- primera carga al montar
-    void load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga la página elegida
+    void load(page);
+  }, [load, page]);
 
-  const loadMore = async () => {
-    if (state.status !== "ok") return;
-    setMore("loading");
-    try {
-      const next = await ask<MatchHistory>(
-        `/api/matches?limit=${PAGE}&offset=${state.history.entries.length}`,
-      );
-      setState({
-        status: "ok",
-        history: {
-          ...next,
-          entries: [...state.history.entries, ...next.entries],
-        },
-      });
-      setMore("idle");
-    } catch {
-      setMore("error");
-    }
-  };
-
-  const history = state.status === "ok" ? state.history : null;
+  const history = state.history;
   const best = history?.best ?? null;
+  const pages = history ? Math.max(1, Math.ceil(history.total / size)) : 1;
   /* Solo una fila marcada como la mejor, aunque haya empates: la más
      nueva de las que la igualan. Sin puntos no hay «mejor». */
   const bestId =
@@ -97,24 +95,38 @@ export function MatchHistorySection() {
       : undefined;
 
   return (
-    <section id="matches" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
+    <section
+      id="matches"
+      className={`scroll-mt-24 wire p-5 sm:p-6 ${variant === "summary" ? "mt-4" : ""}`}
+      aria-busy={state.status === "loading"}
+    >
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line pb-3">
-        <h2 className="hud text-vector">MATCHES</h2>
-        {history && history.total > 0 ? (
-          <span className="hud text-vector-mid">{history.total} PLAYED</span>
-        ) : null}
+        <h2 className="hud text-vector">{variant === "summary" ? "MATCHES" : "HISTORY"}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          {history && history.total > 0 ? (
+            <span className="hud text-vector-mid">{history.total} PLAYED</span>
+          ) : null}
+          {variant === "summary" && history && history.total > size ? (
+            <Link
+              href="/profile/matches"
+              className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
+            >
+              VIEW ALL
+            </Link>
+          ) : null}
+        </div>
       </div>
 
-      {state.status === "loading" ? (
+      {!history && state.status === "loading" ? (
         <p className="hud text-vector-mid" aria-live="polite">
           LOADING MATCHES…
         </p>
-      ) : state.status === "error" ? (
+      ) : !history && state.status === "error" ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="hud text-alert">YOUR MATCHES ARE NOT AVAILABLE RIGHT NOW</p>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => void load(page)}
             className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
           >
             RETRY
@@ -134,7 +146,11 @@ export function MatchHistorySection() {
             </p>
           </div>
 
-          <ol className="divide-y divide-vector-line border-y border-vector-line">
+          <ol
+            className={`divide-y divide-vector-line border-y border-vector-line transition-opacity ${
+              state.status === "loading" ? "opacity-50" : ""
+            }`}
+          >
             {history.entries.map((entry) => {
               const isBest = entry.id === bestId;
               return (
@@ -146,13 +162,13 @@ export function MatchHistorySection() {
                 >
                   <span className="hud-chip text-vector-mid">{when(entry.recordedAt)}</span>
                   <span
-                    className={`hud flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap sm:order-none ${
+                    className={`hud order-3 flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap sm:order-none ${
                       entry.outcome === "crash"
                         ? "text-alert"
                         : entry.outcome === "landed"
                           ? "text-neon"
                           : "text-vector"
-                    } order-3`}
+                    }`}
                   >
                     <span>{entry.outcome ? OUTCOME_LABEL[entry.outcome] : "—"}</span>
                     {isBest ? (
@@ -170,20 +186,35 @@ export function MatchHistorySection() {
             })}
           </ol>
 
-          {history.entries.length < history.total ? (
-            <div className="mt-4 flex flex-wrap items-center gap-3">
+          {variant === "full" && pages > 1 ? (
+            <nav
+              aria-label="Match history pages"
+              className="mt-4 flex items-center justify-between gap-3"
+            >
               <button
                 type="button"
-                onClick={() => void loadMore()}
-                disabled={more === "loading"}
-                className="hud-chip inline-flex min-h-11 cursor-pointer items-center border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon disabled:cursor-wait disabled:opacity-60"
+                onClick={() => setPage((p) => p - 1)}
+                disabled={page === 0 || state.status === "loading"}
+                className={BUTTON}
               >
-                {more === "loading" ? "LOADING…" : "LOAD MORE"}
+                ← PREV
               </button>
-              {more === "error" ? (
-                <span className="hud text-alert">COULD NOT LOAD MORE — TRY AGAIN</span>
-              ) : null}
-            </div>
+              <span className="hud text-vector-mid tabular-nums" aria-live="polite">
+                PAGE {page + 1} / {pages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={page >= pages - 1 || state.status === "loading"}
+                className={BUTTON}
+              >
+                NEXT →
+              </button>
+            </nav>
+          ) : null}
+
+          {state.status === "error" ? (
+            <p className="hud mt-3 text-alert">COULD NOT LOAD THAT PAGE — TRY AGAIN</p>
           ) : null}
         </>
       ) : null}

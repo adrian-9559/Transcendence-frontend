@@ -127,10 +127,13 @@ recientes y edición de perfil. El avatar también se usa en el ranking y
 el chat.
 
 Debajo de la ficha va **MATCHES**, tu historial: arriba tu HIGH SCORE
-(la mejor partida) y cuántas has jugado; debajo las 10 últimas con
+(la mejor partida) y cuántas has jugado; debajo las 5 últimas con
 fecha, cómo acabó (LANDED / HARD / CRASH; un choque da 0 puntos),
-tiempo y puntos, la mejor marcada, y LOAD MORE para ver más. Lo lee de
-`GET /api/matches` (`src/components/profile/match-history.tsx`).
+tiempo y puntos, la mejor con un recuadro. Siempre ocupa lo mismo, así
+que los logros no bajan por muchas partidas que tengas. VIEW ALL lleva
+a `/profile/matches`: el historial entero en páginas de 15 con
+PREV / NEXT. Lo lee de `GET /api/matches`
+(`src/components/profile/match-history.tsx`).
 
 ### Ranking (`/leaderboard`)
 

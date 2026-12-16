@@ -242,6 +242,7 @@ function MobileNavigation({
     "/game": "GAME",
     "/leaderboard": "RANKING",
     "/profile": "PROFILE",
+    "/profile/matches": "MATCHES",
     "/signin": "SIGN IN",
     "/chat": "CHAT",
     "/settings": "SETTINGS",

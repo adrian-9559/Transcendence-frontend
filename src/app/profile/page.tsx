@@ -118,7 +118,7 @@ export default async function ProfilePage() {
         </div>
       </PagePanel>
 
-      <MatchHistorySection />
+      <MatchHistorySection variant="summary" />
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
