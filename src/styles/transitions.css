@@ -1,0 +1,37 @@
+/* ── Transiciones entre páginas (View Transitions) ───────────────
+   - `.morph`: el recuadro MATCHES del perfil se transforma en el de
+     `/profile/matches` (y al revés). Ver `match-history.tsx`.
+   - El resto de la página se funde (la transición por defecto).
+   Sin soporte del navegador no pasa nada: la página cambia sin más. */
+
+::view-transition-group(.morph) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-image-pair(.morph) {
+  animation-name: morph-blur;
+}
+
+/* El contenido de dentro no se estira: se queda arriba y el recuadro
+   crece o encoge alrededor. */
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  height: auto;
+  object-fit: none;
+  object-position: top;
+}
+
+@keyframes morph-blur {
+  35% {
+    filter: blur(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

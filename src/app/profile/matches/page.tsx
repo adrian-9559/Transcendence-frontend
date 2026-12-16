@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { MatchHistorySection } from "@/components/profile/match-history";
+import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
+import { getMatchHistory } from "@/lib/matches";
 import { requireUser } from "@/lib/dal";
 import { PageShell } from "@/components/layout/page-shell";
 
@@ -16,6 +18,7 @@ export const metadata = {
 
 export default async function MatchesPage() {
   await requireUser();
+  const initial = await getMatchHistory(MATCH_PAGE_SIZE.full);
 
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
@@ -26,7 +29,7 @@ export default async function MatchesPage() {
         ← PROFILE
       </Link>
       <h1 className="hud mb-4 text-vector !text-[1.5rem] sm:!text-[1.85rem]">MATCHES</h1>
-      <MatchHistorySection variant="full" />
+      <MatchHistorySection variant="full" initial={initial} />
     </PageShell>
   );
 }

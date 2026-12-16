@@ -1,25 +1,24 @@
+import { AchievementList } from "@/components/achievements/achievement-list";
 import type { AchievementRow } from "@/lib/achievements";
 
-type RecentAchievement = AchievementRow & {
+type ProfileAchievement = AchievementRow & {
   unlocked: number;
   top: number;
 };
 
-function ordinal(index: number) {
-  return ["I", "II", "III"][index] ?? String(index + 1);
-}
+/** Una cuadrícula de 3×3, la misma tarjeta que `/achievements`. */
+const SLOTS = 9;
 
-function formatDate(value?: string) {
-  if (!value) return "DATE NOT AVAILABLE";
-
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/Madrid",
-  }).format(new Date(value));
-}
-
-export function RecentAchievements({ rows }: { rows: RecentAchievement[] }) {
+/**
+ * Los 9 logros del perfil. Primero lo último que has desbloqueado y,
+ * en los huecos que queden, los más fáciles que aún no tienes (salen
+ * apagados). Así nunca sale vacío: un piloto nuevo ve a qué aspirar.
+ *
+ * «Más fácil» = el que tienes más cerca de su primer nivel (tu valor
+ * entre ese umbral). Con todo a cero, gana el orden del catálogo, que
+ * ya va de fácil a difícil.
+ */
+export function pickProfileAchievements(rows: ProfileAchievement[]): ProfileAchievement[] {
   const recent = rows
     .filter((row) => row.unlocked > 0)
     .sort((a, b) => {
@@ -28,28 +27,31 @@ export function RecentAchievements({ rows }: { rows: RecentAchievement[] }) {
       if (aTime !== bTime) return bTime - aTime;
       return b.value / b.top - a.value / a.top;
     })
-    .slice(0, 4);
+    .slice(0, SLOTS);
+
+  const closeness = (row: ProfileAchievement) => {
+    const goal = row.tiers[0] ?? 0;
+    return goal > 0 ? Math.min(1, row.value / goal) : 0;
+  };
+  const locked = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => row.unlocked === 0)
+    .sort((a, b) => closeness(b.row) - closeness(a.row) || a.index - b.index)
+    .slice(0, SLOTS - recent.length)
+    .map(({ row }) => row);
+
+  return [...recent, ...locked];
+}
+
+export function RecentAchievements({ rows }: { rows: ProfileAchievement[] }) {
+  const picked = pickProfileAchievements(rows);
 
   return (
     <section className="mt-6">
-      {recent.length > 0 ? (
-        <ul className="divide-y divide-vector-line">
-          {recent.map((row) => (
-            <li key={row.code} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-              <div className="min-w-0">
-                <p className="recent-achievement-title text-vector">{row.title}</p>
-                <p className="hud-chip mt-2 text-neon">
-                  {row.tiers.length === 1 ? "GOAL COMPLETE" : `LEVEL ${ordinal(row.unlocked - 1)} UNLOCKED`}
-                </p>
-              </div>
-              <time className="recent-achievement-date shrink-0 text-vector-dim sm:text-right" dateTime={row.updatedAt}>
-                {formatDate(row.updatedAt)}
-              </time>
-            </li>
-          ))}
-        </ul>
+      {picked.length > 0 ? (
+        <AchievementList rows={picked} preview />
       ) : (
-        <p className="hud-chip py-4 text-vector-dim">NO UNLOCKS TO SHOW YET</p>
+        <p className="hud-chip py-4 text-vector-dim">NO ACHIEVEMENTS TO SHOW YET</p>
       )}
     </section>
   );

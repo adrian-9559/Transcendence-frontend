@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import { ask } from "@/lib/bridge";
+import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
 import type { MatchHistory, MatchOutcome } from "@/lib/matches";
 
 /**
@@ -22,7 +23,7 @@ import type { MatchHistory, MatchOutcome } from "@/lib/matches";
  * resto de la página no espera a esta lista para pintarse.
  */
 
-const SIZE = { summary: 5, full: 15 } as const;
+const SIZE = MATCH_PAGE_SIZE;
 
 const OUTCOME_LABEL: Record<MatchOutcome, string> = {
   landed: "LANDED",
@@ -57,10 +58,21 @@ type State =
 const BUTTON =
   "hud-chip inline-flex min-h-11 cursor-pointer items-center justify-center border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-dim disabled:opacity-50";
 
-export function MatchHistorySection({ variant }: { variant: "summary" | "full" }) {
+export function MatchHistorySection({
+  variant,
+  initial = null,
+}: {
+  variant: "summary" | "full";
+  /** La primera página, si el servidor ya la ha leído. */
+  initial?: MatchHistory | null;
+}) {
   const size = SIZE[variant];
   const [page, setPage] = useState(0);
-  const [state, setState] = useState<State>({ status: "loading", history: null });
+  const [state, setState] = useState<State>(
+    initial ? { status: "ok", history: initial } : { status: "loading", history: null },
+  );
+  /* La primera página ya vino del servidor: no se vuelve a pedir. */
+  const skipFirst = useRef(initial !== null);
 
   /* Al cambiar de página se queda pintada la anterior hasta que llega
      la nueva: sin saltos de altura ni un «LOADING» a pantalla vacía. */
@@ -80,7 +92,10 @@ export function MatchHistorySection({ variant }: { variant: "summary" | "full" }
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga la página elegida
+    if (skipFirst.current) {
+      skipFirst.current = false;
+      return;
+    }
     void load(page);
   }, [load, page]);
 
@@ -94,7 +109,11 @@ export function MatchHistorySection({ variant }: { variant: "summary" | "full" }
       ? history?.entries.find((entry) => entry.score === best)?.id
       : undefined;
 
+  /* El mismo nombre en el perfil y en `/profile/matches`: al pulsar
+     VIEW ALL (o volver), el recuadro se transforma en el otro en vez
+     de desaparecer y aparecer uno nuevo. Ver `styles/transitions.css`. */
   return (
+    <ViewTransition name="match-history" share="morph" default="none">
     <section
       id="matches"
       className={`scroll-mt-24 wire p-5 sm:p-6 ${variant === "summary" ? "mt-4" : ""}`}
@@ -219,5 +238,6 @@ export function MatchHistorySection({ variant }: { variant: "summary" | "full" }
         </>
       ) : null}
     </section>
+    </ViewTransition>
   );
 }

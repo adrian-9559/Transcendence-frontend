@@ -1,4 +1,5 @@
 import { bearer, call, jsonBearer } from "@/lib/api-client";
+import { readAccessToken } from "@/lib/session";
 
 /**
  * El historial de partidas del piloto (`GET /api/matches` del backend) y
@@ -103,4 +104,21 @@ export async function apiSetMatchOutcome(
     headers: jsonBearer(accessToken),
     body: JSON.stringify({ outcome }),
   });
+}
+
+/**
+ * La primera página del historial, leída en el servidor al pintar la
+ * página. Así la lista llega ya pintada (sin «LOADING») y el recuadro
+ * puede hacer la transición del perfil a `/profile/matches` en el mismo
+ * fotograma. `null` si no hay sesión o el backend no responde: entonces
+ * la lista se pide desde el navegador como antes.
+ */
+export async function getMatchHistory(limit: number): Promise<MatchHistory | null> {
+  const accessToken = await readAccessToken();
+  if (!accessToken) return null;
+  try {
+    return await apiMatchHistory(accessToken, `?limit=${limit}&offset=0`);
+  } catch {
+    return null;
+  }
 }

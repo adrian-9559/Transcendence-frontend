@@ -12,6 +12,12 @@ type AchievementRow = Achievement & {
 
 type AchievementListProps = {
   rows: AchievementRow[];
+  /**
+   * El resumen del perfil: solo la cuadrícula, sin contadores, buscador
+   * ni filtros, en el orden en que llegan las filas, y los logros
+   * bloqueados apagados. Abrir el detalle funciona igual.
+   */
+  preview?: boolean;
 };
 
 const levelNames = ["ROOKIE", "VETERAN", "ELITE"];
@@ -61,7 +67,7 @@ function PixelDiamond({ locked = false }: { locked?: boolean }) {
   );
 }
 
-export function AchievementList({ rows }: AchievementListProps) {
+export function AchievementList({ rows, preview = false }: AchievementListProps) {
   const [filter, setFilter] = useState<"all" | "progress" | "complete">("all");
   const [sort, setSort] = useState<"progress" | "name">("progress");
   const [query, setQuery] = useState("");
@@ -125,7 +131,7 @@ export function AchievementList({ rows }: AchievementListProps) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase();
-  const visibleRows = rows
+  const visibleRows = preview ? rows : rows
     .filter((item) => {
       if (filter === "complete") return item.unlocked === item.tiers.length;
       if (filter === "progress") return item.unlocked > 0 && item.unlocked < item.tiers.length;
@@ -148,6 +154,8 @@ export function AchievementList({ rows }: AchievementListProps) {
 
   return (
     <div>
+      {!preview && (
+      <>
       <div className="mb-6 grid grid-cols-3 gap-px border-y border-vector-line bg-vector-line">
         {[
           { label: "LEVELS UNLOCKED", value: `${String(unlockedTiers).padStart(2, "0")} / ${totalTiers}` },
@@ -210,8 +218,11 @@ export function AchievementList({ rows }: AchievementListProps) {
         </div>
       </div>
 
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {visibleRows.map((item) => {
+      </>
+      )}
+
+      <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${preview ? "lg:grid-cols-3" : "xl:grid-cols-3"}`}>
+        {visibleRows.map((item, index) => {
           const complete = item.unlocked === item.tiers.length;
           const inProgress = item.unlocked > 0 && !complete;
           const singleGoal = item.tiers.length === 1;
@@ -219,7 +230,18 @@ export function AchievementList({ rows }: AchievementListProps) {
           const nextTier = item.tiers[item.unlocked];
           const className = complete ? "ELITE CLASS" : inProgress ? `${levelNames[item.unlocked - 1] ?? "VETERAN"} CLASS` : "LOCKED";
           return (
-            <li key={item.code}>
+            <li
+              key={item.code}
+              /* En el perfil, la cuadrícula cabe sin alargarlo: 4 en el
+                 móvil, 6 (2×3) en tablet y 9 (3×3) en ordenador. */
+              className={
+                preview && index >= 6
+                  ? "hidden lg:block"
+                  : preview && index >= 4
+                    ? "hidden sm:block"
+                    : undefined
+              }
+            >
               <button
                 type="button"
                 onClick={(event) => {
@@ -230,7 +252,7 @@ export function AchievementList({ rows }: AchievementListProps) {
                 aria-label={`View ${item.title} achievement details`}
                 className={`achievement-tile group relative flex h-full w-full min-h-52 flex-col overflow-hidden border p-4 text-left transition duration-200 hover:-translate-y-0.5 focus-visible:border-neon ${
                   complete ? "achievement-tile-complete" : item.unlocked > 0 ? "achievement-tile-active" : ""
-                }`}
+                } ${preview && item.unlocked === 0 ? "achievement-tile-locked" : ""}`}
               >
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <span className={`hud-chip ${complete ? "text-neon" : "text-vector-mid"}`}>{className}</span>

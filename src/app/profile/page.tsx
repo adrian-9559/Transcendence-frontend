@@ -9,6 +9,8 @@ import { signOutAction } from "@/app/actions/auth";
 import Link from "next/link";
 import { RecentAchievements } from "@/components/achievements/recent-achievements";
 import { MatchHistorySection } from "@/components/profile/match-history";
+import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
+import { getMatchHistory } from "@/lib/matches";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 import { PagePanel, PageShell } from "@/components/layout/page-shell";
@@ -40,7 +42,10 @@ export const metadata = {
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const progress = await getAchievements();
+  const [progress, matchHistory] = await Promise.all([
+    getAchievements(),
+    getMatchHistory(MATCH_PAGE_SIZE.summary),
+  ]);
 
   // Lo que manda es el catálogo del backend con su progreso. Sin la
   // ruta —o si no responde— se pinta la copia local entera con el
@@ -118,7 +123,7 @@ export default async function ProfilePage() {
         </div>
       </PagePanel>
 
-      <MatchHistorySection variant="summary" />
+      <MatchHistorySection variant="summary" initial={matchHistory} />
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
