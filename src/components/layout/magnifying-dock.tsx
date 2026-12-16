@@ -53,7 +53,7 @@ function touchOf(key: string, glow: number): string | undefined {
    eyes out of the settings store, which is not available at
    module level. */
 function useDockItems(): Item[] {
-  const { eyeShape, eyeLook } = useSettings();
+  const { eyeShape, eyeLook, avatarColor } = useSettings();
   /* `isSignedIn`, no `user`: lo que decide aquí es qué marca se dibuja,
      y para eso basta con saber si hay sesión. Además es el valor
      optimista —la pista de la cookie—, así que el icono ya es el
@@ -91,7 +91,9 @@ function useDockItems(): Item[] {
          width, so the gaze arrives gradually and is aimed at you
          by the time you reach either end. */
       icon: isSignedIn ? (
-        <Watcher size={26} frameSize={34} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
+        <div data-theme={avatarColor} className="grid place-items-center">
+          <Watcher size={26} frameSize={34} shape={eyeShape} eyes={eyeLook} within="header" reach={520} />
+        </div>
       ) : (
         <PersonIcon size={20} />
       ),
