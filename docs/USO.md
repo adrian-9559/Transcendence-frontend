@@ -1,7 +1,10 @@
 # Uso del repositorio frontend
 
-Todo el código del frontend de Transcendence vive aquí: SPA, vistas del
-juego, perfiles y estilos. Stack aún sin definir.
+Todo el código del frontend de Transcendence vive aquí: web en Next.js
+(App Router + React), vistas del juego (Unity WebGL embebido), perfiles
+y estilos. La guía general con capturas está en
+[docs/FRONTEND.md](FRONTEND.md); el juego en [docs/UNITY.md](UNITY.md) y
+los logros en [docs/LOGROS.md](LOGROS.md).
 
 Este repo es un **submódulo** del padre `Transcendence`: GitHub lo versiona
 por separado y el padre solo guarda un puntero a su commit.
@@ -14,7 +17,7 @@ condición para que la autenticación funcione:
 | Proceso | Puerto | De dónde sale                         |
 | ------- | ------ | ------------------------------------- |
 | Backend | `3000` | `PORT` en el `.env` de `Transcendence-backend` |
-| Frontend| `3001` | `next dev -p 3001`, en el script `dev` de aquí |
+| Frontend| `5500` | `next dev -p 5500`, en el script `dev` de aquí |
 
 ```bash
 # 1. backend (en Transcendence-backend)
@@ -22,7 +25,7 @@ npm run start:dev
 
 # 2. frontend (aquí)
 cp .env.example .env.local   # y rellena SESSION_SECRET
-npm run dev                  # http://localhost:3001
+npm run dev                  # http://localhost:5500
 ```
 
 En `.env.local`, `NEXT_PUBLIC_API_URL` apunta al **backend** (`http://localhost:3000`),
@@ -37,7 +40,7 @@ login falla con "SESSION_SECRET is not set". Se genera con
 
 ## 2. Cuando el login falla
 
-### "The service is unavailable" (API_UNREACHABLE)
+### "The server is waking up…" (API_UNREACHABLE)
 
 Ese mensaje **no viene del backend**: lo pone el propio frontend, en
 `lib/api-client.ts`, cuando el `fetch` no recibe respuesta. Dice que el
@@ -57,6 +60,11 @@ En local casi siempre es una de estas dos:
    aunque el backend esté perfectamente sano. La señal es que la
    *primera* petición tarda medio minuto y las siguientes van
    instantáneas.
+
+   El login **reintenta solo** una vez (backoff de 20 s, timeout de
+   45 s): si el primer intento despertó al servidor, el segundo ya lo
+   pilla caliente y entra sin tocar nada. Solo login/registro/Google
+   reintentan —nunca las partidas, que no son idempotentes—.
 
    En local, la URL es la del backend de la máquina:
 
@@ -86,8 +94,8 @@ aplican igual en dev: se puede ignorar.
 ### El navegador dice que el origen no está permitido (CORS)
 
 El backend solo acepta los orígenes de su `CORS_ORIGIN`. El frontend en
-desarrollo va al **3001** (`next dev -p 3001`), así que la lista tiene
-que incluir `http://localhost:3001` y no solo el 3000.
+desarrollo va al **5500** (`next dev -p 5500`), así que la lista tiene
+que incluir `http://localhost:5500` y no solo el 3000.
 
 ## 3. Alcance: qué va aquí y qué no
 
@@ -105,7 +113,7 @@ para no perder la referencia del puntero.
 
 ```bash
 cd Transcendence/frontend
-git checkout main && git pull          # partir de un main limpio
+git checkout develop && git pull       # partir de un develop limpio
 git checkout -b feat/mi-cambio
 # ... editar ...
 git add -A
@@ -113,13 +121,8 @@ git commit -m "feat: descripción en imperativo"
 git push -u origin feat/mi-cambio
 ```
 
-PR en GitHub contra `Transcendence-frontend`, merge a `main`. Tras el merge:
-
-```bash
-git checkout main && git pull          # traer el merge
-```
-
-Y alguien actualiza el puntero en el padre (ver guía del padre):
+PR en GitHub contra `develop`; al fusionar, `develop` se lleva a `main`
+y alguien actualiza el puntero en el padre (ver guía del padre):
 
 ```bash
 cd .. && git add frontend && git commit -m "chore: update frontend pointer" && git push

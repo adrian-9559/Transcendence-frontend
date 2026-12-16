@@ -1,0 +1,237 @@
+# Frontend — guía completa
+
+Web del juego **Lunar Lander** (edición vector-arcade): portada, login,
+modos de juego con Unity WebGL embebido, perfil, logros, ranking, chat y
+ajustes de tema. Estética común: negro espacial, retícula, tipografía
+píxel (`Silkscreen` / `Press Start 2P`) y un color neón que elige el
+usuario.
+
+**Stack**: Next.js 16 (App Router, Server Actions, `proxy.ts`) + React
+19 + Tailwind CSS 4. El backend vive en el repo `Transcendence-backend`
+(submódulo `backend` del padre); la única fuente de verdad de logros y
+niveles es su base de datos (ver `docs/LOGROS.md`).
+
+**Otras guías** (esta es la general; el detalle vive en cada una):
+
+| Guía | Qué cubre |
+| --- | --- |
+| `docs/USO.md` | arrancar en local, fallos de login, ramas y commits |
+| `docs/UNITY.md` | el módulo de juego: scripts, builds, flujo de partidas, puente web |
+| `docs/LOGROS.md` | catálogo de logros en la BD y recalibración de umbrales |
+| `docs/BACKEND-*.md` | planes históricos de petición al backend (ya implementados) |
+
+---
+
+## 1. Mapa visual
+
+Capturas tomadas en local (`http://localhost:5500`) con Chromium
+headless a 1440×900, usuario `e2e.login@test.local`.
+
+### Portada (`/`)
+
+![Portada: recreativa Lunar Lander con botón PLAY](img/01-landing.png)
+
+La portada es una recreativa: tira `1UP / HI-SCORE / INSERT COIN`,
+marquesina con bombillas y botón gordo de PLAY. Antes, secuencia de
+arranque (`BootSequence`, una vez por pestaña). Sin sesión pone
+`INSERT COIN` y PLAY lleva al login; con sesión, `CREDIT 01` y PLAY va
+directo a `/game`.
+
+### Login (`/signin`)
+
+![Login: formulario de entrada y alta](img/02-signin.png)
+
+Entrada y alta en la misma pantalla (Server Actions `signInAction` /
+`registerAction`): usuario o correo + contraseña, ojo para verla,
+Google si hay `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. El `?next=` guarda a
+dónde volver tras entrar.
+
+> **Si el backend está dormido** (plan gratuito de Render: se apaga a
+> los 15 min sin tráfico), el primer intento lo despierta y tarda hasta
+> ~1 min. El login reintenta solo una vez con backoff de 20 s y, si aun
+> así no hay respuesta, enseña `THE SERVER IS WAKING UP — WAIT A FEW
+> SECONDS AND TRY AGAIN`. Detalle en `docs/USO.md` §2.
+
+### Modos (`/game`)
+
+![Modos: ENDLESS disponible y RACE próximamente](img/03-game-modes.png)
+
+Dos mitades (`SplitHero`): **ENDLESS** (una superficie, un tanque,
+aterriza y el siguiente descenso empieza más alto) y **RACE**
+(multijugador, `coming-soon`). `/game` **exige sesión**: sin ella, el
+proxy y el `AuthProvider` redirigen a `/signin?next=/game` (§4).
+
+### Partida (Unity embebido)
+
+![Partida: la nave con el motor encendido sobre el regolito](img/10-gameplay.png)
+
+El módulo Unity ocupa la página entera (modo inmersivo, sin scroll ni
+dock) y trae su propio menú (orbe arriba a la derecha): pausa,
+rebind de teclas, fullscreen y salida. El HUD pinta `FUEL / H-SPEED /
+V-SPEED / ALTITUDE`, con aviso naranja al acercarse a los límites.
+
+![Modal de fin de partida estilo app](img/11-result.png)
+
+Al terminar, Unity avisa a la web y **el modal lo pinta React** con el
+estilo y el color de tema del usuario: titular por desenlace (neón en
+éxito, fuego en duro, alerta en crash), subtítulo con puntos o causa,
+estado `SYNCING…` / `SYNCED ✓`, logros recién desbloqueados, y
+botones `RETRY` (recarga la escena) y `EXIT TO MENU`. Si la sesión cayó
+a mitad de partida (401), redirige al login en vez de enseñar el error
+crudo. Todo el detalle en `docs/UNITY.md` §5.2, §6.4–6.5 y §7–8.
+
+### Logros (`/achievements`)
+
+![Logros: 05/25, ACH-001 completado](img/04-achievements.png)
+
+Rejilla con buscador, filtros y orden: cada tarjeta enseña niveles
+I/II/III, barra de progreso y valor actual. **Manda el backend** (`GET
+/api/achievements`): la lista local es solo respaldo si la ruta no
+contesta. Umbrales recalibrados a la escala real del juego el
+16/12/2026 (ver `docs/LOGROS.md`).
+
+### Perfil (`/profile`)
+
+![Perfil: piloto, nivel y logros recientes](img/05-profile.png)
+
+Nombre, avatar (forma + ojos), nivel (lo calcula el backend desde el
+`totalScore`), logros recientes y edición de perfil. El avatar también
+se usa en el ranking y el chat.
+
+### Ranking (`/leaderboard`)
+
+![Ranking global con filtros](img/06-leaderboard.png)
+
+Tabla con filtros de modo (`ALL / LANDING / RACE`), métrica, periodo
+(`ALL TIME / 24H / WEEK / MONTH`) y ámbito (`ALL PILOTS / FRIENDS`).
+Lee en vivo de las partidas guardadas (ruta propia
+`src/app/api/leaderboard/route.ts`).
+
+### Ajustes (`/settings`)
+
+![Ajustes: 8 acentos neón y accesibilidad](img/07-settings.png)
+
+Ocho acentos neón (`MONO, MAGENTA, CYAN, LIME, AMBER, CRIMSON, VIOLET,
+ACID` en `src/data/themes.ts`): cambian la variable `--color-neon` de
+toda la web **y** el modal de resultado del juego. Se guardan en la
+cuenta si hay sesión (`sync: ACCOUNT`) o en local si no. Más
+ accesibilidad (`REDUCIR MOVIMIENTO`), borrado de cuenta y reset.
+
+### Social (`/friends`, `/chat`)
+
+![Social: amigos, grupos y conversaciones](img/08-friends.png)
+
+Amigos (añadir, bloquear), grupos y chat en tiempo real (WebSocket con
+token de `api/chat/token`; el socket se para solo al caer la sesión).
+`/chat` sin conversación abierta cae en la vista de amigos: no hay
+pantalla vacía.
+
+---
+
+## 2. Arquitectura
+
+```
+src/
+├── app/                    ← rutas (App Router)
+│   ├── page.tsx            ← portada (GameHero)
+│   ├── game/page.tsx       ← selector de modos + Unity
+│   ├── signin/             ← login/alta (Server Actions)
+│   ├── profile/ achiev…/ leaderboard/ settings/ friends/ chat/
+│   ├── api/                ← puente al backend (misma origen → cookie viaja)
+│   │   ├── matches/       ← el juego manda aquí; reenvía con Bearer
+│   │   ├── leaderboard/   ← lectura del ranking en vivo
+│   │   ├── auth/session|settings|profile|account
+│   │   ├── chat|friends|groups|users
+│   │   └── debug/achievements
+│   ├── actions/auth.ts     ← signInAction / registerAction / Google / reset
+│   └── layout.tsx          ← AuthProvider + SettingsProvider + proxy de sesión
+├── components/
+│   ├── game/               ← mode-select-screen, unity-game, game-hero
+│   ├── auth/               ← auth-provider (sesión), signin-form
+│   ├── settings/           ← settings-provider (tema), settings-panel
+│   ├── achievements|leaderboard|profile|chat|layout|shared|legal
+├── data/                   ← themes, modes, achievements (respaldo), leaderboard mock
+├── lib/                    ← api-client (transporte+retry), api.ts, session, dal…
+├── proxy.ts                ← puerta de entrada: rutas privadas → /signin
+└── styles/                 ← game-immersive.css, split-hero.css, achievements.css…
+
+game/MoonLander/            ← proyecto Unity (WebGL), ver docs/UNITY.md
+public/unity/moonlander/Build/ ← build servida por la web (versionada)
+```
+
+**Ideas que conviene no romper:**
+
+- **El navegador nunca toca el backend.** Toda llamada sale de una ruta
+  `app/api/*` o una Server Action del servidor, donde vive la cookie
+  `httpOnly` con los tokens. La única excepción aparente,
+  `NEXT_PUBLIC_API_URL`, es pública solo de nombre: lo que viaja al
+  backend es el `Bearer`, y ese solo existe en el servidor.
+- **La sesión se confirma en el servidor.** `AuthProvider` pinta con la
+  pista de la cookie al instante y corrige con `GET /api/auth/session`;
+  las páginas privadas están cerradas además en `lib/dal.ts`, así que
+  quitar el proxy no abriría nada.
+- **Nada desbloquea logros en el navegador.** La web calcula niveles
+  con el valor que recibe; desbloquear es cosa de `POST /api/matches`
+  en el backend.
+- **El juego no lee la sesión.** Unity manda al puente del mismo origen
+  y la cookie viaja sola; el puente pone el `Bearer`.
+
+---
+
+## 3. Autenticación y rutas privadas
+
+| Ruta | Privada | Qué pasa sin sesión |
+| --- | --- | --- |
+| `/`, `/signin`, `/forgot-password`, `/reset-password`, `/privacy`, `/terms` | no | se ven |
+| `/game` | **sí** | `→ /signin?next=/game` (proxy + provider) |
+| `/profile`, `/chat`, `/friends`, `/achievements` (+ `/settings`, `/leaderboard` vía provider) | sí | `→ /signin?next=<ruta>` |
+
+Dos capas, mismo fichero de rutas en dos sitios (hay que mantenerlas en
+sincronía si se añade una ruta privada):
+
+- `src/proxy.ts` → `PRIVATE = [..., "/game"]`: redirige en el servidor.
+- `src/components/auth/auth-provider.tsx` → `PRIVATE_PATHS`: redirige
+  en navegación de cliente y al volver a la pestaña.
+
+Tras el login, `safeNext` solo acepta rutas internas (anti-phishing) y
+devuelve a `?next=`.
+
+---
+
+## 4. El juego (resumen; el detalle en `docs/UNITY.md`)
+
+- Proyecto Unity 6000.6 (URP, Input System) en `game/MoonLander/`,
+  escena única procedural: terreno infinito por trozos, plataformas con
+  multiplicador, física lunar.
+- Build: `unity build . --profile "Web - Desktop - Release"` →
+  `game/MoonLander/build/` → copiar a `public/unity/moonlander/Build/`
+  → subir `GAME_BUILD_VERSION` en `unity-game.tsx` (rompe la caché de
+  IndexedDB/HTTP de Unity).
+- La web manda a Unity por `SendMessage`: modo, teclas (`SetBindings`),
+  pausa y reinicio. Unity avisa a la web por eventos DOM
+  (`moonlander:match-result` / `match-saved` / `auth-required`) vía
+  `MoonlanderBridge.jslib` + `WebBridge.cs`.
+- **Nunca editar a mano** `Library/`, `Logs/`, `Temp/` ni el `.unity`
+  sin necesidad: lo generado por código (terreno, FX, paneles) se
+  reconstruye solo.
+
+---
+
+## 5. Variables de entorno
+
+Ver `.env.example` (copiar a `.env.local`, nunca commitear):
+
+| Variable | Para qué |
+| --- | --- |
+| `SESSION_SECRET` | cifrar la cookie de sesión (**obligatoria**, `openssl rand -base64 32`) |
+| `NEXT_PUBLIC_API_URL` | URL del backend (`http://localhost:3000` en local) |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | botón de Google (sin él, deshabilitado con aviso) |
+| `NEXT_PUBLIC_SITE_URL` | origen para el email de recuperación |
+
+## 6. Comandos
+
+```bash
+npm run dev    # http://localhost:5500 (el backend va en :3000)
+npm run build  # build de producción
+npm run lint   # eslint
+```
