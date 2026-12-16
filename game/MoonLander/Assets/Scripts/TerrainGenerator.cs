@@ -24,7 +24,7 @@ public class TerrainGenerator : MonoBehaviour
 	[Tooltip("Frecuencia del detalle de Perlin en x.")]
 	[SerializeField] private float detailFrequency = 0.255f;
 	[Tooltip("Altura del relieve: 1 = original, 0.45 = suelo más regular. >1 = montañas altas.")]
-	[SerializeField] private float reliefScale = 0.85f;
+	[SerializeField] private float reliefScale = 1f;
 
     [Header("Landing zones")]
     [SerializeField] private int numberOfPads = 3;
@@ -375,7 +375,7 @@ public class TerrainGenerator : MonoBehaviour
             // mide ~0.28), así que en las plataformas caras solo cabe
             // aterrizar con puntería casi perfecta.
             float multT = Mathf.InverseLerp(minimumMultiplier, maximumMultiplier + distanceBonusMultiplier, mult);
-            float padWidth = Mathf.Lerp(1f, 0.35f, multT);
+            float padWidth = Mathf.Lerp(0.7f, 0.26f, multT);
             // Pequeña variación para que no sean todas iguales.
             padWidth *= Mathf.Lerp(0.9f, 1.1f, (float)rng.NextDouble());
             float half = padWidth * 0.5f;
