@@ -26,6 +26,8 @@ export interface MatchHistory {
   entries: MatchHistoryEntry[];
   /** Todas las partidas del piloto, no solo las de esta página. */
   total: number;
+  /** Las que acabaron en aterrizaje limpio. */
+  landed: number;
   /** Mejor puntuación en una sola partida; `null` sin partidas. */
   best: number | null;
   limit: number;
@@ -76,6 +78,7 @@ export function readMatchHistory(raw: unknown): MatchHistory {
       ];
     }),
     total: num(data.total),
+    landed: num(data.landed),
     best: data.best === null || data.best === undefined ? null : num(data.best),
     limit: num(data.limit),
     offset: num(data.offset),
@@ -108,9 +111,8 @@ export async function apiSetMatchOutcome(
 
 /**
  * La primera página del historial, leída en el servidor al pintar la
- * página. Así la lista llega ya pintada (sin «LOADING») y el recuadro
- * puede hacer la transición del perfil a `/profile/matches` en el mismo
- * fotograma. `null` si no hay sesión o el backend no responde: entonces
+ * página. Así la lista llega ya pintada, sin «LOADING». `null` si no
+ * hay sesión o el backend no responde: entonces
  * la lista se pide desde el navegador como antes.
  */
 export async function getMatchHistory(limit: number): Promise<MatchHistory | null> {

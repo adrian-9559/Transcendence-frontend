@@ -134,10 +134,9 @@ Debajo de la ficha va **MATCHES**, tu historial: arriba tu HIGH SCORE
 fecha, cómo acabó (LANDED / HARD / CRASH; un choque da 0 puntos),
 tiempo y puntos, la mejor con un recuadro. Siempre ocupa lo mismo, así
 que los logros no bajan por muchas partidas que tengas. VIEW ALL lleva
-a `/profile/matches`: el historial entero en páginas de 15 con
-PREV / NEXT. Al pulsar VIEW ALL el recuadro se transforma en el de la
-página nueva (View Transitions, `src/styles/transitions.css`); la
-primera página llega ya leída del servidor, sin «LOADING». Lo lee de
+a `/matches`, una página aparte como `/achievements`: una barra con
+HIGH SCORE · PLAYED · LANDED y debajo el historial entero en páginas de
+15 con PREV / NEXT. Lo lee de
 `GET /api/matches` (`src/components/profile/match-history.tsx`).
 
 ### Ranking (`/leaderboard`)
@@ -230,7 +229,7 @@ public/unity/moonlander/Build/ ← build servida por la web (versionada)
 | --- | --- | --- |
 | `/`, `/signin`, `/forgot-password`, `/reset-password`, `/privacy`, `/terms` | no | se ven |
 | `/game` | **sí** | `→ /signin?next=/game` (proxy + provider) |
-| `/profile`, `/chat`, `/friends`, `/achievements`, `/settings`, `/leaderboard` | sí | `→ /signin?next=<ruta>` |
+| `/profile`, `/chat`, `/friends`, `/achievements`, `/matches`, `/settings`, `/leaderboard` | sí | `→ /signin?next=<ruta>` |
 
 Dos capas, mismo fichero de rutas en dos sitios (hay que mantenerlas en
 sincronía si se añade una ruta privada):

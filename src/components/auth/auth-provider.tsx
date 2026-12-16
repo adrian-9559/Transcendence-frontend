@@ -106,6 +106,7 @@ const PRIVATE_PATHS = [
   "/chat",
   "/friends",
   "/achievements",
+  "/matches",
 ];
 
 function isPrivatePath(pathname: string): boolean {
