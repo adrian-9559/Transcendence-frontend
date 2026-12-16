@@ -85,10 +85,10 @@ volver a los modos; en su esquina, el botón de **pantalla completa**,
 como un reproductor de vídeo (también con `F`); debajo, los
 **controles**: qué tecla hace cada cosa, con las teclas que tenga
 puestas el jugador (en táctil no salen: están los botones de la
-pantalla). La pausa es `Esc` y trae **CONTROLS**: rebind de teclas y
+pantalla). La pausa es `Esc` (o el botón ⏸ de arriba a la derecha) y trae
+**RESUME**, **EXIT TO MENU** y **CONTROLS**: rebind de teclas y
 **controles táctiles** (botones ◀ ▶ ▲ o joystick + empuje:
-salen solos en móvil y tablet; se elige `BUTTONS / STICK`); en pantalla completa trae
-también EXIT TO MENU. Es la pantalla completa del navegador; donde no
+salen solos en móvil y tablet; se elige `BUTTONS / STICK`). Es la pantalla completa del navegador; donde no
 existe (Safari de iPhone) el juego ocupa la ventana entera.
 
 Abajo, el **panel de instrumentos analógicos**: artificial horizon de

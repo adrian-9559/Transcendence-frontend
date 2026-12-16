@@ -829,9 +829,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         )}
 
         {/* Pausa: congela la partida mientras está abierto
-            (`SetPaused`). Solo CONTINUE: salir y los controles están
-            en la barra de abajo. La vista de controles (rebind de
-            teclas) se abre con CONTROLS. */}
+            (`SetPaused`). RESUME vuelve a la partida, CONTROLS abre
+            la vista de controles (rebind de teclas) y EXIT TO MENU
+            sale al menú del juego (también desde pantalla completa). */}
         {menuOpen && (
           <div
             role="dialog"
@@ -849,7 +849,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                       onClick={closeMenu}
                       className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
                     >
-                      CONTINUE
+                      RESUME
                     </button>
                     <button
                       type="button"
@@ -858,19 +858,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     >
                       CONTROLS
                     </button>
-                    {isFull && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={exitToMenu}
-                          className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
-                        >
-                          EXIT TO MENU
-                        </button>
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      onClick={exitToMenu}
+                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                    >
+                      EXIT TO MENU
+                    </button>
                   </div>
-                  {/* En un aparato táctil no hay ESC: se cierra con CONTINUE. */}
+                  {/* En un aparato táctil no hay ESC: se cierra con RESUME. */}
                   {!isTouchDevice && (
                     <p className="hud text-center text-[0.65rem] text-vector-mid">
                       ESC TO CLOSE

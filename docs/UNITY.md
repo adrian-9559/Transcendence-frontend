@@ -761,8 +761,9 @@ que se elige en CONTROLS es `TOUCH LAYOUT: BUTTONS/STICK` (en
     ESC cancela la captura. **Sin fullscreen automático**: el
     navegador reserva ESC para salir del fullscreen y la tecla no
     llegaría a la página; el fullscreen es su propio botón (y la F).
-  - El menú trae: `CONTINUE` (reanuda), `CONTROLS` y, en pantalla
-    completa, `EXIT TO MENU`. Abrirlo pausa la partida (§7); el
+  - El menú trae: `RESUME` (reanuda), `CONTROLS` y `EXIT TO MENU`
+    (sale al menú del juego; si está en pantalla completa, sale de
+    ella antes). Abrirlo pausa la partida (§7); el
     overlay cubre el canvas con `bg-void/90`.
 - **CONTROLS** (`controls-panel.tsx`, el mismo panel que la sección
   CONTROLS de `/settings`): táctil (botones o joystick, solo en
