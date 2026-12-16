@@ -500,7 +500,7 @@ export function SignInForm({ next }: { next: string }) {
           className={`${linkClass} mt-5 inline-flex items-center gap-2 !text-[0.7rem]`}
         >
           <ArrowLeft size={14} strokeWidth={2} aria-hidden />
-          {register ? "USE ANOTHER EMAIL" : "NOT YOU?"}
+          {register ? "USE ANOTHER METHOD" : "NOT YOU?"}
         </button>
       </Slide>
       </form>
