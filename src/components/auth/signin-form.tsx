@@ -220,7 +220,14 @@ export function SignInForm({ next }: { next: string }) {
     target.current?.focus({ preventScroll: true });
   }, [step]);
 
+  /* La contraseña era de la cuenta de antes: al volver al primer paso se
+     borra, para que no pase escrita al alta de otro correo. */
+  const forgetPassword = () => {
+    if (passwordRef.current) passwordRef.current.value = "";
+  };
+
   const goTo = (target: Step) => {
+    if (target === "identify") forgetPassword();
     moved.current = true;
     setStep(target);
     setShowPasswordIssues(false);
@@ -307,7 +314,10 @@ export function SignInForm({ next }: { next: string }) {
              cuenta era del correo de antes. */
           onChange={() => {
             setLookupError(null);
-            if (!identifying) setStep("identify");
+            if (!identifying) {
+              forgetPassword();
+              setStep("identify");
+            }
           }}
           className={inputClass}
         />
