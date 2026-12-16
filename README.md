@@ -66,6 +66,12 @@ proxy y el `AuthProvider` redirigen a `/signin?next=/game` (§3).
 
 ### Partida (Unity embebido)
 
+Al lanzar, pantalla de carga propia (sin el logo "Made with Unity",
+que va apagado en el build): barra de progreso neón mientras descarga
+y `INITIALIZING MODULE` cuando solo falta arrancar la escena.
+
+![Pantalla de carga: LUNAR LANDER con barra de progreso](docs/img/13-loading.png)
+
 ![Partida: la nave con el motor encendido sobre el regolito](docs/img/10-gameplay.png)
 
 El módulo Unity ocupa la página entera (modo inmersivo, sin scroll ni

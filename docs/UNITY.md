@@ -610,10 +610,21 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | `router.push("/signin?next=/game")` |
 
 `telemetryLive` (desde la build 1.2.38): `createUnityInstance`
-resuelve —`ready`— con el splash "MADE WITH Unity" todavía en el
-canvas unos segundos. Los relojes y los botones táctiles esperan a la
-**primera telemetría** (la escena vive de verdad) para no salir a cero
-sobre el logo.
+resuelve —`ready`— y la escena tarda unos segundos más en arrancar.
+Los relojes, los botones táctiles y la propia pantalla de carga
+esperan a la **primera telemetría** (la escena vive de verdad): así
+no salen a cero ni se ve nada a medias entre `ready` y el juego.
+
+**Sin splash "MADE WITH Unity"** (desde la build 1.2.39): el player
+la trae apagada en `ProjectSettings.asset` y en el perfil
+`Web - Desktop - Release` (`m_ShowUnitySplashScreen: 0`,
+`m_ShowUnitySplashLogo: 0`) — hace falta re-apagarla en **los dos
+sitios**, porque el perfil sobreescribe los ajustes globales al
+construir. La pantalla que se ve durante la carga es la nuestra
+(`unity-game.tsx`): fondo `void`, título en píxel con glow, barra de
+progreso neón con % mientras descarga, y `INITIALIZING MODULE` con
+puntos parpadeantes cuando ya solo falta arrancar la escena. Muestra
+en `docs/img/13-loading.png`.
 
 Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
 y Unity usa su panel uGUI de respaldo. El `401` también está cubierto
@@ -769,7 +780,8 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
   1.2.36): panel de chapa con artificial horizon, altitud, caída,
   lateral y combustible, dibujado en SVG con el neón del tema. Vive
   de la telemetría (§6.5) y solo aparece con `ready && telemetryLive`
-  —nunca sobre la carga ni el splash— y por debajo del menú/modal.
+  —nunca sobre la carga ni sobre el arranque de la escena— y por
+  debajo del menú/modal.
 - **Controles táctiles** (`touch-controls.tsx`, desde la build
   1.2.38): `◀ ▶ + ▲` o joystick + `▲`, con `pointer` events y
   multitoque. Solo mandan cambios a Unity (§7.2) y se sueltan al

@@ -75,7 +75,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.38";
+const GAME_BUILD_VERSION = "1.2.39";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
@@ -738,24 +738,59 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           />
         )}
 
-        {!ready && !error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/85">
-            <p className="hud blink text-vector">LOADING MODULE</p>
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(progress * 100)}
-              className="h-2 w-56 overflow-hidden border border-vector-line"
-            >
-              <div
-                className="h-full bg-neon transition-[width]"
-                style={{ width: `${Math.round(progress * 100)}%` }}
-              />
+        {/* Pantalla de carga propia: tapa el canvas hasta que la
+            escena emite (`telemetryLive`). Mientras descarga hay barra
+            de progreso; con la runtime cargada, aviso de inicialización.
+            Sustituye a la splash "MADE WITH Unity" del player, que
+            queda apagada en ProjectSettings. */}
+        {!telemetryLive && !error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-void px-6 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <p className="hud text-[0.6rem] tracking-widest text-vector-dim">
+                LUNAR TRAILS · VECTOR ARCADE
+              </p>
+              <h2 className="hud glow-text text-xl text-vector sm:text-3xl">
+                LUNAR LANDER
+              </h2>
+              <span aria-hidden className="block h-px w-40 bg-vector-line" />
             </div>
-            <p className="hud text-vector-dim">
-              {Math.round(progress * 100)}%
-            </p>
+
+            {ready ? (
+              <>
+                <p className="hud blink text-neon">INITIALIZING MODULE</p>
+                <div aria-hidden className="flex gap-2">
+                  {[0, 1, 2, 3].map((i) => (
+                    <span
+                      key={i}
+                      className="blink block h-1.5 w-1.5 bg-neon"
+                      style={{ animationDelay: `${i * 0.22}s` }}
+                    />
+                  ))}
+                </div>
+                <p className="hud text-[0.6rem] tracking-widest text-vector-mid">
+                  PREPARING FLIGHT DECK
+                </p>
+              </>
+            ) : (
+              <>
+                <div
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress * 100)}
+                  aria-label="Loading"
+                  className="h-2 w-56 overflow-hidden border border-vector-line"
+                >
+                  <div
+                    className="h-full bg-neon transition-[width]"
+                    style={{ width: `${Math.round(progress * 100)}%` }}
+                  />
+                </div>
+                <p className="hud text-vector-dim">
+                  {Math.round(progress * 100)}%
+                </p>
+              </>
+            )}
           </div>
         )}
 
