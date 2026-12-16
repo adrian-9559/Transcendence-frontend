@@ -170,12 +170,16 @@ export function ControlsPanel({
       </div>
 
       <p className="hud text-center text-[0.65rem] leading-relaxed tracking-widest text-vector-mid">
-        CLICK A KEY, THEN PRESS THE NEW ONE
+        {/* Tres líneas cortas: en el móvil no se parten a mitad. */}
+        CLICK A SLOT, PRESS A KEY
         <br />
-        ARROWS, SPACE OR W A S D · ESC CANCELS
+        ARROWS · SPACE · W A S D
+        <br />
+        ESC CANCELS
       </p>
 
-      <div className="flex gap-2">
+      {/* En el móvil, uno encima del otro: al lado no cabe RESET KEYS. */}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row">
         <button
           type="button"
           onClick={() => {
