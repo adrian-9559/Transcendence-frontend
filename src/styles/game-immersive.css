@@ -38,16 +38,35 @@
   box-shadow: none;
 }
 
-/* Móvil en vertical: una caja cuadrada, para que el juego no quede
-   como una tira finita. */
+/* Móvil en vertical: la caja ocupa todo el ancho y baja hasta casi el
+   final de la pantalla (lo de arriba, barra y MENU, son ~9.5rem). Antes
+   era un cuadrado: con los relojes arriba y los mandos táctiles abajo,
+   al juego le quedaba una tira en medio. Como mucho 10:16, para que en
+   pantallas muy largas no quede como un pasillo. */
 @media (max-aspect-ratio: 1 / 1) {
   .game-screen__crt,
   .game-screen__bar {
-    width: min(100%, calc(100svh - 12rem));
+    width: 100%;
   }
 
   .game-screen__crt {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: auto;
+    height: max(18rem, min(calc(100svh - 9.5rem), calc((100vw - 1.5rem) * 1.6)));
+  }
+}
+
+/* Móvil en horizontal: la barra de arriba (el dock, 120 px) se comía
+   casi un tercio del alto y el juego quedaba en 288×180. Mientras se
+   juega se esconde (se sale con MENU) y la caja ocupa el alto que deja
+   MENU (~5rem con márgenes). */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 500px) {
+  body:has(.game-screen) header {
+    display: none;
+  }
+
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, calc((100svh - 5rem) * 1.6));
   }
 }
 
