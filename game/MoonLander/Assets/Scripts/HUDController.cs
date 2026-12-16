@@ -22,6 +22,30 @@ public class HUDController : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float warningStart = 0.65f;
 
+    /** Frecuencia de la telemetría hacia los relojes de la web. */
+    private const float TelemetryInterval = 1f / 12f;
+    private float telemetryClock;
+
+    private void Start()
+    {
+        // En WebGL los relojes de la web sustituyen a estos textos:
+        // si quedaran ahí sin actualizar saldrían como etiquetas sin
+        // valor (FUEL:, ALTITUDE:…). Fuera de la web siguen ellos.
+        if (WebBridge.OnWeb)
+        {
+            Hide(fuelText);
+            Hide(horizontalText);
+            Hide(verticalText);
+            Hide(altitudeText);
+        }
+    }
+
+    private static void Hide(TMP_Text text)
+    {
+        if (text != null)
+            text.gameObject.SetActive(false);
+    }
+
     private void Update()
     {
         if (lander == null)
@@ -43,27 +67,76 @@ public class HUDController : MonoBehaviour
 			lander.transform.position.y - groundY
 		);
 
-        fuelText.text = $"FUEL: {lander.Fuel:0}";
-        horizontalText.text = $"H-SPEED: {horizontalSpeed:0.00}";
-        verticalText.text = $"V-SPEED: {verticalSpeed:0.00}";
-        altitudeText.text = $"ALTITUDE: {altitude:0.0} m";
-
-        // Sin textos nuevos: el color de las lecturas avisa en vivo
-        // de cuándo el descenso se sale de lo que aguanta el casco.
         GameManager rules = GameManager.Instance;
 
-        if (rules == null)
-            return;
+        // Fuera de la web (Editor) siguen los textos de Unity, con su
+        // aviso de color por límite. En WebGL los pinta la web como
+        // instrumentos analógicos, y esto quedaría duplicado.
+        if (!WebBridge.OnWeb)
+        {
+            fuelText.text = $"FUEL: {lander.Fuel:0}";
+            horizontalText.text = $"H-SPEED: {horizontalSpeed:0.00}";
+            verticalText.text = $"V-SPEED: {verticalSpeed:0.00}";
+            altitudeText.text = $"ALTITUDE: {altitude:0.0} m";
 
-        horizontalText.color = LimitColor(
-            horizontalSpeed,
-            rules.MaxHorizontalSpeed
-        );
+            if (rules != null)
+            {
+                horizontalText.color = LimitColor(
+                    horizontalSpeed,
+                    rules.MaxHorizontalSpeed
+                );
 
-        verticalText.color = LimitColor(
-            verticalSpeed,
-            rules.MaxVerticalSpeed
-        );
+                verticalText.color = LimitColor(
+                    verticalSpeed,
+                    rules.MaxVerticalSpeed
+                );
+            }
+        }
+
+        // Telemetría para los relojes de la web: ~12 Hz basta para que
+        // las agujas se muevan suaves sin inundar el DOM con eventos.
+        telemetryClock += Time.deltaTime;
+
+        if (telemetryClock >= TelemetryInterval)
+        {
+            telemetryClock = 0f;
+            EmitTelemetry(horizontalSpeed, verticalSpeed, altitude, rules);
+        }
+    }
+
+    private void EmitTelemetry(
+        float horizontalSpeed,
+        float verticalSpeed,
+        float altitude,
+        GameManager rules)
+    {
+        Telemetry payload = new Telemetry
+        {
+            fuel = lander.Fuel,
+            fuelMax = lander.MaxFuel,
+            vSpeed = verticalSpeed,
+            hSpeed = horizontalSpeed,
+            altitude = altitude,
+            angle = lander.SignedAngle,
+            vLimit = rules != null ? rules.MaxVerticalSpeed : 0f,
+            hLimit = rules != null ? rules.MaxHorizontalSpeed : 0f,
+        };
+
+        WebBridge.NotifyTelemetry(JsonUtility.ToJson(payload));
+    }
+
+    /** Lectura del HUD en el formato que espera la web. */
+    [System.Serializable]
+    private class Telemetry
+    {
+        public float fuel;
+        public float fuelMax;
+        public float vSpeed;
+        public float hSpeed;
+        public float altitude;
+        public float angle;
+        public float vLimit;
+        public float hLimit;
     }
 
     private Color LimitColor(float value, float limit)

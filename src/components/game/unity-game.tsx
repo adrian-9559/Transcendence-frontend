@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { modes } from "@/data/modes";
+import { GameInstruments } from "@/components/game/game-instruments";
+import { TouchControls, type TouchLayout } from "@/components/game/touch-controls";
 
 /* ── Unity WebGL player ────────────────────────────────────────
    Carga el build copiado en `public/unity/moonlander/Build/` con el
@@ -73,7 +75,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.35";
+const GAME_BUILD_VERSION = "1.2.38";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
@@ -230,6 +232,22 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     };
   }, [router]);
 
+  /* La escena vive de verdad cuando empieza a emitir telemetría
+     (HUDController, ~12 Hz). `ready` solo dice que el runtime
+     resolvió — Unity aún enseña su splash "MADE WITH Unity" unos
+     segundos— así que los relojes y los botones táctiles esperan a
+     esta señal para no salir sobre el logo con valores a cero. */
+  const [telemetryLive, setTelemetryLive] = useState(false);
+
+  useEffect(() => {
+    const onFirstTelemetry = () => setTelemetryLive(true);
+    window.addEventListener("moonlander:telemetry", onFirstTelemetry, {
+      once: true,
+    });
+    return () =>
+      window.removeEventListener("moonlander:telemetry", onFirstTelemetry);
+  }, []);
+
   /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
      opciones (rebind de teclas). Abrirlo pausa la partida. */
   const [menuOpen, setMenuOpen] = useState(false);
@@ -239,6 +257,61 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     action: BindingAction;
     index: number;
   } | null>(null);
+
+  /* Controles táctiles (móvil): visibilidad y distribución, en
+     `localStorage` como los bindings. AUTO los enseña solo si el
+     aparato es táctil; ON/OFF los fuerzan. */
+  type TouchMode = "auto" | "on" | "off";
+  const TOUCH_MODE_KEY = "moonlander.touch-mode";
+  const TOUCH_LAYOUT_KEY = "moonlander.touch-layout";
+
+  const [touchMode, setTouchMode] = useState<TouchMode>(() => {
+    if (typeof window === "undefined") return "auto";
+    const saved = window.localStorage.getItem(TOUCH_MODE_KEY);
+    return saved === "on" || saved === "off" || saved === "auto"
+      ? saved
+      : "auto";
+  });
+  const [touchLayout, setTouchLayout] = useState<TouchLayout>(() => {
+    if (typeof window === "undefined") return "buttons";
+    return window.localStorage.getItem(TOUCH_LAYOUT_KEY) === "stick"
+      ? "stick"
+      : "buttons";
+  });
+  const [isTouchDevice] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      "ontouchstart" in window ||
+      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0)
+    );
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TOUCH_MODE_KEY, touchMode);
+    } catch {
+      // localStorage lleno o bloqueado: vive en esta sesión.
+    }
+  }, [touchMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TOUCH_LAYOUT_KEY, touchLayout);
+    } catch {
+      // localStorage lleno o bloqueado: vive en esta sesión.
+    }
+  }, [touchLayout]);
+
+  const showTouch =
+    ready &&
+    telemetryLive &&
+    !error &&
+    touchMode !== "off" &&
+    (touchMode === "on" || isTouchDevice);
+
+  const sendTouch = (command: `${string}:${"0" | "1"}`) => {
+    sendToGame("SetTouch", command);
+  };
 
   /* Espejo de `bindings` para que el `pushState` del arranque (en un
      closure viejo) mande siempre las teclas actuales. */
@@ -648,6 +721,23 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           className="block h-full w-full object-contain"
         />
 
+        {/* Relojes del HUD: llegan con la telemetría de Unity y se
+            quedan por debajo del menú de pausa y del modal (z-10),
+            que los tapan al abrirlos. Solo cuando la escena emite de
+            verdad (`telemetryLive`): en la carga y sobre el splash
+            "MADE WITH Unity" saldrían a cero. */}
+        {ready && telemetryLive && <GameInstruments />}
+
+        {/* Controles táctiles para móvil: botones o joystick según lo
+            elegido en OPTIONS. */}
+        {showTouch && (
+          <TouchControls
+            layout={touchLayout}
+            suspended={menuOpen || result !== null}
+            send={sendTouch}
+          />
+        )}
+
         {!ready && !error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/85">
             <p className="hud blink text-vector">LOADING MODULE</p>
@@ -779,6 +869,84 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               ) : (
                 <div className="space-y-4">
                   <div className="text-center">
+                    <p className="hud text-vector">CONTROLS</p>
+                    <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                      KEYS, TOUCH & LAYOUT
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-vector-line border-y border-vector-line">
+                    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <div className="min-w-0 sm:shrink-0">
+                        <p className="hud text-[0.7rem] text-vector">
+                          TOUCH CONTROLS
+                        </p>
+                        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                          ON-SCREEN FLYING
+                        </p>
+                      </div>
+                      <span className="flex flex-wrap gap-2 sm:justify-end">
+                        {(
+                          [
+                            ["auto", "AUTO"],
+                            ["on", "ON"],
+                            ["off", "OFF"],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setTouchMode(value)}
+                            aria-label={`Touch controls ${label}`}
+                            aria-pressed={touchMode === value}
+                            className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
+                              touchMode === value
+                                ? "border-neon bg-neon/10 text-neon"
+                                : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <div className="min-w-0 sm:shrink-0">
+                        <p className="hud text-[0.7rem] text-vector">
+                          TOUCH LAYOUT
+                        </p>
+                        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
+                          BUTTONS OR STICK
+                        </p>
+                      </div>
+                      <span className="flex flex-wrap gap-2 sm:justify-end">
+                        {(
+                          [
+                            ["buttons", "◀ ▶ ▲"],
+                            ["stick", "STICK+▲"],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setTouchLayout(value)}
+                            aria-label={`Touch layout ${label}`}
+                            aria-pressed={touchLayout === value}
+                            className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
+                              touchLayout === value
+                                ? "border-neon bg-neon/10 text-neon"
+                                : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-center">
                     <p className="hud text-vector">KEY BINDINGS</p>
                     <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
                       REMAP YOUR CONTROLS
@@ -883,6 +1051,17 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 {result.subtitle && (
                   <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
                     {result.subtitle}
+                  </p>
+                )}
+
+                {/* Puntuaje de la partida: en vuelo siempre es 0, así
+                    que el HUD ya no lo enseña y sale aquí al aterrizar. */}
+                {result.outcome === "success" && (
+                  <p className="hud text-2xl font-semibold tracking-widest text-neon">
+                    {result.points.toLocaleString("en-US")}
+                    <span className="ml-2 text-[0.7rem] text-vector-mid">
+                      PTS
+                    </span>
                   </p>
                 )}
 

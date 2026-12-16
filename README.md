@@ -70,8 +70,17 @@ proxy y el `AuthProvider` redirigen a `/signin?next=/game` (§3).
 
 El módulo Unity ocupa la página entera (modo inmersivo, sin scroll ni
 dock) y trae su propio menú (orbe arriba a la derecha): pausa,
-rebind de teclas, fullscreen y salida. El HUD pinta `FUEL / H-SPEED /
-V-SPEED / ALTITUDE`, con aviso naranja al acercarse a los límites.
+rebind de teclas, **controles táctiles** (botones ◀ ▶ ▲ o joystick +
+empuje, a elegir en OPTIONS: `AUTO / ON / OFF` y `BUTTONS / STICK`,
+pensados para móvil), fullscreen y salida.
+
+Abajo, el **panel de instrumentos analógicos**: artificial horizon de
+orientación, altitud, caída y lateral (con zona roja en sus límites) y
+combustible, con placas grabadas bajo cada reloj. Los pintan los datos
+que Unity emite a ~12 Hz, así que siguen el color de tema elegido —
+y en móvil son la lectura principal (Unity esconde sus textos).
+
+![Panel de instrumentos analógicos](docs/img/12-instruments.png)
 
 ![Modal de fin de partida estilo app](docs/img/11-result.png)
 

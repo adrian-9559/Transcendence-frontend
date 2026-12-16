@@ -365,16 +365,22 @@ Garantías de envío:
 > `null` (nunca ha llegado un evento de teclado), `Update` sale sin
 > hacer nada. En pruebas automatizadas esto importa (§11.3).
 
-### 5.4 `HUDController.cs` — la telemetría en pantalla
+### 5.4 `HUDController.cs` — telemetría para los relojes de la web
 
-Cada frame pinta: `FUEL`, `H-SPEED`, `V-SPEED` (solo descendente) y
-`ALTITUDE` (altura sobre el terreno, usando
-`TerrainGenerator.GetHeightAt(x)`). Es **solo visual**: no alimenta
-las stats enviadas (esas las mide `GameManager`). Además, `H-SPEED`
-y `V-SPEED` se tiñen de `#ff7a1a` al acercarse a los límites de
-aterrizaje (`GameManager.MaxHorizontalSpeed` /
-`MaxVerticalSpeed`): el aviso de "vas fuerte" es el color, sin texto
-nuevo.
+Cada frame mide: combustible que queda, `H-SPEED`, `V-SPEED` (solo
+descendente), `ALTITUDE` (altura sobre el terreno, usando
+`TerrainGenerator.GetHeightAt(x)`), ángulo firmado e inclinación. Es
+**solo visual**: no alimenta las stats enviadas (esas las mide
+`GameManager`).
+
+En WebGL no pinta sus textos (la web los sustituye por el panel de
+instrumentos analógicos, ver §8.1): emite la lectura por el puente
+(`moonlander:telemetry`, ~12 Hz) y esconde los `TMP_Text` — incluido
+`POINTS`, que en vuelo siempre es 0 y sale en el modal al aterrizar.
+En el Editor siguen los textos de siempre, con `H-SPEED` y `V-SPEED`
+tiñéndose de `#ff7a1a` al acercarse a los límites (`warningStart` =
+0.65 del límite; el aviso de "vas fuerte" es el color, sin texto
+nuevo). En la web ese aviso son las zonas rojas de los diales.
 
 ### 5.5 `LandingPad.cs` — marcador de plataforma
 
@@ -600,7 +606,14 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | --- | --- | --- |
 | `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
 | `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros) |
+| `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los relojes analógicos + marca `telemetryLive` |
 | `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | `router.push("/signin?next=/game")` |
+
+`telemetryLive` (desde la build 1.2.38): `createUnityInstance`
+resuelve —`ready`— con el splash "MADE WITH Unity" todavía en el
+canvas unos segundos. Los relojes y los botones táctiles esperan a la
+**primera telemetría** (la escena vive de verdad) para no salir a cero
+sobre el logo.
 
 Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
 y Unity usa su panel uGUI de respaldo. El `401` también está cubierto
@@ -611,7 +624,7 @@ que sin sesión ni siquiera se llega al menú de modos.
 
 ## 7. El paso de estado: de la tarjeta de la web al juego
 
-Hay **tres estados** que la web le pasa a Unity, todos por el mismo
+Hay **cuatro estados** que la web le pasa a Unity, todos por el mismo
 canal (`SendMessage` a la `APIManager`), todos con el mismo problema
 de timing y la misma solución de reintentos:
 
@@ -621,6 +634,7 @@ de timing y la misma solución de reintentos:
 | Teclas | `SetBindings(json)` | al cambiar en OPTIONS + en cada `pushState` |
 | Pausa | `SetPaused("1"/"0")` | al abrir/cerrar el menú, con reintentos en una ventana de 10 s (0, 250, 500, 1000…10000 ms) + en cada `pushState` |
 | Reinicio | `Restart("…")` | botón RETRY del modal de resultado (§6.5) |
+| Táctil | `SetTouch("accion:0/1")` | al pulsar/soltar cada botón o mover el joystick (§7.2) |
 
 **Por qué reintentos**: al resolverse `createUnityInstance` la
 escena **todavía no ha creado** la `APIManager` (en SwiftShader tarda
@@ -669,6 +683,30 @@ no quede un `#mode=` huérfano en la URL.
 
 `ResolveMode()` en orden: `SelectedMode` si es válido → hash →
 `"landing"` por defecto.
+
+### 7.2 Entrada táctil (desde la build 1.2.38)
+
+En móvil no hay teclado (`Keyboard.current == null`) y el
+`LanderController` salía sin leer nada: ahora la entrada táctil se
+suma (`OR`) a la de teclado en el mismo `Update`, sin salir antes
+cuando no hay teclado.
+
+- La web manda `SendMessage("APIManager", "SetTouch", "thrust:1")`
+  (o `left`/`right`, `:0` al soltar); `APIManager.TouchLeft` /
+  `TouchRight` / `TouchThrust` son estáticos como las teclas y
+  sobreviven a la recarga de la escena.
+- Solo se mandan **cambios** (pulsar/soltar, lado del joystick): a 60
+  fps de pointermove, spamear `SendMessage` colgaría el puente.
+- Al suspender (menú, modal) la web suelta todo sin mandar basura:
+  así no queda un empuje pegado si se pausa con el dedo puesto.
+- Ojo con `thrustInput`: se resetea a `false` al inicio de cada
+  `Update` — antes solo se reasignaba con teclado, y sin él el primer
+  empuje táctil quedaba pegado para siempre.
+
+La elección vive en OPTIONS (`TOUCH CONTROLS: AUTO/ON/OFF` +
+`TOUCH LAYOUT: BUTTONS/STICK`, en `localStorage`): `AUTO` enseña los
+controles solo si el aparato es táctil (`'ontouchstart' in window` o
+`maxTouchPoints > 0`).
 
 ---
 
@@ -723,10 +761,19 @@ no quede un `#mode=` huérfano en la URL.
   intercambian**: asignar una tecla ya usada la permuta con la
   desplazada, así ninguna tecla manda en dos acciones.
 - Estados que pinta: barra de progreso de carga, `MODULE FAULT` si
-  algo falla, diálogo `PAUSED`/`KEY BINDINGS`.
+  algo falla, diálogo `PAUSED`/`CONTROLS` (teclas + táctil).
 - Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
   la clase del body.
 - Props: `modeId` (tarjeta elegida) y `onClose`.
+- **Instrumentos analógicos** (`game-instruments.tsx`, desde la build
+  1.2.36): panel de chapa con artificial horizon, altitud, caída,
+  lateral y combustible, dibujado en SVG con el neón del tema. Vive
+  de la telemetría (§6.5) y solo aparece con `ready && telemetryLive`
+  —nunca sobre la carga ni el splash— y por debajo del menú/modal.
+- **Controles táctiles** (`touch-controls.tsx`, desde la build
+  1.2.38): `◀ ▶ + ▲` o joystick + `▲`, con `pointer` events y
+  multitoque. Solo mandan cambios a Unity (§7.2) y se sueltan al
+  suspender. Visibles según OPTIONS (`AUTO` = solo aparato táctil).
 - **Modal de resultado** (desde la build 1.2.31): escucha los tres
   eventos del puente (§6.5). Al llegar `match-result` pinta el modal
   (`wire glow-ring`, titular en neón/fuego/alerta según desenlace,

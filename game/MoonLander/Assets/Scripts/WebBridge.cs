@@ -24,7 +24,26 @@ public static class WebBridge
 
     [System.Runtime.InteropServices.DllImport("__Internal")]
     private static extern void MoonlanderNotifyAuthRequired();
+
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void MoonlanderNotifyTelemetry(string json);
 #endif
+
+    /**
+     * true en WebGL: la web pinta los instrumentos del HUD. false en el
+     * Editor, donde siguen los textos de Unity como respaldo.
+     */
+    public static bool OnWeb
+    {
+        get
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
 
     public static bool NotifyResult(string json)
     {
@@ -76,6 +95,26 @@ public static class WebBridge
         {
             UnityEngine.Debug.LogWarning(
                 "Puente web no disponible (auth): " + e.Message);
+            return false;
+        }
+#else
+        return false;
+#endif
+    }
+
+    /** Telemetría del HUD a ~12 Hz: la web dibuja los instrumentos. */
+    public static bool NotifyTelemetry(string json)
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        try
+        {
+            MoonlanderNotifyTelemetry(json);
+            return true;
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogWarning(
+                "Puente web no disponible (telemetría): " + e.Message);
             return false;
         }
 #else

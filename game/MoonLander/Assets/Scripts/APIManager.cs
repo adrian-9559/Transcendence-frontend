@@ -119,6 +119,39 @@ public class APIManager : MonoBehaviour
     public static string[] RightKeys = { "ArrowRight", "KeyD" };
     public static string[] ThrustKeys = { "Space", "ArrowUp", "KeyW" };
 
+    /**
+     * Entrada táctil (móvil): la web la manda con
+     * `SendMessage("SetTouch", "left:1")`. Vive aquí y no en el
+     * `LanderController` porque es estado global como las teclas, y
+     * así sobrevive a la recarga de la escena igual que ellas. En
+     * móvil no hay teclado (`Keyboard.current == null`), así que sin
+     * esto no habría forma de volar.
+     */
+    public static bool TouchLeft;
+    public static bool TouchRight;
+    public static bool TouchThrust;
+
+    /** `SetTouch("thrust:1" | "left:0" | …)` desde los botones táctiles. */
+    public void SetTouch(string command)
+    {
+        if (string.IsNullOrEmpty(command))
+            return;
+
+        string[] parts = command.Split(':');
+
+        if (parts.Length != 2)
+            return;
+
+        bool pressed = parts[1] == "1";
+
+        switch (parts[0])
+        {
+            case "left": TouchLeft = pressed; break;
+            case "right": TouchRight = pressed; break;
+            case "thrust": TouchThrust = pressed; break;
+        }
+    }
+
     /** Pausa del módulo: `Time.timeScale = 0` congela física y
         cronómetro (el tiempo pausado no cuenta en `timeMs`).
         Idempotente: los reintentos del frontend reenvían el estado

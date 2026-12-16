@@ -21,4 +21,11 @@ mergeInto(LibraryManager.library, {
   MoonlanderNotifyAuthRequired: function () {
     window.dispatchEvent(new CustomEvent("moonlander:auth-required"));
   },
+
+  MoonlanderNotifyTelemetry: function (jsonPtr) {
+    var json = UTF8ToString(jsonPtr);
+    window.dispatchEvent(
+      new CustomEvent("moonlander:telemetry", { detail: json })
+    );
+  },
 });

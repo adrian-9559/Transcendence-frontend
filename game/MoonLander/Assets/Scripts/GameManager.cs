@@ -92,6 +92,12 @@ public class GameManager : MonoBehaviour
         if (restartButton != null)
             restartButton.SetActive(false);
 
+        // En la web POINTS no pinta nada a mitad de partida (en vuelo
+        // siempre es 0: los puntos solo existen al aterrizar) y el
+        // total ya sale en el modal de resultado. En el Editor sigue.
+        if (WebBridge.OnWeb && pointsText != null)
+            pointsText.gameObject.SetActive(false);
+
         // El menú de fin de partida se viste por código con el
         // lenguaje de los menús de la web (fondo void, titulares
         // en mayúsculas con espaciado, botón oscuro con texto

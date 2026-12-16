@@ -34,6 +34,14 @@ public class LanderController : MonoBehaviour
     public float AngularSpeed => Mathf.Abs(rb.angularVelocity);
 
     /**
+     * Ángulo firmado respecto a la vertical (grados): 0 = recto,
+     * positivo inclinado a la derecha. Lo usa el artificial horizon
+     * que pinta la web; `Angle` sigue siendo el valor absoluto, que
+     * es con el que se evalúa el aterrizaje.
+     */
+    public float SignedAngle => Mathf.DeltaAngle(0f, rb.rotation);
+
+    /**
      * ¿Está el motor encendido AHORA? Es lo que usa el FX para el
      * fuego: necesita input, controles activos y combustible. Si el
      * tanque llega a 0, el motor se apaga y la llama se extingue.
@@ -113,22 +121,35 @@ public class LanderController : MonoBehaviour
 
 		Keyboard keyboard = Keyboard.current;
 
-		if (keyboard == null)
-			return;
-
 		// Teclas configurables desde el menú OPTIONS de la web:
 		// cada acción usa la lista que mandó `APIManager.SetBindings`
-		// (o los defaults de fábrica mientras nadie la cambie).
+		// (o los defaults de fábrica mientras nadie la cambie). En
+		// móvil puede no haber teclado (`Keyboard.current == null`):
+		// la entrada táctil (`APIManager.SetTouch`) funciona igual
+		// sin él, así que aquí no se sale antes.
 		rotationInput = 0f;
+		thrustInput = false;
 
-		if (APIManager.AnyPressed(keyboard, APIManager.LeftKeys))
+		if (keyboard != null)
+		{
+			if (APIManager.AnyPressed(keyboard, APIManager.LeftKeys))
+				rotationInput += 1f;
+
+			if (APIManager.AnyPressed(keyboard, APIManager.RightKeys))
+				rotationInput -= 1f;
+
+			thrustInput =
+				APIManager.AnyPressed(keyboard, APIManager.ThrustKeys);
+		}
+
+		if (APIManager.TouchLeft)
 			rotationInput += 1f;
 
-		if (APIManager.AnyPressed(keyboard, APIManager.RightKeys))
+		if (APIManager.TouchRight)
 			rotationInput -= 1f;
 
-		thrustInput =
-			APIManager.AnyPressed(keyboard, APIManager.ThrustKeys);
+		if (APIManager.TouchThrust)
+			thrustInput = true;
 	}
 
     private void FixedUpdate()
