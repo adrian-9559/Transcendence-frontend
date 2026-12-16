@@ -2,8 +2,8 @@
 
 Todo el código del frontend de Transcendence vive aquí: web en Next.js
 (App Router + React), vistas del juego (Unity WebGL embebido), perfiles
-y estilos. La guía general con capturas está en
-[docs/FRONTEND.md](FRONTEND.md); el juego en [docs/UNITY.md](UNITY.md) y
+y estilos. La guía general con capturas está en el
+[README](../README.md); el juego en [docs/UNITY.md](UNITY.md) y
 los logros en [docs/LOGROS.md](LOGROS.md).
 
 Este repo es un **submódulo** del padre `Transcendence`: GitHub lo versiona
