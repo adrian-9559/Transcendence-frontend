@@ -32,11 +32,11 @@ type TouchControlsProps = {
 };
 
 const BTN =
-  "pointer-events-auto flex h-20 w-20 cursor-pointer touch-none items-center justify-center rounded-full border-2 border-neon bg-void/70 text-2xl text-neon select-none active:bg-neon active:text-void sm:h-24 sm:w-24";
-
-const BTN_LABEL: React.CSSProperties = {
-  fontFamily: "var(--font-pixel)",
-};
+  "pointer-events-auto flex cursor-pointer touch-none items-center justify-center rounded-full border-2 border-neon bg-void/70 text-neon select-none active:bg-neon active:text-void";
+/* Giro 72 px (88 en pantallas anchas) y empuje 88 (104): de sobra
+   para el pulgar (Apple pide 44) sin tapar tanto el suelo. */
+const BTN_SMALL = "h-18 w-18 sm:h-22 sm:w-22";
+const BTN_BIG = "h-22 w-22 sm:h-26 sm:w-26";
 
 export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
   /* Lo que Unity cree que está pulsado. Mandar solo cambios evita
@@ -92,7 +92,7 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
         </div>
       )}
       <HoldButton
-        label="▲"
+        label={<ThrustArrow />}
         aria="Empujar motor"
         big
         onChange={(pressed) => setPressed("thrust", pressed)}
@@ -104,7 +104,9 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
 /**
  * Flecha curva de giro (↺). Dibujada en SVG porque la fuente pixel no
  * trae ↺ ↻. `mirrored` la voltea para el giro a la derecha (↻). Usa
- * `currentColor`: al pulsar se invierte con el botón.
+ * `currentColor`: al pulsar se invierte con el botón. La caja del
+ * dibujo (flecha y punta) está centrada en el viewBox, así la flecha
+ * queda en el centro del círculo y la volteada también.
  */
 function TurnArrow({ mirrored }: { mirrored?: boolean }) {
   return (
@@ -114,13 +116,27 @@ function TurnArrow({ mirrored }: { mirrored?: boolean }) {
       className={`h-10 w-10 sm:h-12 sm:w-12 ${mirrored ? "-scale-x-100" : ""}`}
     >
       <path
-        d="M20 12.7 A8.5 8.5 0 0 0 4 12.7"
+        d="M21.5 12.7 A8.5 8.5 0 0 0 5.5 12.7"
         fill="none"
         stroke="currentColor"
         strokeWidth="2.4"
         strokeLinecap="round"
       />
-      <polygon points="2.5,16.9 1,11.6 7,13.8" fill="currentColor" />
+      <polygon points="4,16.9 2.5,11.6 8.5,13.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Triángulo de empuje (▲) en SVG en vez del carácter: el carácter se
+ * colocaba según la fuente y no quedaba en el centro del círculo.
+ * Bajado un poco respecto a su caja para que se vea centrado (el peso
+ * de un triángulo está en la base).
+ */
+function ThrustArrow() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-9 w-9 sm:h-10 sm:w-10">
+      <polygon points="12,6.5 19.5,18.5 4.5,18.5" fill="currentColor" />
     </svg>
   );
 }
@@ -141,8 +157,7 @@ function HoldButton({
     <button
       type="button"
       aria-label={aria}
-      style={BTN_LABEL}
-      className={big ? `${BTN} h-24 w-24 sm:h-28 sm:w-28` : BTN}
+      className={`${BTN} ${big ? BTN_BIG : BTN_SMALL}`}
       onPointerDown={(event) => {
         event.preventDefault();
         try {
