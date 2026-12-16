@@ -73,7 +73,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.32";
+const GAME_BUILD_VERSION = "1.2.35";
 
 /* ── Bindings (teclas) ────────────────────────────────────────
    Una acción = una o varias teclas (los mismos defaults que traía
@@ -736,9 +736,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             role="dialog"
             aria-modal="true"
             aria-label="Game menu"
-            className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
+            className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-void/90 p-4"
           >
-            <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
+            <div className="wire glow-ring my-auto max-h-[90%] w-full max-w-md overflow-y-auto bg-void px-5 py-5 sm:px-6 sm:py-6">
               {menuView === "root" ? (
                 <div className="space-y-4">
                   <p className="hud text-center text-vector">PAUSED</p>
@@ -789,15 +789,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     {bindingRows.map(({ action, label, hint }) => (
                       <div
                         key={action}
-                        className="flex items-center justify-between gap-3 py-3"
+                        className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                       >
-                        <div className="min-w-0">
-                          <p className="hud text-vector">{label}</p>
-                          <p className="hud mt-1 truncate text-[0.65rem] tracking-widest text-vector-mid">
+                        <div className="min-w-0 sm:shrink-0">
+                          <p className="hud text-[0.7rem] text-vector">{label}</p>
+                          <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
                             {hint}
                           </p>
                         </div>
-                        <span className="flex shrink-0 gap-2">
+                        <span className="flex flex-wrap gap-2 sm:justify-end">
                           {bindings[action].map((code, index) => {
                             const isCapturing =
                               capturing?.action === action &&
@@ -808,7 +808,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                                 type="button"
                                 onClick={() => setCapturing({ action, index })}
                                 aria-label={`Rebind ${label} slot ${index + 1}, currently ${keyLabel(code)}`}
-                                className={`hud min-w-[4.5rem] cursor-pointer border px-3 py-1.5 text-center transition-colors ${
+                                className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
                                   isCapturing
                                     ? "blink border-neon bg-neon/10 text-neon"
                                     : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
