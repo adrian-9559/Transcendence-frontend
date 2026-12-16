@@ -698,7 +698,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       className={
         isFull
           ? "game-screen game-screen--full fixed inset-0 z-[60] flex items-center justify-center bg-void"
-          : "game-screen mx-auto flex w-full max-w-7xl flex-col items-center gap-2 px-3 pt-3 pb-4 sm:px-8 sm:pt-4"
+          : "game-screen mx-auto flex w-full max-w-[114rem] flex-col items-center gap-2 px-3 pt-3 pb-4 sm:px-8 sm:pt-4"
       }
     >
       {/* Volver a elegir modo, encima de la caja, a la izquierda. */}

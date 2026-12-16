@@ -1,7 +1,8 @@
 /* ── Pantalla del juego ─────────────────────────────────────────
    Por defecto el juego va en una caja (16:10, la proporción del
    canvas de Unity, 960×600) tan grande como deje la ventana sin tener
-   que bajar: hasta 1200 px de ancho. MENU (arriba) y la leyenda de
+   que bajar: hasta 1200 px de ancho. En escritorio se ensancha más
+   (ver «Escritorio» más abajo). MENU (arriba) y la leyenda de
    controles (abajo) llevan el mismo ancho. Para jugar aún más grande
    está el botón de pantalla completa de la esquina. */
 .game-screen__crt,
@@ -27,6 +28,39 @@
   /* Arrastrar el dedo sobre el juego (o sus mandos táctiles) no mueve
      la página. */
   touch-action: none;
+}
+
+/* Escritorio: la caja gana ancho. Con 16:10 fijo el alto de la ventana
+   mandaba y en un portátil quedaban ~200 px vacíos a cada lado. Ahora
+   el alto es el que deja la ventana (menos cabecera, MENU y leyenda) y
+   el ancho llega hasta 2,1 veces ese alto: el juego enseña más terreno
+   a los lados (se genera según avanza la nave, como en pantalla
+   completa). Nunca más estrecha que 16:10, y con tope en pantallas
+   enormes (1760 px de ancho, 1100 de alto). */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 501px) {
+  .game-screen {
+    --game-chrome: 15.5rem;
+  }
+
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, 1760px, calc((100svh - var(--game-chrome)) * 2.1));
+  }
+
+  .game-screen__crt {
+    aspect-ratio: auto;
+    height: max(
+      18rem,
+      min(calc(100svh - var(--game-chrome)), calc((100vw - 4rem) / 1.6), 1100px)
+    );
+  }
+}
+
+/* Ventanas bajas: la leyenda va en dos líneas (ver arriba). */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 501px) and (max-height: 799px) {
+  .game-screen {
+    --game-chrome: 18rem;
+  }
 }
 
 /* En pantalla completa la caja es toda la ventana: sin borde ni barra. */
