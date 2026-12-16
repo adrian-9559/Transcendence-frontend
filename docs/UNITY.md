@@ -1027,9 +1027,10 @@ with sync_playwright() as p:
 
     # 1) sesión por la UI (deja la cookie httpOnly)
     page.goto("http://localhost:5500/signin", wait_until="networkidle")
+    page.get_by_role("button", name="SIGN IN WITH EMAIL").click()  # abre el formulario
     page.fill("#username", "e2e.moonlander@test.local")
     page.fill("#password", "MoonLander2026")
-    page.get_by_role("button", name="SIGN IN").click()
+    page.get_by_role("button", name="SIGN IN", exact=True).click()
     page.wait_for_url(lambda u: "/signin" not in u, timeout=30_000)
 
     # 2) lanzar ENDLESS (izquierda) o RACE (derecha)
