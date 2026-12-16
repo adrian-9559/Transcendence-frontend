@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { registerAction, signInAction, type SignInState } from "@/app/actions/auth";
 import { GoogleSignInButton } from "@/components/auth/google-signin-button";
 import { EMAIL_MAX_LENGTH } from "@/lib/input-validation";
@@ -30,11 +30,12 @@ import {
  * problema, y el inevitable síntoma de esa clase de error es un
  * registro arreglado que sigue fallando al entrar.
  *
- * La pantalla va en dos pasos para enseñar poco texto de entrada:
- * primero se elige cómo entrar (EMAIL, Google o invitado) y el
- * formulario de email se abre en la misma caja, con BACK para volver.
- * Las dos vistas están siempre montadas (`View`), como los campos del
- * alta, para no perder lo que el navegador autocompletó.
+ * Los campos se ven nada más entrar (entrar con email es lo más
+ * habitual y no debe costar un toque más), pero con poco alrededor:
+ * etiquetas cortas, un solo botón lleno (SIGN IN), Google en
+ * contorno debajo del OR, y lo secundario —alta e invitado— como dos
+ * enlaces pequeños en la última línea. REGISTER abre en la misma caja
+ * los dos campos que faltan (`Slide`).
  *
  * La página que lo contiene es un Server Component y le pasa `next`
  * desde la query string. Leerla aquí con `useSearchParams` obligaría a
@@ -69,8 +70,8 @@ const primaryClass =
 const linkClass =
   "hud cursor-pointer text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Qué enseña la caja: elegir cómo entrar, o el formulario de email. */
-type Step = "choose" | "signin" | "register";
+/** Qué formulario enseña la caja: entrar o crear cuenta. */
+type Step = "signin" | "register";
 
 /**
  * El contenedor con el que se abre y se cierra un bloque de campos del
@@ -92,36 +93,6 @@ function Slide({ open, children }: { open: boolean; children: ReactNode }) {
       }`}
     >
       <div className="overflow-hidden">
-        <div
-          className={`transition-all duration-500 ease-out ${
-            open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-          }`}
-        >
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Una de las dos vistas de la caja (elegir / formulario). Se abre y se
- * cierra como `Slide`, pero además:
- *
- *   - `inert` cuando está cerrada: lo plegado no se puede enfocar ni
- *     pulsar, ni con el teclado ni con un lector de pantalla.
- *   - el recorte llega hasta el borde de la caja (su padding): si no,
- *     el brillo de los botones sale cortado por los lados.
- */
-function View({ open, children }: { open: boolean; children: ReactNode }) {
-  return (
-    <div
-      inert={!open}
-      className={`grid transition-[grid-template-rows] duration-500 ease-out ${
-        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-      }`}
-    >
-      <div className="-mx-6 overflow-hidden px-6 sm:-mx-8 sm:px-8">
         <div
           className={`transition-all duration-500 ease-out ${
             open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
@@ -188,7 +159,7 @@ function RevealToggle({
 }
 
 export function SignInForm({ next }: { next: string }) {
-  const [step, setStep] = useState<Step>("choose");
+  const [step, setStep] = useState<Step>("signin");
   const register = step === "register";
   const [showPasswordIssues, setShowPasswordIssues] = useState(false);
   /* Copia de la contraseña tomada solo al intentar enviar un formulario
@@ -199,13 +170,19 @@ export function SignInForm({ next }: { next: string }) {
      distintas, y quien escribe la primera para copiarla en la segunda
      necesita poder tapar una y ver la otra al mismo tiempo. */
   const [shown, setShown] = useState({ password: false, confirm: false });
-  /* La Action que corresponde a la pestaña activa. El hook la recibe en
-     cada render, así que cambiar de pestaña cambia la que se ejecuta;
-     el estado que dejó la anterior se queda ahí —no hay forma de
-     resetearlo—, y por eso los avisos se enseñan solo cuando
+  /* Una sola Action para las dos pestañas, que mira el `intent` del
+     propio formulario al enviarlo. Antes se le pasaba al hook la de la
+     pestaña a la vista (`register ? registerAction : signInAction`),
+     pero React se quedaba a veces con la anterior: tras pasar por
+     REGISTER y volver, SIGN IN mandaba un alta («Username is
+     required») que además no se veía, porque el aviso es de la otra
+     pestaña. Los avisos se siguen enseñando solo cuando
      `state.intent` es el de la pestaña a la vista. */
   const [state, formAction, pending] = useActionState<SignInState, FormData>(
-    register ? registerAction : signInAction,
+    (previous, formData) =>
+      formData.get("intent") === "register"
+        ? registerAction(previous, formData)
+        : signInAction(previous, formData),
     IDLE,
   );
   const intent = register ? "register" : "signin";
@@ -215,16 +192,21 @@ export function SignInForm({ next }: { next: string }) {
     : [];
   const passwordInvalid = register && invalidPasswordRules.length > 0;
 
-  /* Al abrir el formulario, el cursor ya está en su primer campo: quien
-     pulsa EMAIL o REGISTER va a escribir. */
+  /* Al cambiar entre entrar y crear cuenta, el cursor va al primer
+     campo: quien pulsa REGISTER o SIGN IN va a escribir. Al cargar la
+     página NO: en el móvil sacaría el teclado sin que nadie lo pida y
+     taparía media caja. */
   const nameRef = useRef<HTMLInputElement>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
+  const switched = useRef(false);
   useEffect(() => {
+    if (!switched.current) return;
     if (step === "signin") identifierRef.current?.focus({ preventScroll: true });
     if (step === "register") nameRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   const goTo = (target: Step) => {
+    switched.current = true;
     setStep(target);
     setShowPasswordIssues(false);
     setPassword("");
@@ -236,46 +218,8 @@ export function SignInForm({ next }: { next: string }) {
         LUNAR LANDER
       </h1>
 
-      <View open={step === "choose"}>
-        <div className="pt-8">
-          <button type="button" onClick={() => goTo("signin")} className={primaryClass}>
-            SIGN IN WITH EMAIL
-          </button>
-
-          {/* GIS pinta su propio botón y su callback no es un submit, así
-              que va fuera del `<form>`. Comparte el `next` ya saneado por
-              la página: un `?next=https://otro-sitio` tampoco cuela. */}
-          <GoogleSignInButton next={next} />
-
-          <div className="mt-6 flex items-center gap-3">
-            <span className="h-px flex-1 bg-vector-line" />
-            <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
-            <span className="h-px flex-1 bg-vector-line" />
-          </div>
-
-          <Link
-            href="/game"
-            className="hud mt-6 block w-full border border-vector-line py-3 text-center text-vector transition-colors hover:border-neon hover:text-neon"
-          >
-            PLAY AS GUEST
-          </Link>
-
-          <p className="mt-6 text-center">
-            <span className="hud text-vector-mid">NEW PILOT?</span>{" "}
-            <button
-              type="button"
-              onClick={() => goTo("register")}
-              className={`${linkClass} !text-vector`}
-            >
-              REGISTER
-            </button>
-          </p>
-        </div>
-      </View>
-
-      <View open={step !== "choose"}>
       <form
-        className="pt-2"
+        className="pt-3"
         action={formAction}
         autoComplete="on"
         onInvalidCapture={(event) => {
@@ -284,9 +228,19 @@ export function SignInForm({ next }: { next: string }) {
           setPassword(typeof submittedPassword === "string" ? submittedPassword : "");
           setShowPasswordIssues(true);
         }}
-        onSubmit={() => setShowPasswordIssues(false)}
+        /* Se envía a mano dentro de una transición en vez de dejar que
+           React lo haga con `action`: con `action`, React vacía el
+           formulario después de cada envío, y una contraseña mal
+           obligaba a escribir otra vez el usuario. */
+        onSubmit={(event) => {
+          event.preventDefault();
+          setShowPasswordIssues(false);
+          const formData = new FormData(event.currentTarget);
+          startTransition(() => formAction(formData));
+        }}
       >
       <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="intent" value={register ? "register" : "signin"} />
 
       {/* El orden es el que se lee de arriba abajo: nombre, correo,
           contraseña y su confirmación. La confirmación va debajo de la
@@ -456,7 +410,7 @@ export function SignInForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={pending}
-        className={`${primaryClass} mt-7`}
+        className={`${primaryClass} mt-6`}
       >
         {pending
           ? register
@@ -466,28 +420,34 @@ export function SignInForm({ next }: { next: string }) {
             ? "CREATE ACCOUNT"
             : "SIGN IN"}
       </button>
+      </form>
 
-      <div className="mt-6 flex items-center justify-between">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => goTo("choose")}
-          className={`${linkClass} inline-flex items-center gap-2`}
-        >
-          <ArrowLeft size={14} strokeWidth={2} aria-hidden />
-          BACK
-        </button>
+      <div className="mt-6 flex items-center gap-3">
+        <span className="h-px flex-1 bg-vector-line" />
+        <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
+        <span className="h-px flex-1 bg-vector-line" />
+      </div>
+
+      {/* GIS pinta su propio botón y su callback no es un submit, así
+          que va fuera del `<form>`. Comparte el `next` ya saneado por la
+          página: un `?next=https://otro-sitio` tampoco cuela. */}
+      <GoogleSignInButton next={next} />
+
+      {/* Lo secundario, en pequeño y en una sola línea: cambiar entre
+          entrar y crear cuenta, y jugar sin cuenta. */}
+      <div className="mt-6 flex items-center justify-between gap-3">
         <button
           type="button"
           disabled={pending}
           onClick={() => goTo(register ? "signin" : "register")}
-          className={linkClass}
+          className={`${linkClass} !text-[0.7rem] !text-vector`}
         >
           {register ? "SIGN IN" : "REGISTER"}
         </button>
+        <Link href="/game" className={`${linkClass} !text-[0.7rem]`}>
+          PLAY AS GUEST
+        </Link>
       </div>
-      </form>
-      </View>
     </div>
   );
 }
