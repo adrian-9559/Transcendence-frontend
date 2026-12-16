@@ -1,12 +1,25 @@
 /* ── Pantalla del juego ─────────────────────────────────────────
-   Por defecto el juego va en una caja que NO llena la página: como
-   mucho 760 px de ancho (16:10, la proporción del canvas de Unity,
-   960×600) y nunca más alta de lo que deja libre la ventana. La barra
-   de abajo (MENU, PAUSE, CONTROLS) lleva el mismo ancho. Para jugar en
-   grande está el botón de pantalla completa de la esquina. */
+   Por defecto el juego va en una caja (16:10, la proporción del
+   canvas de Unity, 960×600) tan grande como deje la ventana sin tener
+   que bajar: hasta 1200 px de ancho. MENU (arriba) y la leyenda de
+   controles (abajo) llevan el mismo ancho. Para jugar aún más grande
+   está el botón de pantalla completa de la esquina. */
 .game-screen__crt,
 .game-screen__bar {
-  width: min(100%, 760px, max(18rem, calc((100svh - 14rem) * 1.6)));
+  /* Lo más grande que quepa sin bajar con el ratón: el alto de la
+     ventana menos lo fijo (cabecera ~7.5rem, MENU, leyenda y márgenes,
+     ~8rem), por 1.6 (16:10). Tope de 1200 px en pantallas enormes. */
+  width: min(100%, 1200px, max(18rem, calc((100svh - 15.5rem) * 1.6)));
+}
+
+/* Ventanas bajas: la caja no llega a los ~880 px que necesita la
+   leyenda para ir en una línea, así que se parte en dos y hay que
+   dejarle ese sitio. */
+@media (max-height: 799px) {
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, 1200px, max(18rem, calc((100svh - 18rem) * 1.6)));
+  }
 }
 
 .game-screen__crt {

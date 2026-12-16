@@ -137,7 +137,7 @@ que los logros no bajan por muchas partidas que tengas. VIEW ALL lleva
 a `/matches`, una página aparte como `/achievements`: una barra con
 HIGH SCORE · PLAYED · LANDED y debajo el historial entero en páginas de
 15 con PREV / NEXT. `/matches` y `/achievements` cuelgan del perfil:
-el menú marca YOU y, junto al título, «← PROFILE» vuelve (en el móvil,
+el menú marca YOU y la flecha a la izquierda del título vuelve (en el móvil,
 el botón del avatar de arriba). Lo lee de
 `GET /api/matches` (`src/components/profile/match-history.tsx`).
 
