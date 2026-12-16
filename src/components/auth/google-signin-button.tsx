@@ -101,11 +101,19 @@ export function GoogleSignInButton({ next }: { next: string }) {
       },
     });
 
+    /* Oscuro y en inglés para que encaje con el resto de la pantalla
+       (si no, GIS usa el idioma del navegador). Mismo ancho que la caja:
+       GIS acepta de 200 a 400 px y no se estira solo. */
+    const width = Math.round(Math.min(400, Math.max(200, slot.clientWidth)));
+
     window.google.accounts.id.renderButton(mount, {
-      theme: "outline",
+      theme: "filled_black",
       size: "large",
       text: "signin_with",
-      width: "320",
+      shape: "rectangular",
+      logo_alignment: "center",
+      locale: "en",
+      width: String(width),
     });
 
     return () => {
@@ -115,14 +123,14 @@ export function GoogleSignInButton({ next }: { next: string }) {
 
   if (!clientId) {
     return (
-      <p role="note" className="hud mt-5 border border-vector-line px-3 py-2.5 text-center text-vector-dim">
+      <p role="note" className="hud mt-3 border border-vector-line px-3 py-2.5 text-center text-vector-dim">
         GOOGLE SIGN-IN IS NOT CONFIGURED
       </p>
     );
   }
 
   return (
-    <div className="mt-5">
+    <div className="mt-3">
       <Script
         src={GIS_SRC}
         strategy="afterInteractive"
@@ -130,21 +138,10 @@ export function GoogleSignInButton({ next }: { next: string }) {
         onError={() => setGisFailed(true)}
       />
       <div
-        className="flex items-center gap-3"
-        aria-hidden={isPending ? undefined : false}
-      >
-        <span className="h-px flex-1 bg-vector-line" />
-        <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
-        <span className="h-px flex-1 bg-vector-line" />
-      </div>
-
-      <div className="mt-4 flex justify-center">
-        <div
-          ref={slotRef}
-          aria-busy={isPending}
-          className={isPending ? "pointer-events-none opacity-60" : undefined}
-        />
-      </div>
+        ref={slotRef}
+        aria-busy={isPending}
+        className={`flex w-full justify-center ${isPending ? "pointer-events-none opacity-60" : ""}`}
+      />
 
       {isPending && (
         <p role="status" className="hud mt-3 text-center text-vector-dim">

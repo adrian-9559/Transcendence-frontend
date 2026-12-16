@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
 import { recordGuestMatch } from "@/lib/guest-matches";
@@ -21,10 +20,13 @@ import { TouchControls, type TouchLayout } from "@/components/game/touch-control
    origen (la cookie httpOnly viaja sola) y el backend guarda la
    partida, el progreso de los logros y el nivel.
 
-   Mientras se juega, este módulo **es** la página (el héroe de
-   selección de modo queda oculto a su favor) y lleva su propio
-   menú: pausa, opciones con rebind de teclas y salida al menú,
-   todo con el estilo `hud`/`wire` del resto del sitio. */
+   Mientras se juega, este módulo sustituye al héroe de selección de
+   modo, pero dentro de la web: el juego va en una caja que no llena
+   la página, con el botón de pantalla completa en su esquina (como un
+   reproductor de vídeo) y, debajo, una barra con MENU (volver a los
+   modos), PAUSE y CONTROLS. La pantalla completa es la del navegador
+   y, donde no existe (iPhone), se imita ocupando la ventana entera;
+   ahí la barra no se ve y la pausa (Esc) trae CONTROLS y salir. */
 
 type UnityGameProps = {
   modeId: string;
@@ -379,14 +381,29 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     }
   };
 
-  /* Modo inmersivo: la página es SOLO juego — sin scroll, sin el
-     dock de arriba ni el orbe del chat (CSS en
-     `styles/game-immersive.css`). Se quita al desmontar. */
+  /* Pantalla completa. `nativeFull`: la del navegador, sobre la
+     sección (juego + barra). `fakeFull`: donde el navegador no la
+     tiene (Safari de iPhone), la sección ocupa la ventana y se
+     esconden el dock, el pie y el orbe del chat (CSS en
+     `styles/game-immersive.css`). */
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [nativeFull, setNativeFull] = useState(false);
+  const [fakeFull, setFakeFull] = useState(false);
+  const isFull = nativeFull || fakeFull;
+
   useEffect(() => {
-    document.body.classList.add("game-immersive");
     window.scrollTo({ top: 0 });
-    return () => document.body.classList.remove("game-immersive");
+    const onChange = () =>
+      setNativeFull(document.fullscreenElement === sectionRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+
+  useEffect(() => {
+    if (!fakeFull) return;
+    document.body.classList.add("game-immersive");
+    return () => document.body.classList.remove("game-immersive");
+  }, [fakeFull]);
 
   /* Pausa del juego: abrir el menú congela la partida en Unity
      (`Time.timeScale = 0`); cerrarlo la reanuda. El cronómetro usa
@@ -647,21 +664,35 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     };
   }, [backendMode]);
 
-  const fullscreen = () => {
+  const toggleFullscreen = () => {
+    if (fakeFull) {
+      setFakeFull(false);
+      return;
+    }
+    const section = sectionRef.current;
     try {
-      const el = document.documentElement;
       if (document.fullscreenElement) {
         void document.exitFullscreen().catch(() => {});
-      } else if (typeof el.requestFullscreen === "function") {
-        void el.requestFullscreen().catch(() => {});
+        return;
+      }
+      if (section && typeof section.requestFullscreen === "function") {
+        void section.requestFullscreen().catch(() => setFakeFull(true));
+        /* Hay navegadores (vistas web dentro de apps) que ni entran ni
+           fallan: si en medio segundo no hay pantalla completa, se
+           imita. */
+        window.setTimeout(() => {
+          if (!document.fullscreenElement) setFakeFull(true);
+        }, 500);
+        return;
       }
     } catch {
-      // Sin Fullscreen API: el modo inmersivo ya ocupa la pantalla.
+      // Sin Fullscreen API: se imita abajo.
     }
+    setFakeFull(true);
   };
 
-  /* Salir al menú: si el jugador entró en fullscreen manual con el
-     botón del menú, se sale antes para no dejar la web encerrada. */
+  /* Salir al menú: si el jugador está en pantalla completa, se sale
+     antes para no dejar la web encerrada. */
   const exitToMenu = () => {
     try {
       if (document.fullscreenElement) {
@@ -683,17 +714,25 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     sendToGame("Restart", "");
   };
 
-  const openMenu = () => {
-    setMenuView("root");
-    setCapturing(null);
-    setMenuOpen(true);
-  };
-
   const closeMenu = () => {
     setMenuView("root");
     setCapturing(null);
     setMenuOpen(false);
   };
+
+  /* Atajo F para la pantalla completa (Unity no usa la F). No con el
+     menú abierto: ahí se están cambiando teclas. */
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyF" || event.repeat || menuRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      event.preventDefault();
+      toggleFullscreen();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const resetBindings = () => {
     setCapturing(null);
@@ -710,44 +749,49 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
   ];
 
-  /* Portal a <body>: el ancestro `div.z-10` del layout encapsula el
-     `z-60` de la sección en SU contexto de apilamiento, y el pie de
-     página (z propio mayor) se pintaba por encima del juego. Como
-     hijo directo del body, el `fixed inset-0` gana de verdad. */
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
+  return (
     <section
+      ref={sectionRef}
       aria-label={`Lunar Lander — ${title}`}
-      className="fixed inset-0 z-[60] flex flex-col bg-void p-3 sm:p-4"
+      className={
+        isFull
+          ? "game-screen game-screen--full fixed inset-0 z-[60] flex items-center justify-center bg-void"
+          : "game-screen mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-3 pt-4 pb-10 sm:px-8 sm:pt-8"
+      }
     >
-      {/* Orbe del menú: mismo estilo que el orbe del chat
-          (`cw-orb`/`cw-halo`/`cw-tip`), arriba a la derecha, y
-          alterna igual que aquel (abrir/cerrar). El wrapper lleva
-          la posición porque `.cw-orb` declara `position: relative`
-          y ganaría a la utilidad `absolute` de Tailwind. */}
-      <div className="game-menu-btn absolute right-4 top-4 z-[70]">
+      {/* Volver a elegir modo, encima de la caja, a la izquierda. */}
+      {!isFull && (
+        <div className="game-screen__bar flex">
+          <button
+            type="button"
+            onClick={exitToMenu}
+            className="hud inline-flex min-h-11 cursor-pointer items-center gap-2 pr-3 !text-[0.875rem] text-vector transition-colors hover:text-neon"
+          >
+            <ArrowLeft size={18} strokeWidth={2} aria-hidden />
+            MENU
+          </button>
+        </div>
+      )}
+
+      <div className="game-screen__crt relative overflow-hidden border border-neon/50 bg-black shadow-[0_0_24px_var(--glow-soft)]">
+        {/* Pantalla completa, en la esquina de la caja como en un
+            reproductor de vídeo. Por encima del juego y de la carga,
+            por debajo de la pausa y del resultado (z-10). */}
         <button
           type="button"
-          onClick={() => (menuOpen ? closeMenu() : openMenu())}
-          disabled={!ready}
-          aria-label={menuOpen ? "Close game menu" : "Open game menu"}
-          aria-expanded={menuOpen}
-          className="cw-orb disabled:cursor-not-allowed disabled:opacity-40"
+          onClick={toggleFullscreen}
+          aria-label={isFull ? "Exit fullscreen" : "Fullscreen"}
+          aria-keyshortcuts="F"
+          aria-pressed={isFull}
+          title={isFull ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+          className="game-screen__full absolute right-2 top-2 z-[5] grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
         >
-          {!menuOpen && <span className="cw-halo" aria-hidden />}
-          <span className="cw-tip" aria-hidden>
-            MENU
-          </span>
-          {menuOpen ? (
-            <X size={22} strokeWidth={2} aria-hidden />
+          {isFull ? (
+            <Minimize2 size={20} strokeWidth={2} aria-hidden />
           ) : (
-            <Menu size={22} strokeWidth={2} aria-hidden />
+            <Maximize2 size={20} strokeWidth={2} aria-hidden />
           )}
         </button>
-      </div>
-
-      <div className="relative min-h-0 flex-1 overflow-hidden border border-vector-line bg-black">
         <canvas
           ref={canvasRef}
           id="unity-canvas"
@@ -889,9 +933,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           </div>
         )}
 
-        {/* Menú del módulo: pausa la partida mientras está abierto
-            (`SetPaused`) y ofrece continuar, opciones con rebind de
-            teclas o salir al menú de modos. */}
+        {/* Pausa: congela la partida mientras está abierto
+            (`SetPaused`). Solo CONTINUE: salir y los controles están
+            en la barra de abajo. La vista de controles (rebind de
+            teclas) se abre con CONTROLS. */}
         {menuOpen && (
           <div
             role="dialog"
@@ -916,22 +961,19 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                       onClick={() => setMenuView("options")}
                       className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
                     >
-                      OPTIONS
+                      CONTROLS
                     </button>
-                    <button
-                      type="button"
-                      onClick={fullscreen}
-                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
-                    >
-                      FULLSCREEN
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exitToMenu}
-                      className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
-                    >
-                      EXIT TO MENU
-                    </button>
+                    {isFull && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={exitToMenu}
+                          className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                        >
+                          EXIT TO MENU
+                        </button>
+                      </>
+                    )}
                   </div>
                   <p className="hud text-center text-[0.65rem] text-vector-mid">
                     ESC TO CLOSE
@@ -1189,7 +1231,49 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           </div>
         )}
       </div>
-    </section>,
-    document.body,
+
+      {/* Controles, debajo de la caja: qué tecla hace cada cosa, con las
+          teclas que tenga puestas el jugador (se cambian en la pausa →
+          CONTROLS). En un aparato táctil no salen: ahí están los botones
+          de la pantalla. En pantalla completa tampoco. */}
+      {!isFull && !isTouchDevice && (
+        <dl className="game-screen__bar flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-2">
+          {[
+            /* Girar va junto: cada juego de teclas, izquierda y derecha
+               seguidas (← → y A D). */
+            {
+              sets: bindings.left.map((code, i) => [code, bindings.right[i]]),
+              label: "ROTATE",
+            },
+            { sets: bindings.thrust.map((code) => [code]), label: "THRUST" },
+            { sets: [["Escape"]], label: "PAUSE" },
+            { sets: [["KeyF"]], label: "FULLSCREEN" },
+          ].map(({ sets, label }) => (
+            <div key={label} className="flex items-center gap-2">
+              <dt className="flex items-center gap-1">
+                {sets.map((codes, i) => (
+                  <span key={codes.join()} className="flex items-center gap-1">
+                    {i > 0 && (
+                      <span aria-hidden className="px-0.5 text-vector-dim">
+                        /
+                      </span>
+                    )}
+                    {codes.filter(Boolean).map((code) => (
+                      <kbd
+                        key={code}
+                        className="hud grid min-w-8 place-items-center border border-vector-dim px-1.5 py-1 !text-[0.875rem] !tracking-normal text-vector"
+                      >
+                        {code === "Escape" ? "ESC" : keyLabel(code)}
+                      </kbd>
+                    ))}
+                  </span>
+                ))}
+              </dt>
+              <dd className="hud !text-[0.875rem] !tracking-[0.12em] text-vector">{label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
   );
 }
