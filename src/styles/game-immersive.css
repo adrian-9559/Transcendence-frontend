@@ -1,45 +1,40 @@
 /* ── Pantalla del juego ─────────────────────────────────────────
-   El juego va dentro de la página, con la barra (MENU, PAUSE,
-   CONTROLS, FULLSCREEN) debajo y del mismo ancho. El ancho sale del
-   alto que queda libre, para que pantalla y barra quepan siempre sin
-   scroll: 16:10 es la proporción del canvas de Unity (960×600). Los
-   12rem son el dock de arriba, la barra y los márgenes. */
+   Por defecto el juego va en una caja que NO llena la página: como
+   mucho 760 px de ancho (16:10, la proporción del canvas de Unity,
+   960×600) y nunca más alta de lo que deja libre la ventana. La barra
+   de abajo (MENU, PAUSE, CONTROLS) lleva el mismo ancho. Para jugar en
+   grande está el botón de pantalla completa de la esquina. */
 .game-screen__crt,
 .game-screen__bar {
-  width: min(100%, max(18rem, calc((100svh - 12rem) * 1.6)));
+  width: min(100%, 760px, max(18rem, calc((100svh - 14rem) * 1.6)));
 }
 
 .game-screen__crt {
   aspect-ratio: 16 / 10;
   /* Arrastrar el dedo sobre el juego (o sus mandos táctiles) no mueve
-     la página: antes no hacía falta porque el juego la tapaba entera. */
+     la página. */
   touch-action: none;
 }
 
-/* En pantalla completa solo queda la barra: casi todo el alto es juego. */
-.game-screen--full .game-screen__crt,
-.game-screen--full .game-screen__bar {
-  width: min(100%, calc((100svh - 4rem) * 1.6));
+/* En pantalla completa la caja es toda la ventana: sin borde ni barra. */
+.game-screen--full .game-screen__crt {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  box-shadow: none;
 }
 
-/* En vertical (móvil) el 16:10 deja el juego diminuto y medio
-   móvil vacío: ahí la pantalla ocupa todo el alto libre. El juego se
-   adapta al tamaño del canvas, como cuando iba a pantalla completa. */
+/* Móvil en vertical: una caja cuadrada, para que el juego no quede
+   como una tira finita. */
 @media (max-aspect-ratio: 1 / 1) {
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, calc(100svh - 12rem));
+  }
+
   .game-screen__crt {
-    aspect-ratio: auto;
-    width: 100%;
-    height: calc(100svh - 9.5rem);
-  }
-
-  .game-screen__bar,
-  .game-screen--full .game-screen__bar {
-    width: 100%;
-  }
-
-  .game-screen--full .game-screen__crt {
-    width: 100%;
-    height: calc(100svh - 4.25rem);
+    aspect-ratio: 1 / 1;
   }
 }
 
@@ -110,6 +105,12 @@ body.game-immersive .cw-dock {
   .game-hud .gauge-rivet {
     width: 7px;
     height: 7px;
+  }
+
+  /* Debajo del botón de pantalla completa de la esquina, que si no
+     tapa el último reloj. */
+  .game-screen .game-hud {
+    top: 52px;
   }
 
   /* Sin panel abajo, los mandos bajan al borde. */

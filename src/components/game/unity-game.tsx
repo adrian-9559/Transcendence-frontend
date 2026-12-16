@@ -20,13 +20,13 @@ import { TouchControls, type TouchLayout } from "@/components/game/touch-control
    origen (la cookie httpOnly viaja sola) y el backend guarda la
    partida, el progreso de los logros y el nivel.
 
-   Mientras se juega, este módulo ocupa la página (el héroe de
-   selección de modo queda oculto a su favor), pero dentro de la web:
-   la pantalla del juego y, debajo, una barra con MENU (volver a los
-   modos), PAUSE, CONTROLS y FULLSCREEN. Nada de botones encima del
-   juego mientras se juega. FULLSCREEN usa la pantalla completa del
-   navegador y, donde no existe (iPhone), la imita ocupando la
-   ventana entera. */
+   Mientras se juega, este módulo sustituye al héroe de selección de
+   modo, pero dentro de la web: el juego va en una caja que no llena
+   la página, con el botón de pantalla completa en su esquina (como un
+   reproductor de vídeo) y, debajo, una barra con MENU (volver a los
+   modos), PAUSE y CONTROLS. La pantalla completa es la del navegador
+   y, donde no existe (iPhone), se imita ocupando la ventana entera;
+   ahí la barra no se ve y la pausa (Esc) trae CONTROLS y salir. */
 
 type UnityGameProps = {
   modeId: string;
@@ -770,11 +770,29 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       aria-label={`Lunar Lander — ${title}`}
       className={
         isFull
-          ? "game-screen game-screen--full fixed inset-0 z-[60] flex flex-col items-center justify-center gap-2 bg-void p-2 sm:p-3"
-          : "game-screen mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-3 pb-6 sm:px-8"
+          ? "game-screen game-screen--full fixed inset-0 z-[60] flex items-center justify-center bg-void"
+          : "game-screen mx-auto flex w-full max-w-6xl flex-col items-center gap-2 px-3 pt-4 pb-10 sm:px-8 sm:pt-8"
       }
     >
       <div className="game-screen__crt relative overflow-hidden border border-neon/50 bg-black shadow-[0_0_24px_var(--glow-soft)]">
+        {/* Pantalla completa, en la esquina de la caja como en un
+            reproductor de vídeo. Por encima del juego y de la carga,
+            por debajo de la pausa y del resultado (z-10). */}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          aria-label={isFull ? "Exit fullscreen" : "Fullscreen"}
+          aria-keyshortcuts="F"
+          aria-pressed={isFull}
+          title={isFull ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+          className="game-screen__full absolute right-2 top-2 z-[5] grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
+        >
+          {isFull ? (
+            <Minimize2 size={20} strokeWidth={2} aria-hidden />
+          ) : (
+            <Maximize2 size={20} strokeWidth={2} aria-hidden />
+          )}
+        </button>
         <canvas
           ref={canvasRef}
           id="unity-canvas"
@@ -939,6 +957,24 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     >
                       CONTINUE
                     </button>
+                    {isFull && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setMenuView("options")}
+                          className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
+                        >
+                          CONTROLS
+                        </button>
+                        <button
+                          type="button"
+                          onClick={exitToMenu}
+                          className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                        >
+                          EXIT TO MENU
+                        </button>
+                      </>
+                    )}
                   </div>
                   <p className="hud text-center text-[0.65rem] text-vector-mid">
                     ESC TO CLOSE
@@ -1194,11 +1230,14 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         )}
       </div>
 
-      {/* Barra del módulo, debajo de la pantalla y con su mismo ancho:
-          a la izquierda salir, a la derecha pausa, controles y
-          pantalla completa. En móvil solo iconos (con su nombre para
-          lectores de pantalla). */}
-      <div className="game-screen__bar flex items-center justify-between gap-2 border-b border-vector-line">
+      {/* Barra del módulo, debajo de la caja y con su mismo ancho: a la
+          izquierda salir, a la derecha pausa y controles. En móvil
+          solo iconos (con su nombre para lectores de pantalla). En
+          pantalla completa no está: ahí manda la pausa. */}
+      <div
+        hidden={isFull}
+        className="game-screen__bar flex items-center justify-between gap-2 border-b border-vector-line"
+      >
         <button type="button" onClick={exitToMenu} className={barButton}>
           <ArrowLeft size={18} strokeWidth={2} aria-hidden />
           <span>MENU</span>
@@ -1229,21 +1268,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           >
             <SlidersHorizontal size={18} strokeWidth={2} aria-hidden />
             <span className="hidden sm:inline">CONTROLS</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-label={isFull ? "Exit fullscreen" : "Fullscreen"}
-            aria-keyshortcuts="F"
-            aria-pressed={isFull}
-            className={barButton}
-          >
-            {isFull ? (
-              <Minimize2 size={18} strokeWidth={2} aria-hidden />
-            ) : (
-              <Maximize2 size={18} strokeWidth={2} aria-hidden />
-            )}
-            <span className="hidden sm:inline">{isFull ? "EXIT FULL" : "FULLSCREEN"}</span>
           </button>
         </div>
       </div>
