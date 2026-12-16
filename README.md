@@ -45,9 +45,11 @@ directo a `/game`.
 ![Login: formulario de entrada y alta](docs/img/02-signin.png)
 
 Entrada y alta en la misma pantalla (Server Actions `signInAction` /
-`registerAction`): usuario o correo + contraseña, ojo para verla,
-Google si hay `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. El `?next=` guarda a
-dónde volver tras entrar.
+`registerAction`). Primero se elige cómo entrar: **SIGN IN WITH
+EMAIL**, Google (si hay `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) o **PLAY AS
+GUEST**. El formulario de email (usuario o correo + contraseña, ojo
+para verla) se abre en la misma caja, con BACK para volver; REGISTER
+abre el de alta. El `?next=` guarda a dónde volver tras entrar.
 
 > **Si el backend está dormido** (plan gratuito de Render: se apaga a
 > los 15 min sin tráfico), el primer intento lo despierta y tarda hasta

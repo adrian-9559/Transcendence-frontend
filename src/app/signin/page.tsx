@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { SignInForm } from "@/components/auth/signin-form";
 
 /**
@@ -32,15 +31,6 @@ export default async function SignInPage({
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12 sm:px-8 sm:py-16">
       <SignInForm next={safeNext(next)} />
-
-      <div className="mt-5 text-center">
-        <Link
-          href="/game"
-          className="hud text-vector transition-colors hover:text-neon"
-        >
-          PLAY AS GUEST
-        </Link>
-      </div>
     </main>
   );
 }

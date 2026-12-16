@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { registerAction, signInAction, type SignInState } from "@/app/actions/auth";
 import { GoogleSignInButton } from "@/components/auth/google-signin-button";
 import { EMAIL_MAX_LENGTH } from "@/lib/input-validation";
@@ -29,6 +29,12 @@ import {
  * aviso de error. Duplicarlo daría dos sitios donde arreglar el mismo
  * problema, y el inevitable síntoma de esa clase de error es un
  * registro arreglado que sigue fallando al entrar.
+ *
+ * La pantalla va en dos pasos para enseñar poco texto de entrada:
+ * primero se elige cómo entrar (EMAIL, Google o invitado) y el
+ * formulario de email se abre en la misma caja, con BACK para volver.
+ * Las dos vistas están siempre montadas (`View`), como los campos del
+ * alta, para no perder lo que el navegador autocompletó.
  *
  * La página que lo contiene es un Server Component y le pasa `next`
  * desde la query string. Leerla aquí con `useSearchParams` obligaría a
@@ -58,6 +64,14 @@ const inputClass =
    compilación. */
 const IDLE: SignInState = { intent: "signin", error: null, notice: null };
 
+const primaryClass =
+  "hud block w-full cursor-pointer border-2 border-neon bg-neon py-3 text-center font-semibold text-void shadow-[0_0_22px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-neon disabled:hover:text-void";
+const linkClass =
+  "hud cursor-pointer text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Qué enseña la caja: elegir cómo entrar, o el formulario de email. */
+type Step = "choose" | "signin" | "register";
+
 /**
  * El contenedor con el que se abre y se cierra un bloque de campos del
  * alta.
@@ -78,6 +92,36 @@ function Slide({ open, children }: { open: boolean; children: ReactNode }) {
       }`}
     >
       <div className="overflow-hidden">
+        <div
+          className={`transition-all duration-500 ease-out ${
+            open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+          }`}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Una de las dos vistas de la caja (elegir / formulario). Se abre y se
+ * cierra como `Slide`, pero además:
+ *
+ *   - `inert` cuando está cerrada: lo plegado no se puede enfocar ni
+ *     pulsar, ni con el teclado ni con un lector de pantalla.
+ *   - el recorte llega hasta el borde de la caja (su padding): si no,
+ *     el brillo de los botones sale cortado por los lados.
+ */
+function View({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      inert={!open}
+      className={`grid transition-[grid-template-rows] duration-500 ease-out ${
+        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+      }`}
+    >
+      <div className="-mx-6 overflow-hidden px-6 sm:-mx-8 sm:px-8">
         <div
           className={`transition-all duration-500 ease-out ${
             open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
@@ -144,7 +188,8 @@ function RevealToggle({
 }
 
 export function SignInForm({ next }: { next: string }) {
-  const [register, setRegister] = useState(false);
+  const [step, setStep] = useState<Step>("choose");
+  const register = step === "register";
   const [showPasswordIssues, setShowPasswordIssues] = useState(false);
   /* Copia de la contraseña tomada solo al intentar enviar un formulario
      inválido. No se actualiza mientras se escribe, para que los avisos
@@ -170,21 +215,67 @@ export function SignInForm({ next }: { next: string }) {
     : [];
   const passwordInvalid = register && invalidPasswordRules.length > 0;
 
+  /* Al abrir el formulario, el cursor ya está en su primer campo: quien
+     pulsa EMAIL o REGISTER va a escribir. */
+  const nameRef = useRef<HTMLInputElement>(null);
+  const identifierRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (step === "signin") identifierRef.current?.focus({ preventScroll: true });
+    if (step === "register") nameRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const goTo = (target: Step) => {
+    setStep(target);
+    setShowPasswordIssues(false);
+    setPassword("");
+  };
+
   return (
     <div className="wire bg-void p-6 sm:p-8">
-      <h1
-        key={register ? "create-account" : "sign-in"}
-        className="login-heading hud glow-text w-full text-center !text-[1rem]"
-      >
-        {register ? "CREATE ACCOUNT" : "SIGN IN"}
+      <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
+        LUNAR LANDER
       </h1>
-      {register && (
-        <p className="hud blink mt-2 w-full text-center text-vector-mid">
-          NEW PILOT ACCOUNT
-        </p>
-      )}
 
+      <View open={step === "choose"}>
+        <div className="pt-8">
+          <button type="button" onClick={() => goTo("signin")} className={primaryClass}>
+            SIGN IN WITH EMAIL
+          </button>
+
+          {/* GIS pinta su propio botón y su callback no es un submit, así
+              que va fuera del `<form>`. Comparte el `next` ya saneado por
+              la página: un `?next=https://otro-sitio` tampoco cuela. */}
+          <GoogleSignInButton next={next} />
+
+          <div className="mt-6 flex items-center gap-3">
+            <span className="h-px flex-1 bg-vector-line" />
+            <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
+            <span className="h-px flex-1 bg-vector-line" />
+          </div>
+
+          <Link
+            href="/game"
+            className="hud mt-6 block w-full border border-vector-line py-3 text-center text-vector transition-colors hover:border-neon hover:text-neon"
+          >
+            PLAY AS GUEST
+          </Link>
+
+          <p className="mt-6 text-center">
+            <span className="hud text-vector-mid">NEW PILOT?</span>{" "}
+            <button
+              type="button"
+              onClick={() => goTo("register")}
+              className={`${linkClass} !text-vector`}
+            >
+              REGISTER
+            </button>
+          </p>
+        </div>
+      </View>
+
+      <View open={step !== "choose"}>
       <form
+        className="pt-2"
         action={formAction}
         autoComplete="on"
         onInvalidCapture={(event) => {
@@ -213,6 +304,7 @@ export function SignInForm({ next }: { next: string }) {
             required={register}
             maxLength={50}
             autoComplete="nickname"
+            ref={nameRef}
             tabIndex={register ? 0 : -1}
             disabled={!register}
             className={inputClass}
@@ -222,9 +314,10 @@ export function SignInForm({ next }: { next: string }) {
 
       <label className="mt-5 block space-y-2">
         <span className="hud text-vector-dim !text-[0.7rem]">
-          {register ? "EMAIL ADDRESS" : "USERNAME OR E-MAIL ADDRESS"}
+          {register ? "EMAIL" : "USER OR EMAIL"}
         </span>
         <input
+          ref={identifierRef}
           id={register ? "email" : "username"}
           name={register ? "email" : "identifier"}
           required
@@ -238,7 +331,10 @@ export function SignInForm({ next }: { next: string }) {
         />
       </label>
 
-      <div className="mt-5 space-y-2">
+      {/* Rejilla y no fila: FORGOT? se ve al lado de PASSWORD pero va
+          DESPUÉS del campo en el código, para que el tabulador pase del
+          usuario a la contraseña y no se pare antes en el enlace. */}
+      <div className="mt-5 grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-2">
         <label htmlFor="password" className="hud block text-vector-dim !text-[0.7rem]">
           PASSWORD
         </label>
@@ -249,7 +345,7 @@ export function SignInForm({ next }: { next: string }) {
         {/* El ojito no lleva `tabIndex` porque este campo nunca se pliega:
             está en las dos pestañas, así que siempre es alcanzable con el
             teclado. */}
-        <div className="relative">
+        <div className="relative col-span-2">
           <input
             id="password"
             name="password"
@@ -288,8 +384,17 @@ export function SignInForm({ next }: { next: string }) {
           />
         </div>
 
+        {!register && (
+          <Link
+            href="/forgot-password"
+            className={`${linkClass} col-start-2 row-start-1 !text-[0.7rem]`}
+          >
+            FORGOT?
+          </Link>
+        )}
+
         {passwordInvalid && (
-          <ul id="password-issues" aria-live="polite" className="space-y-1 pt-1">
+          <ul id="password-issues" aria-live="polite" className="col-span-2 space-y-1 pt-1">
             {invalidPasswordRules.map((rule) => (
               <li key={rule.id} className="flex items-center gap-2 text-[0.6875rem] uppercase tracking-[0.18em] text-alert-soft">
                 <span aria-hidden className="inline-block h-1 w-1 shrink-0 bg-current" />
@@ -351,7 +456,7 @@ export function SignInForm({ next }: { next: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="hud mt-7 w-full cursor-pointer border-2 border-neon bg-neon py-3 font-semibold text-void shadow-[0_0_22px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-neon disabled:hover:text-void"
+        className={`${primaryClass} mt-7`}
       >
         {pending
           ? register
@@ -362,36 +467,27 @@ export function SignInForm({ next }: { next: string }) {
             : "SIGN IN"}
       </button>
 
-      <div className="mt-6 border-t border-vector-line pt-5 text-center">
-        {!register && (
-          <div className="mb-3">
-            <Link
-              href="/forgot-password"
-              className="hud text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline"
-            >
-              FORGOT PASSWORD?
-            </Link>
-          </div>
-        )}
+      <div className="mt-6 flex items-center justify-between">
         <button
           type="button"
           disabled={pending}
-          onClick={() => {
-            setRegister((value) => !value);
-            setShowPasswordIssues(false);
-            setPassword("");
-          }}
-          className="hud cursor-pointer text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => goTo("choose")}
+          className={`${linkClass} inline-flex items-center gap-2`}
         >
-          {register ? "GOT AN ACCOUNT? SIGN IN" : "NO ACCOUNT? REGISTER"}
+          <ArrowLeft size={14} strokeWidth={2} aria-hidden />
+          BACK
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => goTo(register ? "signin" : "register")}
+          className={linkClass}
+        >
+          {register ? "SIGN IN" : "REGISTER"}
         </button>
       </div>
       </form>
-
-      {/* Fuera del `<form>`: GIS pinta su propio botón y su callback no es
-          un submit. Comparte el `next` ya saneado por la página, así un
-          `?next=https://otro-sitio` tampoco cuela por aquí. */}
-      <GoogleSignInButton next={next} />
+      </View>
     </div>
   );
 }
