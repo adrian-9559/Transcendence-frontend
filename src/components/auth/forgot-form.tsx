@@ -22,7 +22,7 @@ export function ForgotForm() {
   );
 
   return (
-    <div className="wire bg-void p-6 sm:p-8">
+    <div className="wire bg-void p-5 sm:p-8">
       <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
         FORGOT PASSWORD
       </h1>

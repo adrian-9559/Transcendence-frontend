@@ -273,6 +273,27 @@ export async function apiRequestRecovery(input: {
 }
 
 /**
+ * `POST /api/auth/lookup` — ¿hay cuenta con este correo o nombre?
+ *
+ * Primer paso del login: según la respuesta se pide la contraseña o se
+ * abre el alta. Con un reintento como el login: suele ser la primera
+ * llamada de la visita y es la que despierta al backend dormido.
+ */
+export async function apiLookupAccount(identifier: string): Promise<boolean> {
+  const data = await call<{ exists?: unknown }>(
+    "/api/auth/lookup",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier: identifier.trim().toLowerCase() }),
+    },
+    { retries: 1 },
+  );
+
+  return data.exists === true;
+}
+
+/**
  * `POST /api/auth/password/reset` — fija la contraseña nueva con el token
  * del enlace de recuperación (el `access_token` del fragmento
  * `#access_token=…&type=recovery`).

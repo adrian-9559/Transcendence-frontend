@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import {
   apiGoogleLogin,
   apiLogin,
+  apiLookupAccount,
   apiRegister,
   apiRequestRecovery,
   apiResetPassword,
@@ -141,6 +142,35 @@ function logCause(intent: AuthIntent, error: unknown): void {
         : String(error);
 
   console.error(`[auth] ${intent} failed: ${detail}`);
+}
+
+/** Lo que devuelve `lookupAccountAction`: si hay cuenta, o un error. */
+export type LookupResult =
+  | { exists: boolean; error: null }
+  | { exists: null; error: string };
+
+/**
+ * Primer paso del login: ¿hay cuenta con este correo o nombre?
+ * (`POST /api/auth/lookup`). Con cuenta, el formulario pide la
+ * contraseña; sin cuenta y con un correo, abre el alta.
+ */
+export async function lookupAccountAction(identifier: unknown): Promise<LookupResult> {
+  const trimmed = typeof identifier === "string" ? identifier.trim() : "";
+
+  if (!trimmed) {
+    return { exists: null, error: "Username or email is required" };
+  }
+
+  if (trimmed.length > 254) {
+    return { exists: null, error: "That is too long for a username or email" };
+  }
+
+  try {
+    return { exists: await apiLookupAccount(trimmed), error: null };
+  } catch (error) {
+    logCause("signin", error);
+    return { exists: null, error: messageFor(error, "register") };
+  }
 }
 
 export async function signInAction(

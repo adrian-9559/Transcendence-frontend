@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { BridgeError, ask } from "@/lib/bridge";
 import { readPilotAvatar } from "@/data/eye";
 import {
-  guestTotals,
+  guestBest,
   parseGuestMatches,
   readGuestMatchesRaw,
 } from "@/lib/guest-matches";
@@ -61,10 +61,14 @@ const scopes: { id: LeaderboardScope; label: string }[] = [
   { id: "friends", label: "FRIENDS" },
 ];
 
-/** Las once métricas que el backend sabe agregar, en su orden de uso. */
+/**
+ * Las métricas que se pueden elegir. Manda HIGH SCORE: la mejor
+ * puntuación de cada piloto en UNA partida (`bestScore`). La suma de
+ * todas sus partidas (`score`) no se ofrece: medía cuánto juega cada uno
+ * —es la experiencia que sube el nivel—, no quién juega mejor.
+ */
 const metrics: { id: LeaderboardMetric; label: string }[] = [
-  { id: "score", label: "SCORE" },
-  { id: "bestScore", label: "BEST SCORE" },
+  { id: "bestScore", label: "HIGH SCORE" },
   { id: "distance", label: "DISTANCE" },
   { id: "terrainTons", label: "TERRAIN TONS" },
   { id: "playerHits", label: "PLAYER HITS" },
@@ -129,7 +133,7 @@ function withGuest(
 }
 
 function metricLabel(metric: LeaderboardMetric): string {
-  return metrics.find((item) => item.id === metric)?.label ?? "SCORE";
+  return metrics.find((item) => item.id === metric)?.label ?? "HIGH SCORE";
 }
 
 /** `1:04:09` — el mismo reloj que usaba el mock, horas siempre. */
@@ -153,7 +157,7 @@ function formatValue(metric: LeaderboardMetric, value: number): string {
 export function Leaderboard() {
   const { user, isSignedIn } = useAuth();
 
-  const [metric, setMetric] = useState<LeaderboardMetric>("score");
+  const [metric, setMetric] = useState<LeaderboardMetric>("bestScore");
   const [mode, setMode] = useState<LeaderboardMode>("all");
   const [period, setPeriod] = useState<LeaderboardPeriod>("all");
   const [scope, setScope] = useState<LeaderboardScope>("all");
@@ -163,11 +167,11 @@ export function Leaderboard() {
   const reset = () => setOffset(0);
 
   /* El invitado solo elige PERIOD. Sus partidas (del navegador) solo
-     traen puntos, así que se compara por SCORE en todos los modos; y
+     traen puntos, así que se compara por HIGH SCORE en todos los modos; y
      sin cuenta no hay amigos. Lo que se pide al backend es esto, no lo
      que se quedó elegido en los selectores ocultos. */
   const guest = !isSignedIn;
-  const shownMetric: LeaderboardMetric = guest ? "score" : metric;
+  const shownMetric: LeaderboardMetric = guest ? "bestScore" : metric;
   const shownMode: LeaderboardMode = guest ? "all" : mode;
   const shownScope: LeaderboardScope = guest ? "all" : scope;
 
@@ -239,12 +243,12 @@ export function Leaderboard() {
           : "Your session expired — sign in again";
   const loading = !fresh && error === null;
 
-  /* Las partidas del invitado en esta pestaña y lo que suman en el
-     periodo elegido, con las mismas cuentas que el backend. */
+  /* Las partidas del invitado en esta pestaña y su mejor puntuación en
+     el periodo elegido, con las mismas cuentas que el backend. */
   const guestRaw = useSyncExternalStore(noSubscribe, readGuestMatchesRaw, noGuestMatches);
   const guestRun = useMemo(() => {
     if (!guest) return null;
-    const totals = guestTotals(parseGuestMatches(guestRaw), period);
+    const totals = guestBest(parseGuestMatches(guestRaw), period);
     return totals.matchesPlayed > 0 ? totals : null;
   }, [guest, guestRaw, period]);
 
@@ -433,7 +437,7 @@ export function Leaderboard() {
               {guestRow
                 ? `AS A GUEST YOU'D BE #${guestRow.rankLabel ?? guestRow.rank} · ${formatValue("score", guestRow.value)} PTS`
                 : guestRun
-                  ? `YOUR GUEST SCORE · ${formatValue("score", guestRun.value)} PTS`
+                  ? `YOUR GUEST HIGH SCORE · ${formatValue("score", guestRun.value)} PTS`
                   : "PLAY A RUN AND SEE WHERE YOU'D RANK"}
             </p>
             <p className="hud-chip mt-1 text-vector-mid">

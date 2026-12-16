@@ -26,7 +26,7 @@ import { hasSessionCookie, SESSION_COOKIE } from "@/lib/session";
  * `/game` no está: se puede jugar como invitado (PLAY AS GUEST). Sin
  * sesión la partida no se guarda y el modal de resultado lo dice.
  */
-const PRIVATE = ["/profile", "/chat", "/friends", "/achievements"];
+const PRIVATE = ["/profile", "/chat", "/friends", "/achievements", "/matches"];
 
 /** Rutas sin sentido con sesión abierta: el login ya está hecho. */
 const GUEST_ONLY = ["/signin", "/forgot-password", "/reset-password"];

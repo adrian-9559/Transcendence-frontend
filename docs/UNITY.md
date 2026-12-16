@@ -365,7 +365,7 @@ Garantías de envío:
 > `null` (nunca ha llegado un evento de teclado), `Update` sale sin
 > hacer nada. En pruebas automatizadas esto importa (§11.3).
 
-### 5.4 `HUDController.cs` — telemetría para los relojes de la web
+### 5.4 `HUDController.cs` — telemetría para los indicadores de la web
 
 Cada frame mide: combustible que queda, `H-SPEED`, `V-SPEED` (solo
 descendente), `ALTITUDE` (altura sobre el terreno, usando
@@ -373,8 +373,8 @@ descendente), `ALTITUDE` (altura sobre el terreno, usando
 **solo visual**: no alimenta las stats enviadas (esas las mide
 `GameManager`).
 
-En WebGL no pinta sus textos (la web los sustituye por el panel de
-instrumentos analógicos, ver §8.1): emite la lectura por el puente
+En WebGL no pinta sus textos (la web los sustituye por sus
+indicadores, ver §8.1): emite la lectura por el puente
 (`moonlander:telemetry`, ~12 Hz) y esconde los `TMP_Text` — incluido
 `POINTS`, que en vuelo siempre es 0 y sale en el modal al aterrizar.
 En el Editor siguen los textos de siempre, con `H-SPEED` y `V-SPEED`
@@ -605,13 +605,13 @@ MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
 | Evento (`detail`) | Cuándo lo emite Unity | Qué hace la web (`unity-game.tsx`) |
 | --- | --- | --- |
 | `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
-| `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros) |
-| `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los relojes analógicos + marca `telemetryLive` |
-| `moonlander:auth-required` (sin detail) | con un 401 (sin sesión) | invitado: modal con GUEST — SCORE NOT SAVED; con sesión caducada: `router.push("/signin?next=/game")` |
+| `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros); con el `matchId` y el `outcome` de `match-result` la web apunta cómo acabó (`PATCH /api/matches/:id/outcome`, `success` → `landed`) para el historial del perfil |
+| `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los indicadores + marca `telemetryLive` |
+| `moonlander:auth-required` (sin detail) | con un 401 (sesión caducada a mitad de partida; el invitado no llega a mandar nada) | con sesión caducada: `router.push("/signin?next=/game")` |
 
 `telemetryLive` (desde la build 1.2.38): `createUnityInstance`
 resuelve —`ready`— y la escena tarda unos segundos más en arrancar.
-Los relojes, los botones táctiles y la propia pantalla de carga
+Los indicadores, los botones táctiles y la propia pantalla de carga
 esperan a la **primera telemetría** (la escena vive de verdad): así
 no salen a cero ni se ve nada a medias entre `ready` y el juego.
 
@@ -628,8 +628,13 @@ en `docs/img/13-loading.png`.
 
 Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
 y Unity usa su panel uGUI de respaldo. `/game` no es ruta privada: el
-invitado juega, Unity recibe el `401` al guardar y la web lo da por
-bueno (la partida no se guarda, no se le echa).
+invitado juega y la partida no se manda: mientras el juego está
+montado, `unity-game.tsx` envuelve el `fetch` de la página (Unity
+hace sus peticiones con él) y, sin sesión, contesta el
+`POST /api/matches` con un 200 vacío sin que salga nada a la red. Así
+no hay 401 ni errores en la consola; la web apunta la partida en el
+navegador (`lib/guest-matches.ts`) y el modal dice GUEST — SCORE NOT
+SAVED.
 
 ---
 
@@ -714,10 +719,12 @@ cuando no hay teclado.
   `Update` — antes solo se reasignaba con teclado, y sin él el primer
   empuje táctil quedaba pegado para siempre.
 
-La elección vive en OPTIONS (`TOUCH CONTROLS: AUTO/ON/OFF` +
-`TOUCH LAYOUT: BUTTONS/STICK`, en `localStorage`): `AUTO` enseña los
-controles solo si el aparato es táctil (`'ontouchstart' in window` o
-`maxTouchPoints > 0`).
+Salen **siempre** que el puntero principal es un dedo
+(`(pointer: coarse)`, `useIsTouchDevice`: móvil y tablet) y nunca con
+ratón, aunque la pantalla del portátil también sea táctil: no se pueden
+apagar, porque en un móvil sin ellos no habría forma de jugar. Lo único
+que se elige en CONTROLS es `TOUCH LAYOUT: BUTTONS/STICK` (en
+`localStorage`), y esa fila solo sale en aparatos táctiles.
 
 ---
 
@@ -751,24 +758,29 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
   lo rechaza por no haber gesto reciente); al salir se llama a
   `exitFullscreen()`. Si el navegador la deniega, el modo inmersivo
   se apaña solo.
-- **Menú (orbe estilo chat)**: botón `cw-orb`/`cw-halo`/`cw-tip`
-  (las MISMAS clases que el orbe del chat) arriba a la derecha, que
-  **alterna** abrir/cerrar igual que el chat. Va envuelto en un
-  `div.absolute` porque `.cw-orb` declara `position: relative` y ese
-  CSS sin capa gana a la utilidad `absolute` de Tailwind (§12).
+- **Menú de pausa**: botón **⏸** arriba a la derecha de la caja, al
+  lado del de pantalla completa (sale cuando el runtime está listo).
+  En el móvil es la única puerta al menú: allí no hay ESC.
   - **`ESC` abre el menú de pausa cuando está cerrado y lo cierra
     cuando está abierto** (clásico); durante una captura de tecla,
     ESC cancela la captura. **Sin fullscreen automático**: el
     navegador reserva ESC para salir del fullscreen y la tecla no
-    llegaría a la página; el fullscreen queda como botón manual del
-    menú (entra y sale con el mismo botón).
-  - El menú trae: `CONTINUE` (reanuda), `OPTIONS` (rebind de
-    teclas), `FULLSCREEN` y `EXIT TO MENU`. Abrirlo pausa la partida
-    (§7); el overlay cubre el canvas con `bg-void/90`.
-- **Bindings**: estado en `localStorage` (`moonlander.bindings`),
-  captura con `event.code` (tecla física, layout-independiente),
-  chips por ranura con «PRESS…», `RESET` a defaults; cada cambio se
-  envía a Unity (`SetBindings`) y se guarda. **Los duplicados se
+    llegaría a la página; el fullscreen es su propio botón (y la F).
+  - El menú trae: `RESUME` (reanuda), `CONTROLS` y `EXIT TO MENU`
+    (sale al menú del juego; si está en pantalla completa, sale de
+    ella antes). Abrirlo pausa la partida (§7); el
+    overlay cubre el canvas con `bg-void/90`.
+- **CONTROLS** (`controls-panel.tsx`, el mismo panel que la sección
+  CONTROLS de `/settings`): táctil (botones o joystick, solo en
+  aparatos táctiles) y teclas. El estado vive en `src/lib/game-controls.ts`
+  (`useGameControls`, un `useSyncExternalStore` sobre
+  `localStorage`: `moonlander.bindings`,
+  `moonlander.touch-layout`), así que lo que se cambia en ajustes lo
+  lee el juego al arrancar. Captura con `event.code` (tecla física,
+  layout-independiente), chips por ranura con «PRESS…», `RESET KEYS`
+  a defaults; la captura escucha en fase de captura y corta el
+  evento, para que el juego no vea ese ESC ni esa F. Cada cambio de
+  teclas se envía a Unity (`SetBindings`). **Los duplicados se
   intercambian**: asignar una tecla ya usada la permuta con la
   desplazada, así ninguna tecla manda en dos acciones.
 - Estados que pinta: barra de progreso de carga, `MODULE FAULT` si
@@ -776,16 +788,21 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
 - Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
   la clase del body.
 - Props: `modeId` (tarjeta elegida) y `onClose`.
-- **Instrumentos analógicos** (`game-instruments.tsx`, desde la build
-  1.2.36): panel de chapa con artificial horizon, altitud, caída,
-  lateral y combustible, dibujado en SVG con el neón del tema. Vive
+- **Indicadores** (`game-instruments.tsx`): cuatro cajas arriba con el
+  marco de los botones de pausa y pantalla completa — DESCENT y
+  SIDEWAYS (número y barra con marca en el límite), ALTITUDE y FUEL
+  (10 bloques). En rojo solo el número/barra que pasa del límite y el
+  combustible con ≤ 25 %. Rejilla a 8 px del borde y 8 px entre
+  cajas, alineada con esos botones: dos filas en caja estrecha (móvil),
+  una en ancha (container query sobre la caja del juego). Ya no
+  usa `angle` (la inclinación se ve en la nave). Vive
   de la telemetría (§6.5) y solo aparece con `ready && telemetryLive`
   —nunca sobre la carga ni sobre el arranque de la escena— y por
   debajo del menú/modal.
 - **Controles táctiles** (`touch-controls.tsx`, desde la build
-  1.2.38): `◀ ▶ + ▲` o joystick + `▲`, con `pointer` events y
+  1.2.38): `↺ ↻ + ▲` (girar y empujar) o joystick + `▲`, con `pointer` events y
   multitoque. Solo mandan cambios a Unity (§7.2) y se sueltan al
-  suspender. Visibles según OPTIONS (`AUTO` = solo aparato táctil).
+  suspender. Visibles siempre en aparato táctil, nunca sin él.
 - **Modal de resultado** (desde la build 1.2.31): escucha los tres
   eventos del puente (§6.5). Al llegar `match-result` pinta el modal
   (`wire glow-ring`, titular en neón/fuego/alerta según desenlace,

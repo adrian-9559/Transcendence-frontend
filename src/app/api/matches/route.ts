@@ -1,6 +1,7 @@
 import { call, jsonBearer } from "@/lib/api-client";
 import { backendStatus, fail, ok } from "@/lib/bridge";
 import { refuse, tokenOrNull } from "@/lib/route-guard";
+import { apiMatchHistory, isMatchOutcome, type MatchOutcome } from "@/lib/matches";
 
 /**
  * `POST /api/matches` — el puente del juego al backend de partidas.
@@ -33,6 +34,31 @@ interface MatchPayload {
   /** Combustible consumido en la partida; el backend lo usa para `?metric=fuel`. */
   fuel?: number;
   timeMs: number;
+  outcome?: MatchOutcome;
+}
+
+/**
+ * `GET /api/matches?limit&offset` — el historial del piloto con sesión
+ * (lo pinta el perfil). La query viaja tal cual: quien valida los
+ * rangos es el backend.
+ */
+export async function GET(request: Request): Promise<Response> {
+  const accessToken = await tokenOrNull();
+
+  if (!accessToken) return refuse();
+
+  try {
+    return ok(await apiMatchHistory(accessToken, new URL(request.url).search));
+  } catch (error) {
+    switch (backendStatus(error)) {
+      case 400:
+        return fail(400, "Those pages do not exist");
+      case 401:
+        return refuse();
+      default:
+        return fail(503, "Your matches are unavailable right now");
+    }
+  }
 }
 
 /** `POST` con `{ mode, timeMs, ... }`. 201 al registrarla. */
@@ -116,6 +142,10 @@ function toPayload(body: unknown): MatchPayload | null {
   }
   if (playerHits !== undefined) payload.playerHits = playerHits;
   if (hitAllPlayers !== undefined) payload.hitAllPlayers = hitAllPlayers;
+  /* El combustible se validaba pero no se reenviaba: el ranking por
+     FUEL nunca tenía datos. */
+  if (fuel !== undefined) payload.fuel = fuel;
+  if (isMatchOutcome(record.outcome)) payload.outcome = record.outcome;
 
   return payload;
 }

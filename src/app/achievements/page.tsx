@@ -3,6 +3,7 @@ import { AchievementList } from "@/components/achievements/achievement-list";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 import { PageShell } from "@/components/layout/page-shell";
+import { ProfileSubpageTitle } from "@/components/profile/profile-subpage-title";
 
 export const metadata = {
   title: "ACHIEVEMENTS — LUNAR LANDER",
@@ -24,9 +25,7 @@ export default async function AchievementsPage() {
 
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
-      <h1 className="hud mb-4 text-vector !text-[1.5rem] sm:!text-[1.85rem]">
-        ACHIEVEMENTS
-      </h1>
+      <ProfileSubpageTitle>ACHIEVEMENTS</ProfileSubpageTitle>
       {progress.status !== "ok" && (
         <p
           className={`hud mb-6 break-words border-l-2 pl-3 text-xs leading-relaxed sm:text-[0.8125rem] ${
