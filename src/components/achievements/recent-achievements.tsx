@@ -6,11 +6,11 @@ type ProfileAchievement = AchievementRow & {
   top: number;
 };
 
-/** Una cuadrícula de 3×3, la misma tarjeta que `/achievements`. */
-const SLOTS = 9;
+/** Dos filas de la cuadrícula de `/achievements` (3×2 en ordenador). */
+const SLOTS = 6;
 
 /**
- * Los 9 logros del perfil. Primero lo último que has desbloqueado y,
+ * Los 6 logros del perfil. Primero lo último que has desbloqueado y,
  * en los huecos que queden, los más fáciles que aún no tienes (salen
  * apagados). Así nunca sale vacío: un piloto nuevo ve a qué aspirar.
  *

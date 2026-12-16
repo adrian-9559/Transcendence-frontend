@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/dal";
 import { getMatchHistory } from "@/lib/matches";
 import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
 import { PageShell } from "@/components/layout/page-shell";
+import { ProfileSubpageTitle } from "@/components/profile/profile-subpage-title";
 
 /**
  * Todas tus partidas, con la misma forma que `/achievements`: título,
@@ -21,9 +22,7 @@ export default async function MatchesPage() {
 
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
-      <h1 className="hud mb-4 text-vector !text-[1.5rem] sm:!text-[1.85rem]">
-        MATCHES
-      </h1>
+      <ProfileSubpageTitle>MATCHES</ProfileSubpageTitle>
       <MatchHistorySection variant="full" initial={initial} />
     </PageShell>
   );

@@ -232,12 +232,12 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
           return (
             <li
               key={item.code}
-              /* En el perfil, la cuadrícula cabe sin alargarlo: 4 en el
-                 móvil, 6 (2×3) en tablet y 9 (3×3) en ordenador. */
+              /* En el perfil, dos filas como mucho: 2 tarjetas en el
+                 móvil, 4 (2×2) en tablet y 6 (3×2) en ordenador. */
               className={
-                preview && index >= 6
+                preview && index >= 4
                   ? "hidden lg:block"
-                  : preview && index >= 4
+                  : preview && index >= 2
                     ? "hidden sm:block"
                     : undefined
               }
