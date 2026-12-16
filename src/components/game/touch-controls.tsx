@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TouchLayout } from "@/lib/game-controls";
 
 /* ══ controles táctiles del módulo ════════════════════════════
    Para jugar en móvil, donde no hay teclado físico. Dos
-   distribuciones a elegir en OPTIONS:
+   distribuciones a elegir en CONTROLS (pausa o /settings):
 
    - `buttons`: ◀ ▶ a la izquierda y THRUST grande a la derecha.
    - `stick`: joystick virtual a la izquierda (eje X = giro) y
@@ -19,8 +20,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
    Cuando `suspended` se activa (menú abierto o partida terminada)
    se suelta todo sin mandar nada: así no queda un empuje pegado si
    se pausa con el dedo puesto. */
-
-export type TouchLayout = "buttons" | "stick";
 
 type TouchAction = "left" | "right" | "thrust";
 

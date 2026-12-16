@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2, Pause } from "lucide-react";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
 import { recordGuestMatch } from "@/lib/guest-matches";
 import { GameInstruments } from "@/components/game/game-instruments";
-import { TouchControls, type TouchLayout } from "@/components/game/touch-controls";
+import { TouchControls } from "@/components/game/touch-controls";
+import { ControlsPanel } from "@/components/game/controls-panel";
+import { keyLabel, useGameControls } from "@/lib/game-controls";
 
 /* ── Unity WebGL player ────────────────────────────────────────
    Carga el build copiado en `public/unity/moonlander/Build/` con el
@@ -83,79 +85,8 @@ const BASE = "/unity/moonlander/Build";
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
 const GAME_BUILD_VERSION = "1.2.39";
 
-/* ── Bindings (teclas) ────────────────────────────────────────
-   Una acción = una o varias teclas (los mismos defaults que traía
-   el juego: flechas, WASD y espacio). Se capturan con `event.code`
-   (tecla física, independiente del layout), se guardan en
-   `localStorage` y viajan a Unity por `SendMessage("SetBindings",
-   json)` — Unity las aplica en `LanderController`. */
-
-type BindingAction = "left" | "right" | "thrust";
-type Bindings = Record<BindingAction, string[]>;
-
-const DEFAULT_BINDINGS: Bindings = {
-  left: ["ArrowLeft", "KeyA"],
-  right: ["ArrowRight", "KeyD"],
-  thrust: ["Space", "ArrowUp", "KeyW"],
-};
-
-const BINDINGS_STORAGE = "moonlander.bindings";
-
-/** Teclas que Unity sabe traducir (hay que mantenerlas en sincronía
-    con `APIManager.ControlFor`, §docs/UNITY.md). */
-const SUPPORTED_CODES = new Set([
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "ArrowDown",
-  "Space",
-  "KeyW",
-  "KeyA",
-  "KeyS",
-  "KeyD",
-]);
-
-const KEY_LABELS: Record<string, string> = {
-  ArrowLeft: "←",
-  ArrowRight: "→",
-  ArrowUp: "↑",
-  ArrowDown: "↓",
-  Space: "SPACE",
-};
-
-function keyLabel(code: string): string {
-  return KEY_LABELS[code] ?? code.replace(/^Key/, "").replace(/^Digit/, "");
-}
-
-function loadBindings(): Bindings {
-  if (typeof window === "undefined") return { ...DEFAULT_BINDINGS };
-  try {
-    const raw = window.localStorage.getItem(BINDINGS_STORAGE);
-    if (!raw) return { ...DEFAULT_BINDINGS };
-    const saved = JSON.parse(raw) as Partial<Bindings>;
-    const merged = { ...DEFAULT_BINDINGS };
-    for (const action of ["left", "right", "thrust"] as const) {
-      const codes = saved[action];
-      if (Array.isArray(codes)) {
-        const valid = codes.filter(
-          (c): c is string => typeof c === "string" && SUPPORTED_CODES.has(c),
-        );
-        if (valid.length > 0) merged[action] = valid;
-      }
-    }
-    return merged;
-  } catch {
-    return { ...DEFAULT_BINDINGS };
-  }
-}
-
-function saveBindings(bindings: Bindings): void {
-  try {
-    window.localStorage.setItem(BINDINGS_STORAGE, JSON.stringify(bindings));
-  } catch {
-    // localStorage lleno o bloqueado: los bindings viven en esta sesión.
-  }
-}
+/* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
+   con la página de ajustes). */
 
 export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -224,8 +155,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             parsed.outcome === "crash") &&
           typeof parsed.title === "string"
         ) {
-          const points =
-            typeof parsed.points === "number" ? parsed.points : 0;
+          const points = typeof parsed.points === "number" ? parsed.points : 0;
           setResult({
             outcome: parsed.outcome,
             title: parsed.title,
@@ -323,36 +253,14 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       window.removeEventListener("moonlander:telemetry", onFirstTelemetry);
   }, []);
 
-  /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
-     opciones (rebind de teclas). Abrirlo pausa la partida. */
+  /* Menú del módulo: raíz (pausa/salir/controles) y vista de
+     controles (`ControlsPanel`). Abrirlo pausa la partida. */
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuView, setMenuView] = useState<"root" | "options">("root");
-  const [bindings, setBindings] = useState<Bindings>(loadBindings);
-  const [capturing, setCapturing] = useState<{
-    action: BindingAction;
-    index: number;
-  } | null>(null);
-
-  /* Controles táctiles (móvil): visibilidad y distribución, en
-     `localStorage` como los bindings. AUTO los enseña solo si el
-     aparato es táctil; ON/OFF los fuerzan. */
-  type TouchMode = "auto" | "on" | "off";
-  const TOUCH_MODE_KEY = "moonlander.touch-mode";
-  const TOUCH_LAYOUT_KEY = "moonlander.touch-layout";
-
-  const [touchMode, setTouchMode] = useState<TouchMode>(() => {
-    if (typeof window === "undefined") return "auto";
-    const saved = window.localStorage.getItem(TOUCH_MODE_KEY);
-    return saved === "on" || saved === "off" || saved === "auto"
-      ? saved
-      : "auto";
-  });
-  const [touchLayout, setTouchLayout] = useState<TouchLayout>(() => {
-    if (typeof window === "undefined") return "buttons";
-    return window.localStorage.getItem(TOUCH_LAYOUT_KEY) === "stick"
-      ? "stick"
-      : "buttons";
-  });
+  /* Teclas y táctil: guardados en el navegador y compartidos con la
+     página de ajustes (`@/lib/game-controls`). */
+  const controls = useGameControls();
+  const { bindings, touchMode, touchLayout } = controls;
   const [isTouchDevice] = useState(() => {
     if (typeof window === "undefined") return false;
     return (
@@ -360,22 +268,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0)
     );
   });
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(TOUCH_MODE_KEY, touchMode);
-    } catch {
-      // localStorage lleno o bloqueado: vive en esta sesión.
-    }
-  }, [touchMode]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(TOUCH_LAYOUT_KEY, touchLayout);
-    } catch {
-      // localStorage lleno o bloqueado: vive en esta sesión.
-    }
-  }, [touchLayout]);
 
   const showTouch =
     ready &&
@@ -390,7 +282,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   /* Espejo de `bindings` para que el `pushState` del arranque (en un
      closure viejo) mande siempre las teclas actuales. */
-  const bindingsRef = useRef<Bindings>(bindings);
+  const bindingsRef = useRef(bindings);
   useEffect(() => {
     bindingsRef.current = bindings;
   }, [bindings]);
@@ -470,10 +362,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     return () => attempts.forEach(window.clearTimeout);
   }, [ready, menuOpen]);
 
-  /* Cada cambio de teclas se guarda en localStorage y viaja al
-     juego si ya está corriendo (si no, la empuja `pushState`). */
+  /* Cada cambio de teclas viaja al juego si ya está corriendo (si
+     no, lo empuja `pushState`). Lo guarda `useGameControls`. */
   useEffect(() => {
-    saveBindings(bindings);
     if (ready) sendToGame("SetBindings", JSON.stringify(bindings));
   }, [bindings, ready]);
 
@@ -487,48 +378,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     if (!ready) return;
 
     const onKey = (event: KeyboardEvent) => {
-      if (capturing) {
-        event.preventDefault();
-        if (event.code === "Escape") {
-          setCapturing(null);
-          return;
-        }
-        const { action, index } = capturing;
-        /* Intercambio en vez de duplicado: si la tecla ya la usa
-           otra acción, esa ranura hereda la tecla desplazada. Así
-           no hay dos acciones con la misma tecla y el lander no
-           recibe órdenes contradictorias. */
-        setBindings((previous) => {
-          const next: Bindings = {
-            left: [...previous.left],
-            right: [...previous.right],
-            thrust: [...previous.thrust],
-          };
-          const displaced = next[action][index];
-          if (displaced !== event.code) {
-            for (const other of ["left", "right", "thrust"] as const) {
-              for (let i = 0; i < next[other].length; i++) {
-                if (next[other][i] === event.code) next[other][i] = displaced;
-              }
-            }
-            next[action][index] = event.code;
-          }
-          return next;
-        });
-        setCapturing(null);
-        return;
-      }
-
       if (event.key === "Escape") {
         setMenuView("root");
-        setCapturing(null);
         setMenuOpen((currentlyOpen) => !currentlyOpen);
       }
     };
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [ready, menuOpen, capturing]);
+  }, [ready]);
 
   useEffect(() => {
     let cancelled = false;
@@ -574,7 +432,8 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     window.addEventListener("error", onRuntimeError);
 
     const boot = async () => {
-      try {        const canvas = canvasRef.current;
+      try {
+        const canvas = canvasRef.current;
         if (!canvas) return;
 
         // Evita doble arranque en StrictMode: si el loader ya está en
@@ -753,8 +612,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   const closeMenu = () => {
     setMenuView("root");
-    setCapturing(null);
     setMenuOpen(false);
+  };
+
+  const openMenu = () => {
+    setMenuView("root");
+    setMenuOpen(true);
   };
 
   /* Atajo F para la pantalla completa (Unity no usa la F). No con el
@@ -770,21 +633,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-
-  const resetBindings = () => {
-    setCapturing(null);
-    setBindings({
-      left: [...DEFAULT_BINDINGS.left],
-      right: [...DEFAULT_BINDINGS.right],
-      thrust: [...DEFAULT_BINDINGS.thrust],
-    });
-  };
-
-  const bindingRows: { action: BindingAction; label: string; hint: string }[] = [
-    { action: "left", label: "ROTATE LEFT", hint: "YAW COUNTER-CLOCKWISE" },
-    { action: "right", label: "ROTATE RIGHT", hint: "YAW CLOCKWISE" },
-    { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
-  ];
 
   return (
     <section
@@ -811,24 +659,39 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       )}
 
       <div className="game-screen__crt relative overflow-hidden border border-neon/50 bg-black shadow-[0_0_24px_var(--glow-soft)]">
-        {/* Pantalla completa, en la esquina de la caja como en un
-            reproductor de vídeo. Por encima del juego y de la carga,
-            por debajo de la pausa y del resultado (z-10). */}
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          aria-label={isFull ? "Exit fullscreen" : "Fullscreen"}
-          aria-keyshortcuts="F"
-          aria-pressed={isFull}
-          title={isFull ? "Exit fullscreen (F)" : "Fullscreen (F)"}
-          className="game-screen__full absolute right-2 top-2 z-[5] grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
-        >
-          {isFull ? (
-            <Minimize2 size={20} strokeWidth={2} aria-hidden />
-          ) : (
-            <Maximize2 size={20} strokeWidth={2} aria-hidden />
+        {/* Pausa y pantalla completa, en la esquina de la caja como en
+            un reproductor de vídeo. Por encima del juego y de la carga,
+            por debajo de la pausa y del resultado (z-10). La pausa es
+            la única puerta al menú en el móvil (allí no hay ESC). */}
+        <div className="absolute right-2 top-2 z-[5] flex gap-2">
+          {ready && !error && (
+            <button
+              type="button"
+              onClick={openMenu}
+              aria-label="Pause menu"
+              aria-keyshortcuts="Escape"
+              title="Pause (Esc)"
+              className="grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
+            >
+              <Pause size={20} strokeWidth={2} aria-hidden />
+            </button>
           )}
-        </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={isFull ? "Exit fullscreen" : "Fullscreen"}
+            aria-keyshortcuts="F"
+            aria-pressed={isFull}
+            title={isFull ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+            className="game-screen__full grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
+          >
+            {isFull ? (
+              <Minimize2 size={20} strokeWidth={2} aria-hidden />
+            ) : (
+              <Maximize2 size={20} strokeWidth={2} aria-hidden />
+            )}
+          </button>
+        </div>
         <canvas
           ref={canvasRef}
           id="unity-canvas"
@@ -846,7 +709,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         {ready && telemetryLive && <GameInstruments />}
 
         {/* Controles táctiles para móvil: botones o joystick según lo
-            elegido en OPTIONS. */}
+            elegido en CONTROLS. */}
         {showTouch && (
           <TouchControls
             layout={touchLayout}
@@ -1012,9 +875,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                       </>
                     )}
                   </div>
-                  <p className="hud text-center text-[0.65rem] text-vector-mid">
-                    ESC TO CLOSE
-                  </p>
+                  {/* En un aparato táctil no hay ESC: se cierra con CONTINUE. */}
+                  {!isTouchDevice && (
+                    <p className="hud text-center text-[0.65rem] text-vector-mid">
+                      ESC TO CLOSE
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -1025,149 +891,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     </p>
                   </div>
 
-                  <div className="divide-y divide-vector-line border-y border-vector-line">
-                    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      <div className="min-w-0 sm:shrink-0">
-                        <p className="hud text-[0.7rem] text-vector">
-                          TOUCH CONTROLS
-                        </p>
-                        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-                          ON-SCREEN FLYING
-                        </p>
-                      </div>
-                      <span className="flex flex-wrap gap-2 sm:justify-end">
-                        {(
-                          [
-                            ["auto", "AUTO"],
-                            ["on", "ON"],
-                            ["off", "OFF"],
-                          ] as const
-                        ).map(([value, label]) => (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => setTouchMode(value)}
-                            aria-label={`Touch controls ${label}`}
-                            aria-pressed={touchMode === value}
-                            className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
-                              touchMode === value
-                                ? "border-neon bg-neon/10 text-neon"
-                                : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      <div className="min-w-0 sm:shrink-0">
-                        <p className="hud text-[0.7rem] text-vector">
-                          TOUCH LAYOUT
-                        </p>
-                        <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-                          BUTTONS OR STICK
-                        </p>
-                      </div>
-                      <span className="flex flex-wrap gap-2 sm:justify-end">
-                        {(
-                          [
-                            ["buttons", "◀ ▶ ▲"],
-                            ["stick", "STICK+▲"],
-                          ] as const
-                        ).map(([value, label]) => (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => setTouchLayout(value)}
-                            aria-label={`Touch layout ${label}`}
-                            aria-pressed={touchLayout === value}
-                            className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
-                              touchLayout === value
-                                ? "border-neon bg-neon/10 text-neon"
-                                : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-center">
-                    <p className="hud text-vector">KEY BINDINGS</p>
-                    <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-                      REMAP YOUR CONTROLS
-                    </p>
-                  </div>
-
-                  <div className="divide-y divide-vector-line border-y border-vector-line">
-                    {bindingRows.map(({ action, label, hint }) => (
-                      <div
-                        key={action}
-                        className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                      >
-                        <div className="min-w-0 sm:shrink-0">
-                          <p className="hud text-[0.7rem] text-vector">{label}</p>
-                          <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-                            {hint}
-                          </p>
-                        </div>
-                        <span className="flex flex-wrap gap-2 sm:justify-end">
-                          {bindings[action].map((code, index) => {
-                            const isCapturing =
-                              capturing?.action === action &&
-                              capturing.index === index;
-                            return (
-                              <button
-                                key={`${action}-${index}`}
-                                type="button"
-                                onClick={() => setCapturing({ action, index })}
-                                aria-label={`Rebind ${label} slot ${index + 1}, currently ${keyLabel(code)}`}
-                                className={`hud-chip min-w-[3.5rem] cursor-pointer border px-2.5 py-1.5 text-center transition-colors ${
-                                  isCapturing
-                                    ? "blink border-neon bg-neon/10 text-neon"
-                                    : "border-vector-line bg-void text-vector hover:border-neon hover:text-neon"
-                                }`}
-                              >
-                                {isCapturing
-                                  ? "PRESS…"
-                                  : keyLabel(code) || "—"}
-                              </button>
-                            );
-                          })}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="hud text-center text-[0.65rem] leading-relaxed tracking-widest text-vector-mid">
-                    CLICK A KEY, THEN PRESS THE NEW ONE
-                    <br />
-                    DUPLICATES SWAP · ESC CANCELS
-                  </p>
-
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={resetBindings}
-                      className="hud flex-1 cursor-pointer border border-vector-line py-2 text-vector-dim transition-colors hover:border-neon hover:text-neon"
-                    >
-                      RESET
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCapturing(null);
-                        setMenuView("root");
-                      }}
-                      className="hud flex-1 cursor-pointer border-2 border-neon bg-neon py-2 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
-                    >
-                      BACK
-                    </button>
-                  </div>
+                  <ControlsPanel
+                    controls={controls}
+                    onBack={() => setMenuView("root")}
+                  />
                 </div>
               )}
             </div>
@@ -1271,8 +998,8 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
       {/* Controles, debajo de la caja: qué tecla hace cada cosa, con las
           teclas que tenga puestas el jugador (se cambian en la pausa →
-          CONTROLS). En un aparato táctil no salen: ahí están los botones
-          de la pantalla. En pantalla completa tampoco. */}
+          CONTROLS o en /settings). En un aparato táctil no salen: ahí
+          están los botones de la pantalla. En pantalla completa tampoco. */}
       {!isFull && !isTouchDevice && (
         <dl className="game-screen__bar flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pt-2">
           {[

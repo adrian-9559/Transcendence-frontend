@@ -165,6 +165,9 @@ ACID` en `src/data/themes.ts`): cambian la variable `--color-neon` de
 toda la web **y** el modal de resultado del juego. Se guardan en la
 cuenta si hay sesión (`sync: ACCOUNT`) o en local si no. Más
 accesibilidad (`REDUCIR MOVIMIENTO`), borrado de cuenta y reset.
+**CONTROLS** es el mismo panel que el menú de pausa del juego (botón ⏸
+arriba a la derecha, o ESC): controles táctiles y teclas, guardados en
+este navegador.
 
 ### Social (`/friends`, `/chat`)
 

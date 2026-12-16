@@ -751,24 +751,28 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
   lo rechaza por no haber gesto reciente); al salir se llama a
   `exitFullscreen()`. Si el navegador la deniega, el modo inmersivo
   se apaña solo.
-- **Menú (orbe estilo chat)**: botón `cw-orb`/`cw-halo`/`cw-tip`
-  (las MISMAS clases que el orbe del chat) arriba a la derecha, que
-  **alterna** abrir/cerrar igual que el chat. Va envuelto en un
-  `div.absolute` porque `.cw-orb` declara `position: relative` y ese
-  CSS sin capa gana a la utilidad `absolute` de Tailwind (§12).
+- **Menú de pausa**: botón **⏸** arriba a la derecha de la caja, al
+  lado del de pantalla completa (sale cuando el runtime está listo).
+  En el móvil es la única puerta al menú: allí no hay ESC.
   - **`ESC` abre el menú de pausa cuando está cerrado y lo cierra
     cuando está abierto** (clásico); durante una captura de tecla,
     ESC cancela la captura. **Sin fullscreen automático**: el
     navegador reserva ESC para salir del fullscreen y la tecla no
-    llegaría a la página; el fullscreen queda como botón manual del
-    menú (entra y sale con el mismo botón).
-  - El menú trae: `CONTINUE` (reanuda), `OPTIONS` (rebind de
-    teclas), `FULLSCREEN` y `EXIT TO MENU`. Abrirlo pausa la partida
-    (§7); el overlay cubre el canvas con `bg-void/90`.
-- **Bindings**: estado en `localStorage` (`moonlander.bindings`),
-  captura con `event.code` (tecla física, layout-independiente),
-  chips por ranura con «PRESS…», `RESET` a defaults; cada cambio se
-  envía a Unity (`SetBindings`) y se guarda. **Los duplicados se
+    llegaría a la página; el fullscreen es su propio botón (y la F).
+  - El menú trae: `CONTINUE` (reanuda), `CONTROLS` y, en pantalla
+    completa, `EXIT TO MENU`. Abrirlo pausa la partida (§7); el
+    overlay cubre el canvas con `bg-void/90`.
+- **CONTROLS** (`controls-panel.tsx`, el mismo panel que la sección
+  CONTROLS de `/settings`): táctil (`AUTO/ON/OFF`, botones o
+  joystick) y teclas. El estado vive en `src/lib/game-controls.ts`
+  (`useGameControls`, un `useSyncExternalStore` sobre
+  `localStorage`: `moonlander.bindings`, `moonlander.touch-mode`,
+  `moonlander.touch-layout`), así que lo que se cambia en ajustes lo
+  lee el juego al arrancar. Captura con `event.code` (tecla física,
+  layout-independiente), chips por ranura con «PRESS…», `RESET KEYS`
+  a defaults; la captura escucha en fase de captura y corta el
+  evento, para que el juego no vea ese ESC ni esa F. Cada cambio de
+  teclas se envía a Unity (`SetBindings`). **Los duplicados se
   intercambian**: asignar una tecla ya usada la permuta con la
   desplazada, así ninguna tecla manda en dos acciones.
 - Estados que pinta: barra de progreso de carga, `MODULE FAULT` si
