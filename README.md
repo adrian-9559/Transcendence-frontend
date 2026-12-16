@@ -91,6 +91,12 @@ pantalla). La pausa es `Esc` (o el botón ⏸ de arriba a la derecha) y trae
 salen solos en móvil y tablet; se elige `BUTTONS / STICK`). Es la pantalla completa del navegador; donde no
 existe (Safari de iPhone) el juego ocupa la ventana entera.
 
+Mientras la partida está en pantalla, la web apaga la selección de
+texto en toda la página: en móvil, los toques rápidos al propulsor no
+seleccionan indicadores ni el modal de resultado (y el menú de
+mantener pulsado de iOS y el destello al tocar también; los campos de
+texto, como el chat, siguen seleccionando con normalidad).
+
 Arriba, los **indicadores**: velocidad de bajada (DESCENT), lateral
 (SIDEWAYS), altura (ALTITUDE) y combustible (FUEL), en cajas alineadas
 con los botones de pausa y pantalla completa. Solo se pone en rojo lo
@@ -128,7 +134,8 @@ y edición de perfil. Los logros salen en la misma cuadrícula que
 `/achievements` (dos filas: 3×2 en ordenador, 2×2 en tablet, 2 en el móvil; VIEW ALL arriba a la derecha):
 primero los últimos desbloqueados y, en los huecos, los bloqueados que
 tienes más cerca de conseguir, apagados. El avatar también se usa en el ranking y
-el chat.
+el chat, y el del header lleva el color propio del perfil (blanco en
+el tema MONO).
 
 Debajo de la ficha va **MATCHES**, tu historial: arriba tu HIGH SCORE
 (la mejor partida) y cuántas has jugado; debajo las 5 últimas con
@@ -153,7 +160,9 @@ así, con su mejor partida de la pestaña.
 Tabla con filtros de modo (`ALL / LANDING / RACE`), métrica, periodo
 (`ALL TIME / 24H / WEEK / MONTH`) y ámbito (`ALL PILOTS / FRIENDS`).
 Lee en vivo de las partidas guardadas (ruta propia
-`src/app/api/leaderboard/route.ts`).
+`src/app/api/leaderboard/route.ts`). Sin sesión también se ve uno a
+mismo en la tabla, con las partidas de la pestaña actual (no se
+guardan al cerrar).
 
 ### Ajustes (`/settings`)
 
@@ -286,3 +295,5 @@ npm run dev    # http://localhost:5500 (el backend va en :3000)
 npm run build  # build de producción
 npm run lint   # eslint
 ```
+
+Cada push a `main` despliega automáticamente en Vercel.
