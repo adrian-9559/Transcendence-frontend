@@ -246,9 +246,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             });
           }
           /* El invitado no espera ningún guardado: sale ya como
-             `guest` y no se queda en SYNCING… */
-          setSync(signedInRef.current ? "saving" : "guest");
-          setUnlocked([]);
+             `guest` y no se queda en SYNCING…. Con sesión no se toca:
+             ya está en SYNCING desde que empezó la partida (al montar
+             o con RETRY), y Unity puede avisar del guardado (`saved`)
+             ANTES que del resultado: si aquí se volviera a SYNCING, se
+             quedaría así para siempre. */
+          if (!signedInRef.current) {
+            setSync("guest");
+            setUnlocked([]);
+          }
           /* El menú de pausa no pinta nada encima del resultado. */
           setMenuOpen(false);
           setMenuView("root");
