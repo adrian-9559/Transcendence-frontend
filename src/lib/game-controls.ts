@@ -15,7 +15,6 @@ import { useSyncExternalStore } from "react";
 
 export type BindingAction = "left" | "right" | "thrust";
 export type Bindings = Record<BindingAction, string[]>;
-export type TouchMode = "auto" | "on" | "off";
 export type TouchLayout = "buttons" | "stick";
 
 export const BINDING_ACTIONS: readonly BindingAction[] = [
@@ -31,7 +30,6 @@ export const DEFAULT_BINDINGS: Bindings = {
 };
 
 const BINDINGS_STORAGE = "moonlander.bindings";
-const TOUCH_MODE_STORAGE = "moonlander.touch-mode";
 const TOUCH_LAYOUT_STORAGE = "moonlander.touch-layout";
 
 /** Teclas que Unity sabe traducir (hay que mantenerlas en sincronía
@@ -110,13 +108,11 @@ function parseBindings(raw: string | null): Bindings {
 
 type Snapshot = {
   bindings: Bindings;
-  touchMode: TouchMode;
   touchLayout: TouchLayout;
 };
 
 const SERVER_SNAPSHOT: Snapshot = {
   bindings: DEFAULT_BINDINGS,
-  touchMode: "auto",
   touchLayout: "buttons",
 };
 
@@ -126,13 +122,11 @@ let cache: { raw: string; value: Snapshot } | null = null;
 
 function getSnapshot(): Snapshot {
   const rawBindings = read(BINDINGS_STORAGE);
-  const rawMode = read(TOUCH_MODE_STORAGE);
   const rawLayout = read(TOUCH_LAYOUT_STORAGE);
-  const raw = JSON.stringify([rawBindings, rawMode, rawLayout]);
+  const raw = JSON.stringify([rawBindings, rawLayout]);
   if (cache?.raw === raw) return cache.value;
   const value: Snapshot = {
     bindings: parseBindings(rawBindings),
-    touchMode: rawMode === "on" || rawMode === "off" ? rawMode : "auto",
     touchLayout: rawLayout === "stick" ? "stick" : "buttons",
   };
   cache = { raw, value };
@@ -193,8 +187,6 @@ export type GameControls = {
   bindings: Bindings;
   setKey: (action: BindingAction, index: number, code: string) => void;
   resetBindings: () => void;
-  touchMode: TouchMode;
-  setTouchMode: (mode: TouchMode) => void;
   touchLayout: TouchLayout;
   setTouchLayout: (layout: TouchLayout) => void;
 };
@@ -208,8 +200,6 @@ const setKey = (action: BindingAction, index: number, code: string) =>
 const resetBindings = () =>
   store(BINDINGS_STORAGE, JSON.stringify(DEFAULT_BINDINGS));
 
-const setTouchMode = (mode: TouchMode) => store(TOUCH_MODE_STORAGE, mode);
-
 const setTouchLayout = (layout: TouchLayout) =>
   store(TOUCH_LAYOUT_STORAGE, layout);
 
@@ -218,7 +208,7 @@ const setTouchLayout = (layout: TouchLayout) =>
     valores por defecto. Si el juego y los ajustes estuvieran montados
     a la vez, los dos ven el mismo valor. */
 export function useGameControls(): GameControls {
-  const { bindings, touchMode, touchLayout } = useSyncExternalStore(
+  const { bindings, touchLayout } = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
@@ -227,9 +217,29 @@ export function useGameControls(): GameControls {
     bindings,
     setKey,
     resetBindings,
-    touchMode,
-    setTouchMode,
     touchLayout,
     setTouchLayout,
   };
+}
+
+/* ── ¿Aparato táctil? ─────────────────────────────────────────
+   Si el puntero principal es un dedo (móvil, tablet) salen siempre los
+   botones del juego en pantalla: sin ellos no habría forma de jugar, así
+   que no se pueden apagar. Con ratón o trackpad no salen nunca, aunque la
+   pantalla también sea táctil (portátiles con pantalla táctil). En el
+   servidor es `false`; el navegador lo corrige al montar. */
+const COARSE_POINTER = "(pointer: coarse)";
+
+function subscribeTouch(onChange: () => void) {
+  const query = window.matchMedia(COARSE_POINTER);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function detectTouch(): boolean {
+  return window.matchMedia(COARSE_POINTER).matches;
+}
+
+export function useIsTouchDevice(): boolean {
+  return useSyncExternalStore(subscribeTouch, detectTouch, () => false);
 }

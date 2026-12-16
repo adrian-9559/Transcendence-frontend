@@ -9,7 +9,11 @@ import { recordGuestMatch } from "@/lib/guest-matches";
 import { GameInstruments } from "@/components/game/game-instruments";
 import { TouchControls } from "@/components/game/touch-controls";
 import { ControlsPanel } from "@/components/game/controls-panel";
-import { keyLabel, useGameControls } from "@/lib/game-controls";
+import {
+  keyLabel,
+  useGameControls,
+  useIsTouchDevice,
+} from "@/lib/game-controls";
 
 /* ── Unity WebGL player ────────────────────────────────────────
    Carga el build copiado en `public/unity/moonlander/Build/` con el
@@ -260,21 +264,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   /* Teclas y táctil: guardados en el navegador y compartidos con la
      página de ajustes (`@/lib/game-controls`). */
   const controls = useGameControls();
-  const { bindings, touchMode, touchLayout } = controls;
-  const [isTouchDevice] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return (
-      "ontouchstart" in window ||
-      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0)
-    );
-  });
+  const { bindings, touchLayout } = controls;
+  const isTouchDevice = useIsTouchDevice();
 
-  const showTouch =
-    ready &&
-    telemetryLive &&
-    !error &&
-    touchMode !== "off" &&
-    (touchMode === "on" || isTouchDevice);
+  /* Con pantalla táctil, los botones salen siempre: sin ellos no se
+     podría jugar. */
+  const showTouch = ready && telemetryLive && !error && isTouchDevice;
 
   const sendTouch = (command: `${string}:${"0" | "1"}`) => {
     sendToGame("SetTouch", command);
@@ -887,7 +882,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   <div className="text-center">
                     <p className="hud text-vector">CONTROLS</p>
                     <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-                      KEYS, TOUCH & LAYOUT
+                      {isTouchDevice ? "TOUCH & KEYBOARD" : "KEYBOARD"}
                     </p>
                   </div>
 

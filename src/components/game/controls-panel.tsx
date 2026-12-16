@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import {
   isSupportedKey,
   keyLabel,
+  useIsTouchDevice,
   type BindingAction,
   type GameControls,
 } from "@/lib/game-controls";
 
-/* Panel de controles: táctiles (visibles o no, botones o joystick) y
-   teclas. Sale en dos sitios con el mismo estado guardado: el menú de
+/* Panel de controles: táctiles (botones o joystick, solo en aparatos
+   táctiles) y teclas. Sale en dos sitios con el mismo estado guardado: el menú de
    pausa del juego (CONTROLS) y la página de ajustes. Quien lo pinta
    le pasa el estado de `useGameControls()`; el juego, además, manda
    cada cambio a Unity. */
@@ -19,12 +20,6 @@ const BINDING_ROWS: { action: BindingAction; label: string; hint: string }[] = [
   { action: "right", label: "ROTATE RIGHT", hint: "YAW CLOCKWISE" },
   { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
 ];
-
-const TOUCH_MODES = [
-  ["auto", "AUTO"],
-  ["on", "ON"],
-  ["off", "OFF"],
-] as const;
 
 const TOUCH_LAYOUTS = [
   ["buttons", "◀ ▶ ▲"],
@@ -71,11 +66,11 @@ export function ControlsPanel({
     bindings,
     setKey,
     resetBindings,
-    touchMode,
-    setTouchMode,
     touchLayout,
     setTouchLayout,
   } = controls;
+
+  const isTouchDevice = useIsTouchDevice();
 
   const [capturing, setCapturing] = useState<{
     action: BindingAction;
@@ -107,36 +102,27 @@ export function ControlsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="divide-y divide-vector-line border-y border-vector-line">
-        <Row label="TOUCH CONTROLS" hint="ON-SCREEN FLYING">
-          {TOUCH_MODES.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTouchMode(value)}
-              aria-label={`Touch controls ${label}`}
-              aria-pressed={touchMode === value}
-              className={`${CHIP} ${touchMode === value ? CHIP_ON : CHIP_OFF}`}
-            >
-              {label}
-            </button>
-          ))}
-        </Row>
-        <Row label="TOUCH LAYOUT" hint="BUTTONS OR STICK">
-          {TOUCH_LAYOUTS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTouchLayout(value)}
-              aria-label={`Touch layout ${label}`}
-              aria-pressed={touchLayout === value}
-              className={`${CHIP} ${touchLayout === value ? CHIP_ON : CHIP_OFF}`}
-            >
-              {label}
-            </button>
-          ))}
-        </Row>
-      </div>
+      {/* Solo con pantalla táctil: los botones en pantalla salen
+          siempre ahí (sin ellos no se podría jugar) y nunca en un
+          ordenador, así que lo único que se elige es cómo son. */}
+      {isTouchDevice && (
+        <div className="divide-y divide-vector-line border-y border-vector-line">
+          <Row label="TOUCH LAYOUT" hint="BUTTONS OR STICK">
+            {TOUCH_LAYOUTS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setTouchLayout(value)}
+                aria-label={`Touch layout ${label}`}
+                aria-pressed={touchLayout === value}
+                className={`${CHIP} ${touchLayout === value ? CHIP_ON : CHIP_OFF}`}
+              >
+                {label}
+              </button>
+            ))}
+          </Row>
+        </div>
+      )}
 
       <div className="text-center">
         <p className="hud text-vector">KEY BINDINGS</p>

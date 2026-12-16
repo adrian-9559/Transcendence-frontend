@@ -714,10 +714,12 @@ cuando no hay teclado.
   `Update` — antes solo se reasignaba con teclado, y sin él el primer
   empuje táctil quedaba pegado para siempre.
 
-La elección vive en OPTIONS (`TOUCH CONTROLS: AUTO/ON/OFF` +
-`TOUCH LAYOUT: BUTTONS/STICK`, en `localStorage`): `AUTO` enseña los
-controles solo si el aparato es táctil (`'ontouchstart' in window` o
-`maxTouchPoints > 0`).
+Salen **siempre** que el puntero principal es un dedo
+(`(pointer: coarse)`, `useIsTouchDevice`: móvil y tablet) y nunca con
+ratón, aunque la pantalla del portátil también sea táctil: no se pueden
+apagar, porque en un móvil sin ellos no habría forma de jugar. Lo único
+que se elige en CONTROLS es `TOUCH LAYOUT: BUTTONS/STICK` (en
+`localStorage`), y esa fila solo sale en aparatos táctiles.
 
 ---
 
@@ -763,10 +765,10 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
     completa, `EXIT TO MENU`. Abrirlo pausa la partida (§7); el
     overlay cubre el canvas con `bg-void/90`.
 - **CONTROLS** (`controls-panel.tsx`, el mismo panel que la sección
-  CONTROLS de `/settings`): táctil (`AUTO/ON/OFF`, botones o
-  joystick) y teclas. El estado vive en `src/lib/game-controls.ts`
+  CONTROLS de `/settings`): táctil (botones o joystick, solo en
+  aparatos táctiles) y teclas. El estado vive en `src/lib/game-controls.ts`
   (`useGameControls`, un `useSyncExternalStore` sobre
-  `localStorage`: `moonlander.bindings`, `moonlander.touch-mode`,
+  `localStorage`: `moonlander.bindings`,
   `moonlander.touch-layout`), así que lo que se cambia en ajustes lo
   lee el juego al arrancar. Captura con `event.code` (tecla física,
   layout-independiente), chips por ranura con «PRESS…», `RESET KEYS`
@@ -789,7 +791,7 @@ controles solo si el aparato es táctil (`'ontouchstart' in window` o
 - **Controles táctiles** (`touch-controls.tsx`, desde la build
   1.2.38): `◀ ▶ + ▲` o joystick + `▲`, con `pointer` events y
   multitoque. Solo mandan cambios a Unity (§7.2) y se sueltan al
-  suspender. Visibles según OPTIONS (`AUTO` = solo aparato táctil).
+  suspender. Visibles siempre en aparato táctil, nunca sin él.
 - **Modal de resultado** (desde la build 1.2.31): escucha los tres
   eventos del puente (§6.5). Al llegar `match-result` pinta el modal
   (`wire glow-ring`, titular en neón/fuego/alerta según desenlace,

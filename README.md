@@ -87,7 +87,7 @@ como un reproductor de vídeo (también con `F`); debajo, los
 puestas el jugador (en táctil no salen: están los botones de la
 pantalla). La pausa es `Esc` y trae **CONTROLS**: rebind de teclas y
 **controles táctiles** (botones ◀ ▶ ▲ o joystick + empuje:
-`AUTO / ON / OFF` y `BUTTONS / STICK`); en pantalla completa trae
+salen solos en móvil y tablet; se elige `BUTTONS / STICK`); en pantalla completa trae
 también EXIT TO MENU. Es la pantalla completa del navegador; donde no
 existe (Safari de iPhone) el juego ocupa la ventana entera.
 
