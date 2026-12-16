@@ -143,6 +143,12 @@ export default async function ProfilePage() {
               {String(unlockedTiers).padStart(2, "0")} /{" "}
               {String(totalTiers).padStart(2, "0")} UNLOCKED
             </span>
+            <Link
+              href="/achievements"
+              className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
+            >
+              VIEW ALL
+            </Link>
           </div>
         </div>
 
@@ -163,15 +169,6 @@ export default async function ProfilePage() {
         )}
 
         <RecentAchievements rows={rows} />
-
-        <div className="mt-5 flex justify-end">
-          <Link
-            href="/achievements"
-            className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
-          >
-            VIEW ALL
-          </Link>
-        </div>
       </section>
 
     </PageShell>

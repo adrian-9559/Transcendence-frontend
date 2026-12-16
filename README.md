@@ -124,7 +124,7 @@ contesta. Umbrales recalibrados a la escala real del juego el
 Nombre, avatar (forma + ojos), nivel (lo calcula el backend desde el
 `totalScore`, la suma de todas tus partidas: es tu experiencia), logros
 y edición de perfil. Los logros salen en la misma cuadrícula que
-`/achievements` (dos filas: 3×2 en ordenador, 2×2 en tablet, 2 en el móvil; VIEW ALL debajo):
+`/achievements` (dos filas: 3×2 en ordenador, 2×2 en tablet, 2 en el móvil; VIEW ALL arriba a la derecha):
 primero los últimos desbloqueados y, en los huecos, los bloqueados que
 tienes más cerca de conseguir, apagados. El avatar también se usa en el ranking y
 el chat.
