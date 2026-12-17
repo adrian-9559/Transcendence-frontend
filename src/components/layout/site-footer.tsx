@@ -8,7 +8,7 @@ export function SiteFooter() {
     <footer className="relative z-10 border-t border-vector-line bg-void">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
         <p className="hud-chip text-vector-dim">
-          TRANSCENDENCE — STUDENT PROJECT
+          LUNAR LANDER
         </p>
         <nav aria-label="Legal" className="flex items-center gap-5">
           <Link
