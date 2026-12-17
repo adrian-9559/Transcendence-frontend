@@ -1,5 +1,5 @@
 import { fail, ok } from "@/lib/bridge";
-import { refuse, tokenOrNull } from "@/lib/route-guard";
+import { tokenOrNull } from "@/lib/route-guard";
 import { apiBase } from "@/lib/api-client";
 
 /**
@@ -21,8 +21,14 @@ import { apiBase } from "@/lib/api-client";
  * La URL del socket se deriva en el servidor desde `NEXT_PUBLIC_API_URL`
  * (`http`→`ws`), igual que `chatSocketUrl`.
  *
- * Sin sesión →401 (`refuse`); sin configuración →500 sin detalle,
- * que la consola del servidor diga qué variable falta.
+ * Con sesión sale `{ token, url }`; sin ella, `{ guest: true, url }`
+ * y el cliente juega con una identidad invitada efímera (un id por
+ * pestaña y un nombre visible) que el gateway acepta tal cual: la
+ * carrera no persiste nada, así que dos personas sin registrarse
+ * pueden emparejarse en aleatorio igual que dos cuentas.
+ *
+ * Sin configuración (`NEXT_PUBLIC_API_URL`) →500 sin detalle, que la
+ * consola del servidor diga qué variable falta.
  */
 export const dynamic = "force-dynamic";
 
@@ -37,10 +43,12 @@ function raceSocketUrl(): string {
 export async function GET(): Promise<Response> {
   const accessToken = await tokenOrNull();
 
-  if (!accessToken) return refuse();
-
   try {
-    return ok({ token: accessToken, url: raceSocketUrl() });
+    const url = raceSocketUrl();
+
+    if (!accessToken) return ok({ guest: true, url });
+
+    return ok({ token: accessToken, url });
   } catch {
     /* `apiBase` falla cuando `NEXT_PUBLIC_API_URL` no está puesta:
        es un problema de despliegue, no de quien está en la pantalla. */

@@ -18,8 +18,9 @@ const UnityGame = dynamic(
    Mientras se juega, el héroe **desaparece** y el módulo Unity
    ocupa su sitio, justo debajo del dock (antes se quedaba debajo
    del héroe y había que hacer scroll: parecía que PLAY no hacía
-   nada). Al salir con MENU vuelve el héroe con la última mitad
-   elegida iluminada. */
+   nada). Al salir con MENU el héroe vuelve sin selección, como al
+   entrar directo: si quedara elegida la mitad jugada, la otra
+   seguiría `dimmed` y su remarcado al pasar el puntero no se vería. */
 
 export function ModeSelectScreen() {
   const [selected, setSelected] = useState<string | null>(null);
@@ -39,6 +40,13 @@ export function ModeSelectScreen() {
 
   const closeGame = () => {
     setLaunched(null);
+    /* La selección se suelta también al volver: `play` la dejó en el
+       modo jugado y, si sobrevive, el héroe se remonta con esa mitad
+       `selected` (LOCKED, PLAY siempre visible) y la otra `dimmed`
+       (opacidad .3): al cambiar de lado, la mitad bajo el puntero
+       gana el glow de `data-near="0"` pero se queda apagada, y la
+       jugada sigue iluminada tenga el puntero donde tenga. */
+    setSelected(null);
   };
 
   if (launched) {

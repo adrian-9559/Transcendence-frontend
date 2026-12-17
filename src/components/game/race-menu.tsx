@@ -3,7 +3,15 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PilotMark } from "@/components/profile/pilot-mark";
-import { createRace, joinRace, leaveRace, queueRace, useRace } from "@/lib/race";
+import {
+  createRace,
+  getRaceGuestName,
+  joinRace,
+  leaveRace,
+  queueRace,
+  setRaceGuestName,
+  useRace,
+} from "@/lib/race";
 
 /* ══ Menú de la carrera ══════════════════════════════════════
    Vive DENTRO de la caja del juego (la misma `game-screen__crt` que
@@ -46,6 +54,9 @@ export function RaceMenu() {
   const [view, setView] = useState<"root" | "friends">("root");
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
+  /* Sin cuenta se juega como invitado: este nombre es el que ve el
+     rival en el lobby. Se guarda al teclear (lo lee la conexión). */
+  const [guestName, setGuestName] = useState(() => getRaceGuestName());
 
   useEffect(() => {
     if (!copied) return;
@@ -112,7 +123,10 @@ export function RaceMenu() {
           <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <PlayerCard
               label="TÚ"
-              name={user?.name ?? "PILOT"}
+              name={
+                user?.name ??
+                (guestName.trim() || race.you?.name || "PILOTO")
+              }
               avatar={user?.avatar}
               avatarUrl={user?.avatarUrl ?? null}
             />
@@ -194,6 +208,30 @@ export function RaceMenu() {
       ) : view === "root" ? (
         /* Los dos caminos, como botones grandes. */
         <div className="flex w-full max-w-xs flex-col gap-3">
+          {!user && (
+            <div className="flex flex-col gap-2">
+              <label
+                htmlFor="race-guest-name"
+                className="hud text-[0.6rem] tracking-widest text-vector-mid"
+              >
+                TU NOMBRE DE PILOTO (SIN CUENTA)
+              </label>
+              <input
+                id="race-guest-name"
+                value={guestName}
+                onChange={(event) => {
+                  const value = event.target.value.slice(0, 24);
+                  setGuestName(value);
+                  setRaceGuestName(value);
+                }}
+                maxLength={24}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="PILOTO"
+                className="hud w-full border border-vector-line bg-void px-3 py-2.5 text-center text-base tracking-widest text-neon outline-none placeholder:text-vector-dim focus:border-neon"
+              />
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setView("friends")}

@@ -71,6 +71,8 @@ export type RacePlayer = {
   /** Lo que `PilotMark` sabe pintar; se normaliza allí, no aquí. */
   avatar: unknown;
   avatarUrl: string | null;
+  /** Sin cuenta: identidad efímera de esta pestaña. */
+  guest?: boolean;
 };
 
 /** Última lectura del rival, tal y como la relaya el servidor. */
@@ -111,8 +113,10 @@ type EntryFrame =
   | { t: "queue" };
 
 type OutFrame =
-  /* El PRIMER frame, con el mismo formato que el chat (`{type:"auth"}`). */
+  /* El PRIMER frame, con el mismo formato que el chat (`{type:"auth"}`):
+     con cuenta lleva el token; sin cuenta, la identidad invitada. */
   | { type: "auth"; token: string }
+  | { type: "auth"; guest: { id: string; name: string } }
   | EntryFrame
   | {
       t: "progress";
@@ -231,8 +235,68 @@ class TokenError extends Error {
   }
 }
 
-/** `GET /api/race/token` (mismo origen) → `{ token, url }`. */
-async function fetchToken(): Promise<{ token: string; url: string }> {
+/* ── Identidad invitada (sin cuenta) ──────────────────────────
+   Un id por pestaña (sessionStorage, sobrevive a recargas pero no
+   se comparte entre pestañas: cada una es un piloto) y un nombre
+   visible que el menú deja escribir. Sin sesión, la carrera monta
+   con esto y el servidor crea la sesión al emparejar. */
+
+const GUEST_ID_KEY = "ll.race.guestId";
+const GUEST_NAME_KEY = "ll.race.guestName";
+
+function storageGet(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key: string, value: string): void {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Sin almacenamiento: la identidad vivirá solo en memoria vía el id volátil de abajo.
+  }
+}
+
+/** Guarda el nombre con el que el invitado quiere aparecer en el lobby. */
+export function setRaceGuestName(name: string): void {
+  storageSet(GUEST_NAME_KEY, name.trim().slice(0, 24));
+}
+
+/** Nombre de invitado guardado en esta pestaña ("" si aún no hay). */
+export function getRaceGuestName(): string {
+  return storageGet(GUEST_NAME_KEY) ?? "";
+}
+
+function guestIdentity(): { id: string; name: string } {
+  let id = storageGet(GUEST_ID_KEY);
+
+  if (!id) {
+    id =
+      typeof globalThis.crypto?.randomUUID === "function"
+        ? globalThis.crypto.randomUUID()
+        : `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    storageSet(GUEST_ID_KEY, id);
+  }
+
+  const stored = storageGet(GUEST_NAME_KEY)?.trim();
+  const name =
+    stored && stored.length > 0
+      ? stored.slice(0, 24)
+      : `PILOTO-${id.slice(0, 4).toUpperCase()}`;
+
+  return { id, name };
+}
+
+/** El frame de auth listo para mandar, y adónde conectar. */
+type RaceAuth =
+  | { frame: { type: "auth"; token: string }; url: string }
+  | { frame: { type: "auth"; guest: { id: string; name: string } }; url: string };
+
+/** `GET /api/race/token` (mismo origen) → `{ token, url }` o `{ guest, url }`. */
+async function fetchToken(): Promise<RaceAuth> {
   let response: Response;
 
   try {
@@ -246,6 +310,11 @@ async function fetchToken(): Promise<{ token: string; url: string }> {
     throw new TokenError(0);
   }
 
+  /* Sin sesión (ruta antigua que aún responde 401): a jugar como invitado. */
+  if (response.status === 401) {
+    return { frame: { type: "auth", guest: guestIdentity() }, url: raceSocketUrl() };
+  }
+
   if (!response.ok) throw new TokenError(response.status);
 
   let body: unknown;
@@ -256,19 +325,14 @@ async function fetchToken(): Promise<{ token: string; url: string }> {
     throw new TokenError(502);
   }
 
-  const value = body as {
+  const root = body as {
     token?: unknown;
+    guest?: unknown;
     url?: unknown;
-    data?: { token?: unknown };
+    data?: { token?: unknown; guest?: unknown; url?: unknown };
   };
-  const token =
-    typeof value?.token === "string"
-      ? value.token
-      : typeof value?.data?.token === "string"
-        ? value.data.token
-        : null;
-
-  if (!token) throw new TokenError(502);
+  /* El puente `ok()` envuelve en `{ ok, data }`: se lee de ahí si viene. */
+  const value = root?.data ?? root;
 
   /* La URL la manda el servidor; si no llega, se recalcula aquí. */
   const url =
@@ -276,7 +340,16 @@ async function fetchToken(): Promise<{ token: string; url: string }> {
       ? value.url
       : raceSocketUrl();
 
-  return { token, url };
+  /* Sin cuenta: la ruta lo dice y jugamos con la identidad invitada. */
+  if (value.guest === true) {
+    return { frame: { type: "auth", guest: guestIdentity() }, url };
+  }
+
+  const token = typeof value?.token === "string" ? value.token : null;
+
+  if (!token) throw new TokenError(502);
+
+  return { frame: { type: "auth", token }, url };
 }
 
 function connect(): void {
@@ -295,11 +368,11 @@ function connect(): void {
   patch({ connecting: true });
 
   void fetchToken().then(
-    ({ token, url }) => {
+    ({ frame, url }) => {
       /* Entre el `await` y aquí la sala puede haberse cerrado. */
       if (stopped || socket !== null) return;
 
-      open(token, url);
+      open(frame, url);
     },
     (error: unknown) => {
       if (stopped) return;
@@ -323,7 +396,10 @@ function connect(): void {
   );
 }
 
-function open(token: string, url: string): void {
+function open(
+  authFrame: { type: "auth"; token: string } | { type: "auth"; guest: { id: string; name: string } },
+  url: string,
+): void {
   let live: WebSocket;
 
   try {
@@ -339,7 +415,7 @@ function open(token: string, url: string): void {
     /* El auth es el PRIMER frame, igual que en el chat: sin él el
        gateway cierra a los pocos segundos con 4401. */
     try {
-      live.send(JSON.stringify({ type: "auth", token } satisfies OutFrame));
+      live.send(JSON.stringify(authFrame satisfies OutFrame));
     } catch {
       // El `onclose` de abajo se encarga.
     }
@@ -566,6 +642,7 @@ function toPlayer(value: unknown): RacePlayer | null {
     name,
     avatar: raw.avatar ?? null,
     avatarUrl: typeof raw.avatarUrl === "string" ? raw.avatarUrl : null,
+    guest: raw.guest === true,
   };
 }
 
