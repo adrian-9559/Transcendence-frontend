@@ -421,6 +421,17 @@ terreno **infinito a lo ancho**, trozo a trozo:
    salida, con la zona central reservada como base segura). **Cuanto
    más lejos del origen, mayor el multiplicador** y más estrecha la
    plataforma — así el riesgo paga.
+   - **Transición sin escalón**: el suelo se lleva del todo hasta la
+     altura de la base (`padBlendStrength = 1`; antes solo al 70 % y
+     quedaba una pared en un lado). La transición mide al menos 1 u y
+     se alarga con el desnivel para no pasar de la cuesta
+     `padBlendSlope` (tope `padMaxBlend` u por lado).
+   - **Aspecto «luces de pista»**: la pista es una línea blanca
+     (`padColor`, `padLineWidthFactor` veces la línea del suelo), con
+     una luz ámbar con halo en cada punta y `padTrailDots` puntitos que
+     siguen hacia fuera apoyados en el suelo (`CreatePadLights`). Las
+     luces usan un material sin iluminar para brillar aunque el suelo
+     esté a oscuras; `padLights` las apaga.
 5. **Suelo lunar** (`BakeChunk`), estilo «luna oscura»: textura por
    trozo en gris oscuro que se apaga hacia abajo (`surfaceTopColor` →
    `surfaceMidColor` al 40 % → `surfaceDeepColor` a
@@ -457,8 +468,9 @@ terreno **infinito a lo ancho**, trozo a trozo:
 7. **Cuevas**: desactivadas (`cavesPerChunk = 0`) para quedarse con el
    relieve del terreno original; subiendo ese valor en el Inspector
    vuelven (techo, suelo, repisas).
-8. **Etiquetas**: un `TextMeshPro` con el multiplicador bajo cada
-   plataforma.
+8. **Etiquetas**: un `TextMeshPro` en negrita con el multiplicador bajo
+   cada plataforma, en claro (`padLabelColor`) para leerse sobre el
+   suelo oscuro.
 9. `GetHeightAt(worldX)` interpola la altura para el HUD.
 
 > Todo objeto generado se llama `Generated_*` y `ClearGeneratedObjects`

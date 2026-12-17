@@ -92,6 +92,31 @@ public class TerrainGenerator : MonoBehaviour
     [Tooltip("Multiplicador extra maximo al alejarse del origen.")]
     [SerializeField] private int distanceBonusMultiplier = 4;
 
+    [Header("Bases: transición")]
+    [Tooltip("Cuánto se acerca el suelo a la altura de la base en la transición (1 = del todo, sin escalón).")]
+    [Range(0f, 1f)] [SerializeField] private float padBlendStrength = 1f;
+    [Tooltip("Cuesta máxima de la transición hasta la base (alto/ancho). Más bajo = transición más larga.")]
+    [SerializeField] private float padBlendSlope = 0.8f;
+    [Tooltip("Largo máximo de la transición a cada lado, en unidades.")]
+    [SerializeField] private float padMaxBlend = 4f;
+
+    [Header("Bases: aspecto (luces de pista)")]
+    [SerializeField] private Color padColor = new Color(0.95f, 0.95f, 0.92f, 1f);
+    [Tooltip("Grosor de la pista respecto a la línea del suelo.")]
+    [SerializeField] private float padLineWidthFactor = 1.6f;
+    [SerializeField] private Color padLabelColor = new Color(0.88f, 0.88f, 0.86f, 1f);
+    [SerializeField] private bool padLights = true;
+    [SerializeField] private Color padLightColor = new Color(1f, 0.8f, 0.43f, 1f);
+    [SerializeField] private Color padGlowColor = new Color(1f, 0.7f, 0.24f, 0.65f);
+    [Tooltip("Diámetro del punto de luz de cada punta, en unidades.")]
+    [SerializeField] private float padLightSize = 0.07f;
+    [Tooltip("Diámetro del halo de cada luz, en unidades.")]
+    [SerializeField] private float padGlowSize = 0.2f;
+    [Tooltip("Puntitos de luz que siguen hacia fuera desde cada punta.")]
+    [Range(0, 6)] [SerializeField] private int padTrailDots = 3;
+    [SerializeField] private float padTrailSpacing = 0.09f;
+    [SerializeField] private float padTrailDotSize = 0.024f;
+
     [Header("Visual")]
     [SerializeField] private float lineWidth = 0.028f;
     [SerializeField] private float labelOffset = 0.35f;
@@ -758,15 +783,26 @@ public class TerrainGenerator : MonoBehaviour
             for (int j = start; j <= end; j++)
                 points[j].y = flatY;
 
-            // Al menos 1 unidad de transición, sea cual sea el paso.
-            int blend = Mathf.Max(Mathf.CeilToInt(1f / spacing), padSegments);
-            for (int k = 1; k <= blend; k++)
+            // Transición de cada lado: al menos 1 unidad (o el ancho de
+            // la base) y más larga cuanto más alto sea el desnivel, para
+            // que la cuesta hasta la base no pase de `padBlendSlope`.
+            // Se lleva el suelo HASTA la altura de la base: antes solo
+            // llegaba al 70 % y el 30 % restante quedaba como una pared
+            // junto a la base.
+            int oneUnit = Mathf.CeilToInt(1f / spacing);
+            int blendLeft = PadBlendSegments(points, start - oneUnit, flatY, padWidth, spacing);
+            int blendRight = PadBlendSegments(points, end + oneUnit, flatY, padWidth, spacing);
+            for (int side = 0; side < 2; side++)
             {
-                float f = 1f - (float)k / (blend + 1f);
-                float smooth = f * f * (3f - 2f * f);
-                int li = start - k, ri = end + k;
-                if (li >= 0) points[li].y = Mathf.Lerp(points[li].y, flatY, smooth * 0.7f);
-                if (ri < n) points[ri].y = Mathf.Lerp(points[ri].y, flatY, smooth * 0.7f);
+                int blend = side == 0 ? blendLeft : blendRight;
+                for (int k = 1; k <= blend; k++)
+                {
+                    float f = 1f - (float)k / (blend + 1f);
+                    float smooth = f * f * (3f - 2f * f);
+                    int idx = side == 0 ? start - k : end + k;
+                    if (idx >= 0 && idx < n)
+                        points[idx].y = Mathf.Lerp(points[idx].y, flatY, smooth * padBlendStrength);
+                }
             }
 
             float actualWidth = points[end].x - points[start].x;
@@ -1072,7 +1108,8 @@ public class TerrainGenerator : MonoBehaviour
             label.text = pad.multiplier + "X";
             label.fontSize = labelFontSize * verticalScale;
             label.alignment = TextAlignmentOptions.Center;
-            label.color = terrainColor;
+            label.color = padLabelColor;
+            label.fontStyle = FontStyles.Bold;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.rectTransform.sizeDelta = new Vector2(3f * verticalScale, 1f * verticalScale);
             MeshRenderer mesh = labelObject.GetComponent<MeshRenderer>();
@@ -1202,6 +1239,19 @@ public class TerrainGenerator : MonoBehaviour
         return Mathf.Clamp(Mathf.RoundToInt((x - data.xMin) / data.dx), 0, data.points.Length - 1);
     }
 
+    // Puntos de transición de un lado de la base: 1 unidad como mínimo
+    // (o el ancho de la base) y más si el desnivel medido a 1 unidad del
+    // borde es alto, con tope en `padMaxBlend` unidades.
+    private int PadBlendSegments(Vector2[] points, int probe, float flatY, float padWidth, float spacing)
+    {
+        probe = Mathf.Clamp(probe, 0, points.Length - 1);
+        float drop = Mathf.Abs(points[probe].y - flatY);
+        float units = Mathf.Max(1f, padWidth);
+        if (padBlendSlope > 0.01f)
+            units = Mathf.Max(units, Mathf.Min(padMaxBlend, drop / padBlendSlope));
+        return Mathf.CeilToInt(units / spacing);
+    }
+
     private void CreateEdgeCollider(GameObject root, string objectName, Vector2[] points, int start, int end, PadData? pad)
     {
         int count = end - start + 1;
@@ -1237,11 +1287,101 @@ public class TerrainGenerator : MonoBehaviour
             // Un poco más gruesa y nítida para que la base se lea bien.
             padLine.numCornerVertices = 2;
             padLine.numCapVertices = 2;
-            padLine.startWidth = lineWidth * verticalScale * 1.4f;
-            padLine.endWidth = lineWidth * verticalScale * 1.4f;
-            padLine.startColor = terrainColor;
-            padLine.endColor = terrainColor;
+            padLine.startWidth = lineWidth * verticalScale * padLineWidthFactor;
+            padLine.endWidth = lineWidth * verticalScale * padLineWidthFactor;
+            padLine.startColor = padColor;
+            padLine.endColor = padColor;
+
+            if (padLights)
+                CreatePadLights(segment.transform, path[0], path[count - 1]);
         }
+    }
+
+    // Luces de pista: un punto ámbar con halo en cada punta de la base y
+    // unos puntitos que siguen hacia fuera, apoyados en el suelo. Usan un
+    // material sin iluminar para que brillen aunque el suelo esté a oscuras.
+    private void CreatePadLights(Transform parent, Vector2 left, Vector2 right)
+    {
+        Sprite dot = PadLightSprite();
+        Material mat = PadLightMaterial();
+        if (dot == null) return;
+        float sprite = dot.bounds.size.x;
+
+        for (int side = 0; side < 2; side++)
+        {
+            Vector2 tip = side == 0 ? left : right;
+            float dir = side == 0 ? -1f : 1f;
+
+            AddPadLight(parent, dot, mat, "Generated_PadGlow", tip, padGlowSize / sprite, padGlowColor, 6);
+            AddPadLight(parent, dot, mat, "Generated_PadLight", tip, padLightSize / sprite, padLightColor, 7);
+
+            for (int k = 1; k <= padTrailDots; k++)
+            {
+                float x = tip.x + dir * k * padTrailSpacing;
+                Vector2 pos = new Vector2(x, HeightAt(x));
+                Color c = padLightColor;
+                c.a *= Mathf.Clamp01(1f - k * 0.22f);
+                AddPadLight(parent, dot, mat, "Generated_PadTrail", pos, padTrailDotSize / sprite, c, 6);
+            }
+        }
+    }
+
+    private static void AddPadLight(Transform parent, Sprite sprite, Material mat, string name, Vector2 worldPos, float scale, Color color, int order)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(worldPos.x, worldPos.y, -0.02f);
+        go.transform.localScale = new Vector3(scale, scale, 1f);
+        SpriteRenderer r = go.AddComponent<SpriteRenderer>();
+        r.sprite = sprite;
+        r.color = color;
+        r.sortingOrder = order;
+        if (mat != null) r.sharedMaterial = mat;
+    }
+
+    private Sprite padLightSprite;
+    private Texture2D padLightTexture;
+    private Material padLightMaterial;
+
+    // Círculo suave (centro lleno, borde que se desvanece), compartido
+    // por todas las luces.
+    private Sprite PadLightSprite()
+    {
+        if (padLightSprite != null) return padLightSprite;
+        const int size = 64;
+        padLightTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        padLightTexture.name = "Generated_PadLightTexture";
+        padLightTexture.filterMode = FilterMode.Bilinear;
+        padLightTexture.wrapMode = TextureWrapMode.Clamp;
+        Color32[] pixels = new Color32[size * size];
+        float center = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - center) / center, dy = (y - center) / center;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = 1f - Mathf.Clamp01((d - 0.35f) / 0.65f);
+                a = a * a * (3f - 2f * a);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+            }
+        }
+        padLightTexture.SetPixels32(pixels);
+        padLightTexture.Apply(false, false);
+        padLightSprite = Sprite.Create(padLightTexture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+        padLightSprite.name = "Generated_PadLightSprite";
+        return padLightSprite;
+    }
+
+    private Material PadLightMaterial()
+    {
+        if (padLightMaterial != null) return padLightMaterial;
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return null;
+        padLightMaterial = new Material(shader);
+        padLightMaterial.name = "Generated_PadLightMaterial";
+        return padLightMaterial;
     }
 
     // Altura exacta en cualquier x (genera los datos del trozo si faltan).
@@ -1653,6 +1793,17 @@ public class TerrainGenerator : MonoBehaviour
             else DestroyImmediate(generatedSurfaceMaterial);
             generatedSurfaceMaterial = null;
         }
+        // Recursos compartidos de las luces de pista.
+        UnityEngine.Object[] padResources = { padLightSprite, padLightTexture, padLightMaterial };
+        foreach (UnityEngine.Object res in padResources)
+        {
+            if (res == null) continue;
+            if (Application.isPlaying) Destroy(res);
+            else DestroyImmediate(res);
+        }
+        padLightSprite = null;
+        padLightTexture = null;
+        padLightMaterial = null;
         for (int i = 0; i < generatedChunkSprites.Count; i++)
         {
             if (generatedChunkSprites[i] == null) continue;
