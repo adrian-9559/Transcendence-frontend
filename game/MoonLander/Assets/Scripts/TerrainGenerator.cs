@@ -60,8 +60,11 @@ public class TerrainGenerator : MonoBehaviour
     [SerializeField] private Color surfaceTopColor = new Color(0.169f, 0.184f, 0.196f, 1f);
     [SerializeField] private Color surfaceMidColor = new Color(0.106f, 0.118f, 0.125f, 1f);
     [SerializeField] private Color surfaceDeepColor = new Color(0.043f, 0.047f, 0.051f, 1f);
+    // Corto a propósito: el degradado se mide en vertical desde la
+    // superficie de cada columna y, con el relieve alto del mapa, uno
+    // largo deja franjas claras verticales bajo los valles.
     [Tooltip("Profundidad (unidades) a la que el suelo llega al color del fondo.")]
-    [SerializeField] private float surfaceGradientDepth = 3.2f;
+    [SerializeField] private float surfaceGradientDepth = 1.6f;
     [Tooltip("Sierra lejana detrás del suelo (sin colisión).")]
     [SerializeField] private bool drawFarRidge = true;
     [SerializeField] private Color ridgeTopColor = new Color(0.086f, 0.098f, 0.106f, 1f);
