@@ -103,12 +103,18 @@ const GAME_BUILD_VERSION = "1.2.40";
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
 
-/** ¿Es el `POST /api/matches` con el que Unity guarda la partida? */
-function isMatchPost(input: RequestInfo | URL, init?: RequestInit): boolean {
+/**
+ * ¿Es una subida a nuestra API (`POST`/`PATCH`/… a `/api/*`)?
+ * El invitado no sube nada: ni la partida de Unity, ni outcomes, ni
+ * ajustes. Los GET (sesión, token de carrera) sí pasan, y el
+ * WebSocket de la carrera no es un fetch: es el juego en curso y no
+ * persiste nada (ver `docs/MULTIPLAYER.md` §3).
+ */
+function isApiUpload(input: RequestInfo | URL, init?: RequestInit): boolean {
   const method = (
     init?.method ?? (input instanceof Request ? input.method : "GET")
   ).toUpperCase();
-  if (method !== "POST") return false;
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return false;
   const raw =
     typeof input === "string"
       ? input
@@ -116,7 +122,7 @@ function isMatchPost(input: RequestInfo | URL, init?: RequestInit): boolean {
         ? input.href
         : input.url;
   try {
-    return new URL(raw, window.location.href).pathname === "/api/matches";
+    return new URL(raw, window.location.href).pathname.startsWith("/api/");
   } catch {
     return false;
   }
@@ -155,20 +161,23 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     signedInRef.current = isSignedIn;
   }, [isSignedIn]);
 
-  /* El invitado no manda la partida al servidor: sin sesión el
-     `POST /api/matches` solo puede dar 401, y ese 401 deja dos errores
+  /* El invitado no sube nada al servidor: sin sesión cualquier
+     mutación a `/api/*` solo puede dar 401, y ese 401 deja dos errores
      en la consola (el del navegador y el `Debug.LogError` de Unity).
      Unity hace sus peticiones con el `fetch` de la página (lo llama el
      loader, `fetchWithProgress`), así que mientras el juego está
-     montado ese `fetch` se envuelve: si no hay sesión, el POST de la
-     partida se contesta aquí mismo con un 200 vacío y no sale nada a
-     la red. Unity lo toma por "enviado" (sin `match`, no avisa de
-     nada) y la web ya apunta la partida del invitado en el navegador
-     (`recordGuestMatch`). Con sesión todo va como siempre. */
+     montado ese `fetch` se envuelve: si no hay sesión, toda subida a
+     la API se contesta aquí mismo con un 200 vacío y no sale nada a
+     la red (ni el POST de la partida, ni un outcome, ni ajustes).
+     Unity lo toma por "enviado" (sin `match`, no avisa de nada) y la
+     web ya apunta la partida del invitado en el navegador
+     (`recordGuestMatch`). Los GET (sesión, token de carrera) y las
+     Server Actions (POST a la propia página, no a `/api/`) no se
+     tocan. Con sesión todo va como siempre. */
   useEffect(() => {
     const realFetch = window.fetch;
     const guardedFetch: typeof window.fetch = (input, init) => {
-      if (!signedInRef.current && isMatchPost(input, init)) {
+      if (!signedInRef.current && isApiUpload(input, init)) {
         return Promise.resolve(
           new Response("{}", {
             status: 200,
