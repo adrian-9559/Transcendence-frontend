@@ -27,8 +27,11 @@ public class LanderEffects : MonoBehaviour
     [SerializeField] private float dustFullAltitude = 0.35f;
     [SerializeField] private float dustRate = 46f;
     [SerializeField] private int maxDust = 110;
+    // Gris de la roca nueva (luna oscura), un poco más claro que el
+    // suelo para que se lea encima. Antes era color arena, del suelo
+    // antiguo.
     [SerializeField] private Color dustColor =
-        new Color(0.83f, 0.8f, 0.72f, 0.55f);
+        new Color(0.5f, 0.53f, 0.56f, 0.42f);
 
     private const int MaxSparks = 28;
     private const int MaxDebris = 14;
@@ -143,7 +146,7 @@ public class LanderEffects : MonoBehaviour
 
         UpdateFlame(dt);
         UpdateDust(dt);
-        UpdatePool(dust, dt);
+        UpdatePool(dust, dt, true);
         UpdatePool(sparks, dt);
         UpdatePool(debris, dt);
         UpdateExplosion(dt);
@@ -839,7 +842,12 @@ public class LanderEffects : MonoBehaviour
         }
     }
 
-    private void UpdatePool(FX[] pool, float dt)
+    /**
+     * `keepAboveGround`: el polvo no se hunde en la roca. Si una
+     * bocanada cae por debajo del suelo, se queda apoyada encima y
+     * deja de bajar (antes se veía pintada sobre el terreno).
+     */
+    private void UpdatePool(FX[] pool, float dt, bool keepAboveGround = false)
     {
         for (int i = 0; i < pool.Length; i++)
         {
@@ -868,6 +876,20 @@ public class LanderEffects : MonoBehaviour
                 0.004f,
                 fx.startSize + fx.growth * t
             );
+
+            if (keepAboveGround)
+            {
+                float floor =
+                    GroundHeight(fx.position.x) + size * 0.35f;
+
+                if (fx.position.y < floor)
+                {
+                    fx.position.y = floor;
+
+                    if (fx.velocity.y < 0f)
+                        fx.velocity.y = 0f;
+                }
+            }
 
             float fadeIn = Mathf.Clamp01(t / 0.08f);
             float alpha = fx.color.a * (1f - t) * fadeIn;
