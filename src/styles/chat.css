@@ -7,6 +7,12 @@
   overscroll-behavior: contain;
 }
 
+/* La altura del panel. En el escritorio, una ventana dentro de la
+   página. En el móvil, más abajo, la pantalla entera. */
+.chat-shell {
+  height: min(72svh, 44rem);
+}
+
 /* ── un panel o dos ───────────────────────────────────────────
    En una pantalla estrecha no caben los dos: la lista se lleva la
    mitad de arriba y el hilo se queda con el resto, y un hilo de
@@ -28,6 +34,36 @@
      vuelta está en su cabecera. */
   .chat-shell[data-pane="thread"] .chat-side {
     display: none;
+  }
+
+  /* ── el chat llena la pantalla del móvil ─────────────────────
+     Al abrir el teclado, Safari sube la página hasta el final para
+     que se vea el campo. Si debajo del chat quedan un hueco y el pie
+     de página, acaban entre el campo y el teclado y todo sube de
+     más. Así que en el chat del móvil no hay pie, el panel llega
+     hasta abajo y el campo queda pegado al teclado, como en
+     cualquier app de mensajes. Los enlaces del pie siguen en el
+     resto de páginas.
+
+     El alto es la pantalla (`svh`: con las barras de Safari a la
+     vista) menos la cabecera, el margen de arriba de <main> y el de
+     abajo. La cabecera mide 60px en el móvil y 120px desde `sm`. */
+  body:has(.chat-shell) > footer {
+    display: none;
+  }
+
+  main:has(.chat-shell) {
+    padding-bottom: 0.5rem;
+  }
+
+  .chat-shell {
+    height: calc(100svh - 60px - 0.75rem - 0.5rem);
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .chat-shell {
+    height: calc(100svh - 120px - 1rem - 0.5rem);
   }
 }
 

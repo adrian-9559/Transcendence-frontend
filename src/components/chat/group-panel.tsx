@@ -51,15 +51,16 @@ export function GroupPanel({
   me,
   onClose,
   onChanged,
-  onDeleted,
+  onGone,
 }: {
   groupId: string;
   me: string | null;
   onClose: () => void;
   /** Lo que pasa en la lista del chat: alguien entró o salió. */
   onChanged: () => void;
-  /** El grupo ha dejado de existir: hay que quitarlo de la lista. */
-  onDeleted: () => void;
+  /** El grupo ya no es tuyo —lo has dejado o lo has borrado—: hay que
+      quitarlo de la lista y dejar de tenerlo abierto. */
+  onGone: () => void;
 }) {
   const [group, setGroup] = useState<Group | null>(null);
   const [friends, setFriends] = useState<Pilot[] | null>(null);
@@ -145,7 +146,16 @@ export function GroupPanel({
   const remove = (userId: string) =>
     run(`rm:${groupId}:${userId}`, () => removeGroupMember(groupId, userId));
 
-  const leave = () => me && run(`leave:${groupId}`, () => removeGroupMember(groupId, me));
+  /* Salir es, para quien sale, lo mismo que borrarlo: el grupo deja de
+     estar en su lista. Por eso avisa igual que `destroy`; sin esto el
+     chat seguía con el grupo elegido y en el móvil se quedaba en «NO
+     CONVERSATION OPEN» sin forma de volver a la lista. */
+  const leave = () =>
+    me &&
+    run(`leave:${groupId}`, async () => {
+      await removeGroupMember(groupId, me);
+      onGone();
+    });
 
   const add = (userId: string) =>
     run(`add:${groupId}:${userId}`, () => addGroupMember(groupId, userId));
@@ -153,7 +163,7 @@ export function GroupPanel({
   const destroy = () =>
     run(`del:${groupId}`, async () => {
       await deleteGroup(groupId);
-      onDeleted();
+      onGone();
     });
 
   return (
