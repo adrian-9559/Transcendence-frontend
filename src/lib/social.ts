@@ -1,4 +1,4 @@
-import { ApiError, apiBase, bearer, call, jsonBearer } from "@/lib/api-client";
+import { ApiError, apiBase, bearer, call, jsonBearer, publicApiBase } from "@/lib/api-client";
 import type { WireGroup, WireMessage, WireUser } from "@/lib/social-wire";
 
 /**
@@ -358,7 +358,9 @@ export async function apiGroupHistory(
  * `/api/chat/token`, que es la ruta que ya está abriendo la cookie.
  */
 export function chatSocketUrl(): string {
-  const base = apiBase();
+  /* La URL pública (la del navegador), no la interna de servidor:
+     en Docker el socket lo abre el navegador contra localhost:3000. */
+  const base = publicApiBase();
 
   return `${base.replace(/^http/i, (scheme) => (scheme === "https" ? "wss" : "ws"))}/api/chat`;
 }

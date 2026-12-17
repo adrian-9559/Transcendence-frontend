@@ -1,6 +1,6 @@
 import { fail, ok } from "@/lib/bridge";
 import { tokenOrNull } from "@/lib/route-guard";
-import { apiBase } from "@/lib/api-client";
+import { publicApiBase } from "@/lib/api-client";
 
 /**
  * `GET /api/race/token` — el access token para el WebSocket de la
@@ -32,9 +32,9 @@ import { apiBase } from "@/lib/api-client";
  */
 export const dynamic = "force-dynamic";
 
-/** `ws://` / `wss://` del backend para `/api/race`. */
+/** `ws://` / `wss://` del backend para `/api/race` (URL pública: la abre el navegador). */
 function raceSocketUrl(): string {
-  return `${apiBase().replace(
+  return `${publicApiBase().replace(
     /^http/i,
     (scheme) => (scheme === "https" ? "wss" : "ws"),
   )}/api/race`;
@@ -50,7 +50,7 @@ export async function GET(): Promise<Response> {
 
     return ok({ token: accessToken, url });
   } catch {
-    /* `apiBase` falla cuando `NEXT_PUBLIC_API_URL` no está puesta:
+    /* falla cuando `NEXT_PUBLIC_API_URL` no está puesta:
        es un problema de despliegue, no de quien está en la pantalla. */
     return fail(500, "The race is not configured");
   }

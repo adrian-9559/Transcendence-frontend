@@ -46,7 +46,7 @@ const PAGE = 50;
 const modes: { id: LeaderboardMode; label: string }[] = [
   { id: "all", label: "ALL" },
   { id: "landing", label: "LANDING" },
-  { id: "race", label: "RACE" },
+  { id: "race", label: "MULTIPLAYER" },
 ];
 
 const periods: { id: LeaderboardPeriod; label: string }[] = [
@@ -166,13 +166,14 @@ export function Leaderboard() {
      apunta a nada en un ranking recalculado. */
   const reset = () => setOffset(0);
 
-  /* El invitado solo elige PERIOD. Sus partidas (del navegador) solo
-     traen puntos, así que se compara por HIGH SCORE en todos los modos; y
-     sin cuenta no hay amigos. Lo que se pide al backend es esto, no lo
-     que se quedó elegido en los selectores ocultos. */
+  /* El invitado elige MODE y PERIOD. Su métrica queda fijada en HIGH
+     SCORE (sus partidas del navegador solo traen puntos) y el ámbito
+     en ALL PILOTS (sin cuenta no hay amigos). Lo que se pide al
+     backend es esto, no lo que se quedó elegido en los selectores
+     ocultos de métrica/ámbito. */
   const guest = !isSignedIn;
   const shownMetric: LeaderboardMetric = guest ? "bestScore" : metric;
-  const shownMode: LeaderboardMode = guest ? "all" : mode;
+  const shownMode: LeaderboardMode = mode;
   const shownScope: LeaderboardScope = guest ? "all" : scope;
 
   /* Un intento más cambia la clave y vuelve a disparar la petición:
@@ -248,9 +249,9 @@ export function Leaderboard() {
   const guestRaw = useSyncExternalStore(noSubscribe, readGuestMatchesRaw, noGuestMatches);
   const guestRun = useMemo(() => {
     if (!guest) return null;
-    const totals = guestBest(parseGuestMatches(guestRaw), period);
+    const totals = guestBest(parseGuestMatches(guestRaw), period, shownMode);
     return totals.matchesPlayed > 0 ? totals : null;
-  }, [guest, guestRaw, period]);
+  }, [guest, guestRaw, period, shownMode]);
 
   /* `me` es tu posición en el ranking COMPLETO y la página es solo una
      ventana: si tu fila no cae aquí, se añade al final la tuya con la
@@ -321,28 +322,26 @@ export function Leaderboard() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        {guest ? null : (
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Game mode">
-            {modes.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setMode(item.id);
-                  reset();
-                }}
-                aria-pressed={mode === item.id}
-                className={`hud cursor-pointer border px-3 py-1.5 transition-colors ${
-                  mode === item.id
-                    ? "border-neon bg-neon text-void"
-                    : "border-vector-line text-vector-dim hover:text-neon"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Game mode">
+          {modes.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setMode(item.id);
+                reset();
+              }}
+              aria-pressed={mode === item.id}
+              className={`hud cursor-pointer border px-3 py-1.5 transition-colors ${
+                mode === item.id
+                  ? "border-neon bg-neon text-void"
+                  : "border-vector-line text-vector-dim hover:text-neon"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
         <span className="ml-auto hud text-vector-mid" aria-live="polite">
           {String(total).padStart(2, "0")} PILOTS
         </span>

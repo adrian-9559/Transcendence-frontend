@@ -1,4 +1,4 @@
-import type { LeaderboardPeriod } from "@/lib/leaderboard";
+import type { LeaderboardMode, LeaderboardPeriod } from "@/lib/leaderboard";
 
 /**
  * Las partidas del invitado (PLAY AS GUEST), guardadas en el navegador.
@@ -92,17 +92,31 @@ export function recordGuestMatch(match: GuestMatch): void {
 
 /**
  * Mejor puntuación en una sola partida y partidas del invitado en el
- * periodo, igual que la métrica `bestScore` del backend (un choque
- * cuenta como partida con 0 puntos).
+ * periodo y el modo elegidos, igual que la métrica `bestScore` del
+ * backend (un choque cuenta como partida con 0 puntos). El modo del
+ * ranking (`landing`/`race`) se traduce a los ids de tarjeta que
+ * guarda Unity (`endless`/`time-attack`); se aceptan también los
+ * ids del backend por si cambia el origen del registro.
  */
 export function guestBest(
   matches: GuestMatch[],
   period: LeaderboardPeriod,
+  mode: LeaderboardMode = "all",
   now: number = Date.now(),
 ): { value: number; matchesPlayed: number } {
   const window = PERIOD_WINDOWS_MS[period];
+  const inMode =
+    mode === "all"
+      ? matches
+      : matches.filter((match) =>
+          mode === "landing"
+            ? match.mode === "endless" || match.mode === "landing"
+            : match.mode === "time-attack" || match.mode === "race",
+        );
   const inPeriod =
-    window === null ? matches : matches.filter((match) => match.at >= now - window);
+    window === null
+      ? inMode
+      : inMode.filter((match) => match.at >= now - window);
 
   return {
     value: inPeriod.reduce((best, match) => Math.max(best, match.points), 0),

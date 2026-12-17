@@ -35,12 +35,37 @@ export class ApiError extends Error {
 }
 
 /**
- * Falla pronto y en claro si `NEXT_PUBLIC_API_URL` no está puesta. Sin esto el
- * primer login fallaría con un `fetch` de `undefined/undefined`, que no
- * dice ni qué variable falta ni dónde mirar.
+ * Base pública del backend, la del navegador: solo para derivar URLs
+ * de WebSocket que el navegador debe poder resolver. En Docker NO
+ * sirve para llamar al backend desde el servidor (allí `localhost`
+ * es el propio contenedor frontend): para eso está `apiBase`.
+ */
+export function publicApiBase(): string {
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+  if (!url) {
+    throw new ApiError(
+      500,
+      "NEXT_PUBLIC_API_URL_MISSING",
+      "NEXT_PUBLIC_API_URL is not set — the browser cannot reach the backend",
+    );
+  }
+
+  return url.replace(/\/+$/, "");
+}
+
+/**
+ * Falla pronto y en claro si no hay URL de backend alcanzable desde
+ * el servidor. En Docker/compose se fija `BACKEND_API_URL` a la red
+ * interna (`http://backend:3000`); fuera de Docker se reutiliza la
+ * pública, que en dev y en Vercel también es alcanzable por el
+ * servidor. Sin esto el primer login fallaría con un
+ * `fetch` de `undefined/undefined`.
  */
 export function apiBase(): string {
-  const url = process.env.NEXT_PUBLIC_API_URL?.trim();
+  const url =
+    process.env.BACKEND_API_URL?.trim() ||
+    process.env.NEXT_PUBLIC_API_URL?.trim();
 
   if (!url) {
     throw new ApiError(
