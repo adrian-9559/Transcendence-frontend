@@ -425,9 +425,9 @@ terreno **infinito a lo ancho**, trozo a trozo:
    trozo en gris oscuro que se apaga hacia abajo (`surfaceTopColor` →
    `surfaceMidColor` al 40 % → `surfaceDeepColor` a
    `surfaceGradientDepth` unidades bajo la superficie), con manchas
-   suaves y grano fino. Dentro lleva **cráteres** achatados (sombra
-   arriba, borde de abajo iluminado; `craterDensity` por unidad) y,
-   detrás del borde, una **sierra lejana** sin colisión
+   suaves y grano fino, sin cráteres dibujados (en 2D los cráteres y
+   montañas los hace la silueta). Detrás del borde va una **sierra
+   lejana** sin colisión
    (`drawFarRidge`, `RidgeHeightAt`). Todo es función pura de `x`
    mundial, así que los trozos empalman sin costura. Va en
    `sortingOrder = -1`, detrás de las plataformas; la silueta clara es

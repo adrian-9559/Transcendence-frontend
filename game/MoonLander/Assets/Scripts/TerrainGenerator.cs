@@ -62,8 +62,6 @@ public class TerrainGenerator : MonoBehaviour
     [SerializeField] private Color surfaceDeepColor = new Color(0.043f, 0.047f, 0.051f, 1f);
     [Tooltip("Profundidad (unidades) a la que el suelo llega al color del fondo.")]
     [SerializeField] private float surfaceGradientDepth = 3.2f;
-    [Tooltip("Probabilidad de cráter en cada tramo de 1 unidad (0 = sin cráteres).")]
-    [SerializeField, Range(0f, 1f)] private float craterDensity = 0.7f;
     [Tooltip("Sierra lejana detrás del suelo (sin colisión).")]
     [SerializeField] private bool drawFarRidge = true;
     [SerializeField] private Color ridgeTopColor = new Color(0.086f, 0.098f, 0.106f, 1f);
@@ -1110,110 +1108,6 @@ public class TerrainGenerator : MonoBehaviour
             }
         }
 
-        // Cráteres (solo visuales): hoyos achatados DENTRO del suelo, con
-        // sombra en la parte de arriba y el borde de abajo iluminado, para
-        // que se lean como agujeros. Son función pura de x mundial (celdas
-        // globales de 1u), así que dos trozos vecinos pintan el mismo
-        // cráter en la costura. No tocan la silueta ni las colisiones.
-        if (craterDensity > 0f)
-        {
-            const float craterCell = 1f;
-            const float craterReach = 0.9f; // radio horizontal máximo + margen
-            float pxWorld = Mathf.Min(dxWorld, rowH);
-            int cellMin = Mathf.FloorToInt((xMin - craterReach) / craterCell);
-            int cellMax = Mathf.FloorToInt((xMax + craterReach) / craterCell);
-            for (int cell = cellMin; cell <= cellMax; cell++)
-            {
-                uint h1 = Hash((uint)cell, 0xC0FFEEu, (uint)generationSeed);
-                if ((h1 & 0xFFu) / 255f >= craterDensity) continue;
-                uint h2 = Hash((uint)cell, 0x5EEDu, (uint)generationSeed);
-                float f1 = ((h1 >> 8) & 0xFFFFu) / 65535f;
-                float f2 = (h2 & 0xFFFFu) / 65535f;
-                float f3 = ((h2 >> 16) & 0xFFFFu) / 65535f;
-                float f4 = ((h1 >> 24) & 0xFFu) / 255f;
-
-                float ccx = cell * craterCell + f1 * craterCell;
-                float depth = 0.3f + f2 * 1.9f;
-                // Más hondos, más grandes (la perspectiva del diseño).
-                float crx = (0.2f + f3 * 0.45f) * (0.7f + 0.5f * Mathf.Min(1f, depth / 2.2f));
-                float cry = crx * (0.26f + f4 * 0.08f);
-                float surfaceAtC = HeightAt(ccx);
-                float ccy = surfaceAtC - depth;
-
-                // Entero bajo la superficie, también en sus extremos.
-                float clear = cry + 0.08f;
-                if (surfaceAtC - ccy < clear || HeightAt(ccx - crx) - ccy < clear || HeightAt(ccx + crx) - ccy < clear)
-                    continue;
-                // Sin pisar el número (2X, 5X…) que va bajo cada base. Las
-                // bases quedan lejos del borde del trozo, así que el trozo
-                // vecino nunca pinta la mitad de un cráter que aquí se salta.
-                bool underLabel = false;
-                foreach (PadData pad in data.pads)
-                {
-                    if (depth < 0.9f && ccx + crx > pad.x0 - 0.3f && ccx - crx < pad.x1 + 0.3f)
-                        underLabel = true;
-                }
-                if (underLabel) continue;
-
-                int ix0 = Mathf.Max(0, Mathf.FloorToInt((ccx - crx - 0.1f - xMin) / dxWorld));
-                int ix1 = Mathf.Min(width - 1, Mathf.CeilToInt((ccx + crx + 0.1f - xMin) / dxWorld));
-                int iy0 = Mathf.Max(0, Mathf.FloorToInt((ccy - cry - 0.1f - yBottom) / rowH));
-                int iy1 = Mathf.Min(height - 1, Mathf.CeilToInt((ccy + cry + 0.1f - yBottom) / rowH));
-                if (ix0 > ix1 || iy0 > iy1) continue;
-
-                // Centro de la sombra: arriba a la izquierda del hoyo.
-                float pitX = ccx - 0.16f * crx;
-                float pitY = ccy + 0.24f * cry;
-                // Arco de sombra: elipse un poco menor y más alta.
-                float shY = ccy + 0.3f * cry;
-                float shRx = 0.9f * crx;
-                float shRy = 0.9f * cry;
-
-                for (int ix = ix0; ix <= ix1; ix++)
-                {
-                    float wx = xMin + (ix + 0.5f) * dxWorld;
-                    for (int iy = iy0; iy <= iy1; iy++)
-                    {
-                        int p = iy * width + ix;
-                        Color c = pixels[p];
-                        if (c.a <= 0f) continue;
-                        float wy = yBottom + iy * rowH;
-
-                        // Hoyo: degradado radial oscuro recortado a la elipse.
-                        float rimPx = EllipseDistance(wx - ccx, wy - ccy, crx, cry) / pxWorld;
-                        float inside = Mathf.Clamp01(0.5f - rimPx);
-                        float darken = 0f;
-                        if (inside > 0f)
-                        {
-                            float gx = (wx - pitX) / (1.4f * crx);
-                            float gy = (wy - pitY) / (1.4f * cry);
-                            float g = Mathf.Sqrt(gx * gx + gy * gy);
-                            float pit = g < 0.75f
-                                ? Mathf.Lerp(0.55f, 0.25f, g / 0.75f)
-                                : Mathf.Lerp(0.25f, 0f, (g - 0.75f) / 0.25f);
-                            darken = pit * inside;
-                        }
-
-                        // Borde de abajo iluminado (1 px, blanco al 12 %).
-                        float lit = Mathf.Clamp01(1f - Mathf.Abs(rimPx))
-                                  * Mathf.Clamp01((ccy - wy) / pxWorld + 0.5f);
-                        // Sombra arriba (1.2 px, negro al 35 %).
-                        float shPx = EllipseDistance(wx - ccx, wy - shY, shRx, shRy) / pxWorld;
-                        float shade = Mathf.Clamp01(1.1f - Mathf.Abs(shPx))
-                                    * Mathf.Clamp01((wy - shY) / pxWorld + 0.5f);
-
-                        float k = (1f - darken) * (1f - 0.35f * shade);
-                        Color o = new Color(c.r * k, c.g * k, c.b * k, c.a);
-                        float w = 0.12f * lit;
-                        o.r += (1f - o.r) * w;
-                        o.g += (1f - o.g) * w;
-                        o.b += (1f - o.b) * w;
-                        pixels[p] = o;
-                    }
-                }
-            }
-        }
-
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, true);
         tex.name = "Generated_LunarSurfaceTexture_" + data.index;
         // Trilinear + mipmaps + anisotrópico alto: ni pixelado de cerca
@@ -1246,21 +1140,6 @@ public class TerrainGenerator : MonoBehaviour
                 return true;
         }
         return false;
-    }
-
-    // Distancia aproximada (unidades de mundo, con signo: negativa
-    // dentro) del punto (dx, dy), relativo al centro, al borde de una
-    // elipse de radios rx y ry. Basta para dibujar líneas de ~1 px.
-    private static float EllipseDistance(float dx, float dy, float rx, float ry)
-    {
-        float ex = dx / rx;
-        float ey = dy / ry;
-        float q = Mathf.Sqrt(ex * ex + ey * ey);
-        if (q < 1e-4f) return -Mathf.Min(rx, ry);
-        float gx = ex / rx;
-        float gy = ey / ry;
-        float grad = Mathf.Sqrt(gx * gx + gy * gy) / q;
-        return (q - 1f) / Mathf.Max(grad, 1e-4f);
     }
 
     // Altura de la sierra lejana en x: el relieve suavizado (media de
