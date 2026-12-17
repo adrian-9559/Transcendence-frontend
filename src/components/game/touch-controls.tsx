@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TouchLayout } from "@/lib/game-controls";
 
 /* ══ controles táctiles del módulo ════════════════════════════
    Para jugar en móvil, donde no hay teclado físico. Dos
-   distribuciones a elegir en OPTIONS:
+   distribuciones a elegir en CONTROLS (pausa o /settings):
 
-   - `buttons`: ◀ ▶ a la izquierda y THRUST grande a la derecha.
+   - `buttons`: girar ↺ ↻ a la izquierda y THRUST grande a la
+     derecha. Los de giro llevan flechas curvas, no ◀ ▶: giran la
+     nave, no la mueven de lado.
    - `stick`: joystick virtual a la izquierda (eje X = giro) y
      botón THRUST a la derecha.
 
@@ -20,8 +23,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
    se suelta todo sin mandar nada: así no queda un empuje pegado si
    se pausa con el dedo puesto. */
 
-export type TouchLayout = "buttons" | "stick";
-
 type TouchAction = "left" | "right" | "thrust";
 
 type TouchControlsProps = {
@@ -31,11 +32,11 @@ type TouchControlsProps = {
 };
 
 const BTN =
-  "pointer-events-auto flex h-20 w-20 cursor-pointer touch-none items-center justify-center rounded-full border-2 border-neon bg-void/70 text-2xl text-neon select-none active:bg-neon active:text-void sm:h-24 sm:w-24";
-
-const BTN_LABEL: React.CSSProperties = {
-  fontFamily: "var(--font-pixel)",
-};
+  "pointer-events-auto flex cursor-pointer touch-none items-center justify-center rounded-full border-2 border-neon bg-void/70 text-neon select-none active:bg-neon active:text-void";
+/* Giro 72 px (88 en pantallas anchas) y empuje 88 (104): de sobra
+   para el pulgar (Apple pide 44) sin tapar tanto el suelo. */
+const BTN_SMALL = "h-18 w-18 sm:h-22 sm:w-22";
+const BTN_BIG = "h-22 w-22 sm:h-26 sm:w-26";
 
 export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
   /* Lo que Unity cree que está pulsado. Mandar solo cambios evita
@@ -46,14 +47,9 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
     thrust: false,
   });
   const sendRef = useRef(send);
-  /* El espejo de `send` va en un effect y no en el render: el
-     callback de los controles vive en un closure viejo y necesita el
-     `send` actual, pero escribir refs durante el render es lo que
-     prohíbe `react-hooks/refs`. Los eventos llegan después de los
-     effects, así que nunca hay un frame con el closure viejo. */
   useEffect(() => {
     sendRef.current = send;
-  });
+  }, [send]);
 
   const setPressed = useCallback((action: TouchAction, pressed: boolean) => {
     if (pressedRef.current[action] === pressed) return;
@@ -86,24 +82,64 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
       ) : (
         <div className="flex gap-3">
           <HoldButton
-            label="◀"
+            label={<TurnArrow />}
             aria="Girar a la izquierda"
             onChange={(pressed) => setPressed("left", pressed)}
           />
           <HoldButton
-            label="▶"
+            label={<TurnArrow mirrored />}
             aria="Girar a la derecha"
             onChange={(pressed) => setPressed("right", pressed)}
           />
         </div>
       )}
       <HoldButton
-        label="▲"
+        label={<ThrustArrow />}
         aria="Empujar motor"
         big
         onChange={(pressed) => setPressed("thrust", pressed)}
       />
     </div>
+  );
+}
+
+/**
+ * Flecha curva de giro (↺). Dibujada en SVG porque la fuente pixel no
+ * trae ↺ ↻. `mirrored` la voltea para el giro a la derecha (↻). Usa
+ * `currentColor`: al pulsar se invierte con el botón. La caja del
+ * dibujo (flecha y punta) está centrada en el viewBox, así la flecha
+ * queda en el centro del círculo y la volteada también.
+ */
+function TurnArrow({ mirrored }: { mirrored?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      className={`h-10 w-10 sm:h-12 sm:w-12 ${mirrored ? "-scale-x-100" : ""}`}
+    >
+      <path
+        d="M21.5 12.7 A8.5 8.5 0 0 0 5.5 12.7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <polygon points="4,16.9 2.5,11.6 8.5,13.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Triángulo de empuje (▲) en SVG en vez del carácter: el carácter se
+ * colocaba según la fuente y no quedaba en el centro del círculo.
+ * Bajado un poco respecto a su caja para que se vea centrado (el peso
+ * de un triángulo está en la base).
+ */
+function ThrustArrow() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="h-9 w-9 sm:h-10 sm:w-10">
+      <polygon points="12,6.5 19.5,18.5 4.5,18.5" fill="currentColor" />
+    </svg>
   );
 }
 
@@ -114,7 +150,7 @@ function HoldButton({
   big,
   onChange,
 }: {
-  label: string;
+  label: React.ReactNode;
   aria: string;
   big?: boolean;
   onChange: (pressed: boolean) => void;
@@ -123,8 +159,7 @@ function HoldButton({
     <button
       type="button"
       aria-label={aria}
-      style={BTN_LABEL}
-      className={big ? `${BTN} h-24 w-24 sm:h-28 sm:w-28` : BTN}
+      className={`${BTN} ${big ? BTN_BIG : BTN_SMALL}`}
       onPointerDown={(event) => {
         event.preventDefault();
         try {

@@ -253,7 +253,7 @@ public class APIManager : MonoBehaviour
 
     /**
      * `event.code` del navegador → control de Input System. La lista
-     * tiene que coincidir con `SUPPORTED_CODES` en unity-game.tsx.
+     * tiene que coincidir con `SUPPORTED_CODES` en src/lib/game-controls.ts.
      */
     private static KeyControl ControlFor(Keyboard keyboard, string code)
     {

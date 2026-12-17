@@ -4,6 +4,8 @@ import { themes } from "@/data/themes";
 import { useSettings, type SettingsSync } from "@/components/settings/settings-provider";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DeleteAccountButton } from "@/components/settings/delete-account-button";
+import { ControlsPanel } from "@/components/game/controls-panel";
+import { useGameControls } from "@/lib/game-controls";
 
 function Section({
   title,
@@ -88,6 +90,13 @@ function MotionToggle() {
   );
 }
 
+/* Los mismos controles que el menú de pausa del juego (CONTROLS):
+   se guardan en este navegador y el juego los lee al arrancar. */
+function GameControlsSection() {
+  const controls = useGameControls();
+  return <ControlsPanel controls={controls} />;
+}
+
 /**
  * Dónde se guarda lo que hay en pantalla ahora mismo.
  *
@@ -117,6 +126,10 @@ export function SettingsPanel() {
 
       <Section title="MOVIMIENTO" hint="ACCESIBILIDAD">
         <MotionToggle />
+      </Section>
+
+      <Section title="CONTROLS" hint="THIS DEVICE">
+        <GameControlsSection />
       </Section>
 
       {status === "authenticated" && (

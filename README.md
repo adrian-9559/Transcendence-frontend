@@ -45,11 +45,13 @@ directo a `/game`.
 ![Login: formulario de entrada y alta](docs/img/02-signin.png)
 
 Entrada y alta en la misma pantalla (Server Actions `signInAction` /
-`registerAction`). Primero se elige cómo entrar: **SIGN IN WITH
-EMAIL**, Google (si hay `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) o **PLAY AS
-GUEST**. El formulario de email (usuario o correo + contraseña, ojo
-para verla) se abre en la misma caja, con BACK para volver; REGISTER
-abre el de alta. El `?next=` guarda a dónde volver tras entrar.
+`registerAction`), por pasos: primero solo **USER OR EMAIL** y
+**CONTINUE**, que pregunta al backend si hay cuenta (`POST
+/api/auth/lookup`). Con cuenta se despliega la contraseña (**SIGN
+IN**); sin cuenta y con un correo, el alta entera (nombre, contraseña y
+confirmación, **CREATE ACCOUNT**) y se pliegan Google y **PLAY AS
+GUEST**, que debajo del OR son dos botones. Cambiar el correo vuelve al
+primer paso. Tras un error no se borra lo escrito. El `?next=` guarda a dónde volver tras entrar.
 
 > **Si el backend está dormido** (plan gratuito de Render: se apaga a
 > los 15 min sin tráfico), el primer intento lo despierta y tarda hasta
@@ -83,10 +85,10 @@ volver a los modos; en su esquina, el botón de **pantalla completa**,
 como un reproductor de vídeo (también con `F`); debajo, los
 **controles**: qué tecla hace cada cosa, con las teclas que tenga
 puestas el jugador (en táctil no salen: están los botones de la
-pantalla). La pausa es `Esc` y trae **CONTROLS**: rebind de teclas y
-**controles táctiles** (botones ◀ ▶ ▲ o joystick + empuje:
-`AUTO / ON / OFF` y `BUTTONS / STICK`); en pantalla completa trae
-también EXIT TO MENU. Es la pantalla completa del navegador; donde no
+pantalla). La pausa es `Esc` (o el botón ⏸ de arriba a la derecha) y trae
+**RESUME**, **EXIT TO MENU** y **CONTROLS**: rebind de teclas y
+**controles táctiles** (botones de giro ↺ ↻ y empuje ▲ o joystick + empuje:
+salen solos en móvil y tablet; se elige `BUTTONS / STICK`). Es la pantalla completa del navegador; donde no
 existe (Safari de iPhone) el juego ocupa la ventana entera.
 
 Mientras la partida está en pantalla, la web apaga la selección de
@@ -95,13 +97,12 @@ seleccionan indicadores ni el modal de resultado (y el menú de
 mantener pulsado de iOS y el destello al tocar también; los campos de
 texto, como el chat, siguen seleccionando con normalidad).
 
-Abajo, el **panel de instrumentos analógicos**: artificial horizon de
-orientación, altitud, caída y lateral (con zona roja en sus límites) y
-combustible, con placas grabadas bajo cada reloj. Los pintan los datos
-que Unity emite a ~12 Hz, así que siguen el color de tema elegido —
-y en móvil son la lectura principal (Unity esconde sus textos).
-
-![Panel de instrumentos analógicos](docs/img/12-instruments.png)
+Arriba, los **indicadores**: velocidad de bajada (DESCENT), lateral
+(SIDEWAYS), altura (ALTITUDE) y combustible (FUEL), en cajas alineadas
+con los botones de pausa y pantalla completa. Solo se pone en rojo lo
+que pasa del límite de aterrizaje y el combustible cuando queda poco.
+Los pintan los datos que Unity emite a ~12 Hz (Unity esconde sus
+textos).
 
 ![Modal de fin de partida estilo app](docs/img/11-result.png)
 
@@ -128,13 +129,33 @@ contesta. Umbrales recalibrados a la escala real del juego el
 ![Perfil: piloto, nivel y logros recientes](docs/img/05-profile.png)
 
 Nombre, avatar (forma + ojos), nivel (lo calcula el backend desde el
-`totalScore`), logros recientes y edición de perfil. El avatar también
-se usa en el ranking y el chat, y el del header lleva el color propio
-del perfil (blanco en el tema MONO).
+`totalScore`, la suma de todas tus partidas: es tu experiencia), logros
+y edición de perfil. Los logros salen en la misma cuadrícula que
+`/achievements` (dos filas: 3×2 en ordenador, 2×2 en tablet, 2 en el móvil; VIEW ALL arriba a la derecha):
+primero los últimos desbloqueados y, en los huecos, los bloqueados que
+tienes más cerca de conseguir, apagados. El avatar también se usa en el ranking y
+el chat, y el del header lleva el color propio del perfil (blanco en
+el tema MONO).
+
+Debajo de la ficha va **MATCHES**, tu historial: arriba tu HIGH SCORE
+(la mejor partida) y cuántas has jugado; debajo las 5 últimas con
+fecha, cómo acabó (LANDED / HARD / CRASH; un choque da 0 puntos),
+tiempo y puntos, la mejor con un recuadro. Siempre ocupa lo mismo, así
+que los logros no bajan por muchas partidas que tengas. VIEW ALL lleva
+a `/matches`, una página aparte como `/achievements`: una barra con
+HIGH SCORE · PLAYED · LANDED y debajo el historial entero en páginas de
+15 con PREV / NEXT. `/matches` y `/achievements` cuelgan del perfil:
+el menú marca YOU y la flecha a la izquierda del título vuelve (en el móvil,
+el botón del avatar de arriba). Lo lee de
+`GET /api/matches` (`src/components/profile/match-history.tsx`).
 
 ### Ranking (`/leaderboard`)
 
 ![Ranking global con filtros](docs/img/06-leaderboard.png)
+
+Ordena por **HIGH SCORE**: la mejor puntuación de cada piloto en una
+sola partida (no la suma de todas). Los invitados también se comparan
+así, con su mejor partida de la pestaña.
 
 Tabla con filtros de modo (`ALL / LANDING / RACE`), métrica, periodo
 (`ALL TIME / 24H / WEEK / MONTH`) y ámbito (`ALL PILOTS / FRIENDS`).
@@ -152,6 +173,9 @@ ACID` en `src/data/themes.ts`): cambian la variable `--color-neon` de
 toda la web **y** el modal de resultado del juego. Se guardan en la
 cuenta si hay sesión (`sync: ACCOUNT`) o en local si no. Más
 accesibilidad (`REDUCIR MOVIMIENTO`), borrado de cuenta y reset.
+**CONTROLS** es el mismo panel que el menú de pausa del juego (botón ⏸
+arriba a la derecha, o ESC): controles táctiles y teclas, guardados en
+este navegador.
 
 ### Social (`/friends`, `/chat`)
 
@@ -220,7 +244,7 @@ public/unity/moonlander/Build/ ← build servida por la web (versionada)
 | --- | --- | --- |
 | `/`, `/signin`, `/forgot-password`, `/reset-password`, `/privacy`, `/terms` | no | se ven |
 | `/game` | **sí** | `→ /signin?next=/game` (proxy + provider) |
-| `/profile`, `/chat`, `/friends`, `/achievements`, `/settings`, `/leaderboard` | sí | `→ /signin?next=<ruta>` |
+| `/profile`, `/chat`, `/friends`, `/achievements`, `/matches`, `/settings`, `/leaderboard` | sí | `→ /signin?next=<ruta>` |
 
 Dos capas, mismo fichero de rutas en dos sitios (hay que mantenerlas en
 sincronía si se añade una ruta privada):

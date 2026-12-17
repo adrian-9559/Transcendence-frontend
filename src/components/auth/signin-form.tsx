@@ -1,9 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff, type LucideIcon } from "lucide-react";
-import { registerAction, signInAction, type SignInState } from "@/app/actions/auth";
+import {
+  lookupAccountAction,
+  registerAction,
+  signInAction,
+  type SignInState,
+} from "@/app/actions/auth";
 import { GoogleSignInButton } from "@/components/auth/google-signin-button";
 import { EMAIL_MAX_LENGTH } from "@/lib/input-validation";
 import {
@@ -30,11 +35,13 @@ import {
  * problema, y el inevitable síntoma de esa clase de error es un
  * registro arreglado que sigue fallando al entrar.
  *
- * La pantalla va en dos pasos para enseñar poco texto de entrada:
- * primero se elige cómo entrar (EMAIL, Google o invitado) y el
- * formulario de email se abre en la misma caja, con BACK para volver.
- * Las dos vistas están siempre montadas (`View`), como los campos del
- * alta, para no perder lo que el navegador autocompletó.
+ * Va por pasos, como los logins de Google o Apple: primero solo se
+ * pide el correo (o el nombre) y CONTINUE pregunta al backend si hay
+ * cuenta (`lookupAccountAction`). Con cuenta, se despliega la
+ * contraseña y el botón pasa a SIGN IN. Sin cuenta y con un correo, se
+ * despliega el alta entera (nombre, contraseña y confirmación) y se
+ * pliegan Google y PLAY AS GUEST, que ahí ya no pintan nada. Cambiar
+ * el correo vuelve al primer paso. Todo en la misma caja (`Slide`).
  *
  * La página que lo contiene es un Server Component y le pasa `next`
  * desde la query string. Leerla aquí con `useSearchParams` obligaría a
@@ -69,8 +76,11 @@ const primaryClass =
 const linkClass =
   "hud cursor-pointer text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline disabled:cursor-not-allowed disabled:opacity-50";
 
-/** Qué enseña la caja: elegir cómo entrar, o el formulario de email. */
-type Step = "choose" | "signin" | "register";
+/**
+ * En qué paso está la caja: escribir el correo, poner la contraseña de
+ * una cuenta que existe, o crear la cuenta.
+ */
+type Step = "identify" | "password" | "register";
 
 /**
  * El contenedor con el que se abre y se cierra un bloque de campos del
@@ -87,41 +97,12 @@ type Step = "choose" | "signin" | "register";
 function Slide({ open, children }: { open: boolean; children: ReactNode }) {
   return (
     <div
-      className={`grid transition-[grid-template-rows] duration-500 ease-out ${
-        open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-      }`}
-    >
-      <div className="overflow-hidden">
-        <div
-          className={`transition-all duration-500 ease-out ${
-            open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-          }`}
-        >
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Una de las dos vistas de la caja (elegir / formulario). Se abre y se
- * cierra como `Slide`, pero además:
- *
- *   - `inert` cuando está cerrada: lo plegado no se puede enfocar ni
- *     pulsar, ni con el teclado ni con un lector de pantalla.
- *   - el recorte llega hasta el borde de la caja (su padding): si no,
- *     el brillo de los botones sale cortado por los lados.
- */
-function View({ open, children }: { open: boolean; children: ReactNode }) {
-  return (
-    <div
       inert={!open}
       className={`grid transition-[grid-template-rows] duration-500 ease-out ${
         open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
       }`}
     >
-      <div className="-mx-6 overflow-hidden px-6 sm:-mx-8 sm:px-8">
+      <div className="overflow-hidden">
         <div
           className={`transition-all duration-500 ease-out ${
             open ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
@@ -188,8 +169,13 @@ function RevealToggle({
 }
 
 export function SignInForm({ next }: { next: string }) {
-  const [step, setStep] = useState<Step>("choose");
+  const [step, setStep] = useState<Step>("identify");
   const register = step === "register";
+  const identifying = step === "identify";
+  /* Mientras se pregunta al backend si hay cuenta, y lo que haya
+     fallado al preguntar (servidor dormido, límite de intentos…). */
+  const [checking, setChecking] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const [showPasswordIssues, setShowPasswordIssues] = useState(false);
   /* Copia de la contraseña tomada solo al intentar enviar un formulario
      inválido. No se actualiza mientras se escribe, para que los avisos
@@ -199,83 +185,88 @@ export function SignInForm({ next }: { next: string }) {
      distintas, y quien escribe la primera para copiarla en la segunda
      necesita poder tapar una y ver la otra al mismo tiempo. */
   const [shown, setShown] = useState({ password: false, confirm: false });
-  /* La Action que corresponde a la pestaña activa. El hook la recibe en
-     cada render, así que cambiar de pestaña cambia la que se ejecuta;
-     el estado que dejó la anterior se queda ahí —no hay forma de
-     resetearlo—, y por eso los avisos se enseñan solo cuando
-     `state.intent` es el de la pestaña a la vista. */
+  /* Una sola Action para entrar y crear cuenta, que mira el `intent`
+     del propio formulario al enviarlo. Si se le pasa al hook la del
+     paso a la vista (`register ? registerAction : signInAction`), React
+     se queda a veces con la anterior y SIGN IN acaba mandando un alta.
+     Los avisos se enseñan solo cuando `state.intent` es el del paso a
+     la vista. */
   const [state, formAction, pending] = useActionState<SignInState, FormData>(
-    register ? registerAction : signInAction,
+    (previous, formData) =>
+      formData.get("intent") === "register"
+        ? registerAction(previous, formData)
+        : signInAction(previous, formData),
     IDLE,
   );
   const intent = register ? "register" : "signin";
-  const mine = state.intent === intent;
+  const mine = !identifying && state.intent === intent;
+  const busy = pending || checking;
   const invalidPasswordRules = showPasswordIssues
     ? PASSWORD_RULES.filter((rule) => !satisfiesRule(rule, password))
     : [];
   const passwordInvalid = register && invalidPasswordRules.length > 0;
 
-  /* Al abrir el formulario, el cursor ya está en su primer campo: quien
-     pulsa EMAIL o REGISTER va a escribir. */
-  const nameRef = useRef<HTMLInputElement>(null);
+  /* Al cambiar de paso, el cursor va al campo que toca escribir. Al
+     cargar la página NO: en el móvil sacaría el teclado sin que nadie lo
+     pida y taparía media caja. */
   const identifierRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const moved = useRef(false);
   useEffect(() => {
-    if (step === "signin") identifierRef.current?.focus({ preventScroll: true });
-    if (step === "register") nameRef.current?.focus({ preventScroll: true });
+    if (!moved.current) return;
+    const target =
+      step === "password" ? passwordRef : step === "register" ? nameRef : identifierRef;
+    target.current?.focus({ preventScroll: true });
   }, [step]);
 
+  /* La contraseña era de la cuenta de antes: al volver al primer paso se
+     borra, para que no pase escrita al alta de otro correo. */
+  const forgetPassword = () => {
+    if (passwordRef.current) passwordRef.current.value = "";
+  };
+
   const goTo = (target: Step) => {
+    if (target === "identify") forgetPassword();
+    moved.current = true;
     setStep(target);
     setShowPasswordIssues(false);
     setPassword("");
   };
 
+  /* Primer paso: ¿hay cuenta? Con cuenta, contraseña; sin cuenta y con
+     un correo, alta; sin cuenta y con un nombre no hay a dónde ir (el
+     alta necesita un correo), así que se dice. */
+  const lookUp = async (identifier: string) => {
+    setChecking(true);
+    setLookupError(null);
+    let result: Awaited<ReturnType<typeof lookupAccountAction>>;
+    try {
+      result = await lookupAccountAction(identifier);
+    } catch {
+      result = { exists: null, error: "The authentication service is unavailable" };
+    } finally {
+      setChecking(false);
+    }
+
+    if (result.error !== null) {
+      setLookupError(result.error);
+      return;
+    }
+
+    if (result.exists) goTo("password");
+    else if (identifier.includes("@")) goTo("register");
+    else setLookupError("No pilot with that name — try your email");
+  };
+
   return (
-    <div className="wire bg-void p-6 sm:p-8">
+    <div className="wire bg-void p-5 sm:p-8">
       <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
         LUNAR LANDER
       </h1>
 
-      <View open={step === "choose"}>
-        <div className="pt-8">
-          <button type="button" onClick={() => goTo("signin")} className={primaryClass}>
-            SIGN IN WITH EMAIL
-          </button>
-
-          {/* GIS pinta su propio botón y su callback no es un submit, así
-              que va fuera del `<form>`. Comparte el `next` ya saneado por
-              la página: un `?next=https://otro-sitio` tampoco cuela. */}
-          <GoogleSignInButton next={next} />
-
-          <div className="mt-6 flex items-center gap-3">
-            <span className="h-px flex-1 bg-vector-line" />
-            <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
-            <span className="h-px flex-1 bg-vector-line" />
-          </div>
-
-          <Link
-            href="/game"
-            className="hud mt-6 block w-full border border-vector-line py-3 text-center text-vector transition-colors hover:border-neon hover:text-neon"
-          >
-            PLAY AS GUEST
-          </Link>
-
-          <p className="mt-6 text-center">
-            <span className="hud text-vector-mid">NEW PILOT?</span>{" "}
-            <button
-              type="button"
-              onClick={() => goTo("register")}
-              className={`${linkClass} !text-vector`}
-            >
-              REGISTER
-            </button>
-          </p>
-        </div>
-      </View>
-
-      <View open={step !== "choose"}>
       <form
-        className="pt-2"
+        className="pt-3"
         action={formAction}
         autoComplete="on"
         onInvalidCapture={(event) => {
@@ -284,33 +275,25 @@ export function SignInForm({ next }: { next: string }) {
           setPassword(typeof submittedPassword === "string" ? submittedPassword : "");
           setShowPasswordIssues(true);
         }}
-        onSubmit={() => setShowPasswordIssues(false)}
+        /* Se envía a mano y no con `action`: en el primer paso no hay
+           nada que enviar, solo preguntar si hay cuenta; y en los demás,
+           con `action` React vaciaba el formulario tras cada envío y una
+           contraseña mal obligaba a escribir otra vez el usuario. */
+        onSubmit={(event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+
+          if (identifying) {
+            void lookUp(String(formData.get("identifier") ?? "").trim());
+            return;
+          }
+
+          setShowPasswordIssues(false);
+          startTransition(() => formAction(formData));
+        }}
       >
       <input type="hidden" name="next" value={next} />
-
-      {/* El orden es el que se lee de arriba abajo: nombre, correo,
-          contraseña y su confirmación. La confirmación va debajo de la
-          contraseña y no en un bloque aparte por encima porque es la que
-          se escribe mirando la de al lado. */}
-      <Slide open={register}>
-        {/* El backend guarda este campo como `name`; `username` era
-            el nombre del input, que no es el del contrato, y por eso
-            la Action nunca encontraba el valor. */}
-        <label className="mt-5 block space-y-2">
-          <span className="hud text-vector-dim !text-[0.7rem]">USERNAME</span>
-          <input
-            name="name"
-            type="text"
-            required={register}
-            maxLength={50}
-            autoComplete="nickname"
-            ref={nameRef}
-            tabIndex={register ? 0 : -1}
-            disabled={!register}
-            className={inputClass}
-          />
-        </label>
-      </Slide>
+      <input type="hidden" name="intent" value={intent} />
 
       <label className="mt-5 block space-y-2">
         <span className="hud text-vector-dim !text-[0.7rem]">
@@ -322,15 +305,44 @@ export function SignInForm({ next }: { next: string }) {
           name={register ? "email" : "identifier"}
           required
           type={register ? "email" : "text"}
-          maxLength={register ? EMAIL_MAX_LENGTH : 50}
+          maxLength={register ? EMAIL_MAX_LENGTH : 254}
           autoComplete={register ? "email" : "username webauthn"}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          /* Cambiar el correo es empezar otra vez: lo que se sabía de la
+             cuenta era del correo de antes. */
+          onChange={() => {
+            setLookupError(null);
+            if (!identifying) {
+              forgetPassword();
+              setStep("identify");
+            }
+          }}
           className={inputClass}
         />
       </label>
 
+      {/* El orden del alta es el que se lee de arriba abajo: correo (ya
+          escrito), nombre, contraseña y su confirmación. */}
+      <Slide open={register}>
+        {/* El backend guarda este campo como `name`. */}
+        <label className="mt-5 block space-y-2">
+          <span className="hud text-vector-dim !text-[0.7rem]">USERNAME</span>
+          <input
+            name="name"
+            type="text"
+            required={register}
+            maxLength={50}
+            autoComplete="nickname"
+            ref={nameRef}
+            disabled={!register}
+            className={inputClass}
+          />
+        </label>
+      </Slide>
+
+      <Slide open={!identifying}>
       {/* Rejilla y no fila: FORGOT? se ve al lado de PASSWORD pero va
           DESPUÉS del campo en el código, para que el tabulador pase del
           usuario a la contraseña y no se pare antes en el enlace. */}
@@ -338,15 +350,12 @@ export function SignInForm({ next }: { next: string }) {
         <label htmlFor="password" className="hud block text-vector-dim !text-[0.7rem]">
           PASSWORD
         </label>
-        {/* El `relative` y el `pr-11` son la mitad de la mitad de este
-            bloque: el input es el que se estira, el botón va encima con
-            `absolute`, y el padding extra es para que el texto no se
-            meta debajo del icono en vez de parar antes. */}
-        {/* El ojito no lleva `tabIndex` porque este campo nunca se pliega:
-            está en las dos pestañas, así que siempre es alcanzable con el
-            teclado. */}
+        {/* El `relative` y el `pr-11` son para el ojito: el input se
+            estira, el botón va encima con `absolute`, y el padding extra
+            evita que el texto se meta debajo del icono. */}
         <div className="relative col-span-2">
           <input
+            ref={passwordRef}
             id="password"
             name="password"
             /* `type` en vez de `password` fijo: es lo único que decide si
@@ -354,7 +363,10 @@ export function SignInForm({ next }: { next: string }) {
                borra el valor ni lo manda en el FormData, así que se puede
                alternar en caliente sin que la Action se entere. */
             type={shown.password ? "text" : "password"}
-            required
+            /* Plegado (primer paso) no es obligatorio: si no, el
+               navegador no dejaría pulsar CONTINUE. No va `disabled`
+               para que el gestor de contraseñas lo pueda rellenar. */
+            required={!identifying}
             maxLength={PASSWORD_MAX_LENGTH}
             /* `new-password` en el alta y `current-password` al entrar no
                es un detalle: el gestor de contraseñas no ofrece guardar
@@ -367,8 +379,7 @@ export function SignInForm({ next }: { next: string }) {
                vuelve a aplicar por si alguien salta la validación del
                navegador. Al entrar no se pone ninguno de los dos: quien ya
                tiene cuenta puede tener una contraseña de antes de que estas
-               reglas existieran, y un aviso de "falta una mayúscula" sobre
-               un campo que sí es el suyo no ayuda a entrar. */
+               reglas existieran. */
             pattern={register ? PASSWORD_PATTERN : undefined}
             minLength={register ? PASSWORD_MIN_LENGTH : undefined}
             aria-invalid={passwordInvalid}
@@ -404,6 +415,7 @@ export function SignInForm({ next }: { next: string }) {
           </ul>
         )}
       </div>
+      </Slide>
 
       <Slide open={register}>
         <div className="mt-5 space-y-2">
@@ -418,14 +430,12 @@ export function SignInForm({ next }: { next: string }) {
               required={register}
               maxLength={PASSWORD_MAX_LENGTH}
               autoComplete="new-password"
-              tabIndex={register ? 0 : -1}
               disabled={!register}
               className={`${inputClass} pr-11`}
             />
             <RevealToggle
               inputId="confirmPassword"
               shown={shown.confirm}
-              tabIndex={register ? 0 : -1}
               disabled={!register}
               onToggle={() =>
                 setShown((current) => ({ ...current, confirm: !current.confirm }))
@@ -434,6 +444,15 @@ export function SignInForm({ next }: { next: string }) {
           </div>
         </div>
       </Slide>
+
+      {identifying && lookupError && (
+        <p
+          role="alert"
+          className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
+        >
+          {lookupError}
+        </p>
+      )}
 
       {mine && state.error && (
         <p
@@ -455,39 +474,56 @@ export function SignInForm({ next }: { next: string }) {
 
       <button
         type="submit"
-        disabled={pending}
-        className={`${primaryClass} mt-7`}
+        disabled={busy}
+        className={`${primaryClass} mt-6`}
       >
-        {pending
-          ? register
-            ? "CREATING ACCOUNT…"
-            : "SIGNING IN…"
-          : register
-            ? "CREATE ACCOUNT"
-            : "SIGN IN"}
+        {checking
+          ? "CHECKING…"
+          : pending
+            ? register
+              ? "CREATING ACCOUNT…"
+              : "SIGNING IN…"
+            : identifying
+              ? "CONTINUE"
+              : register
+                ? "CREATE ACCOUNT"
+                : "SIGN IN"}
       </button>
 
-      <div className="mt-6 flex items-center justify-between">
+      {/* Volver al correo: en el alta es la única salida, porque Google
+          y el invitado se han plegado. */}
+      <Slide open={!identifying}>
         <button
           type="button"
-          disabled={pending}
-          onClick={() => goTo("choose")}
-          className={`${linkClass} inline-flex items-center gap-2`}
+          disabled={busy}
+          onClick={() => goTo("identify")}
+          className={`${linkClass} mt-5 inline-flex items-center gap-2 !text-[0.7rem]`}
         >
           <ArrowLeft size={14} strokeWidth={2} aria-hidden />
-          BACK
+          {register ? "USE ANOTHER METHOD" : "NOT YOU?"}
         </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => goTo(register ? "signin" : "register")}
-          className={linkClass}
-        >
-          {register ? "SIGN IN" : "REGISTER"}
-        </button>
-      </div>
+      </Slide>
       </form>
-      </View>
+
+      {/* Las otras dos formas de entrar. En el alta se pliegan: quien
+          está creando su cuenta ya ha elegido. GIS pinta su propio botón
+          y su callback no es un submit, así que va fuera del `<form>`. */}
+      <Slide open={!register}>
+        <div className="mt-6 flex items-center gap-3">
+          <span className="h-px flex-1 bg-vector-line" />
+          <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
+          <span className="h-px flex-1 bg-vector-line" />
+        </div>
+
+        <GoogleSignInButton next={next} />
+
+        <Link
+          href="/game"
+          className="hud mt-3 block w-full border border-vector-line py-3 text-center text-vector transition-colors hover:border-neon hover:text-neon"
+        >
+          PLAY AS GUEST
+        </Link>
+      </Slide>
     </div>
   );
 }

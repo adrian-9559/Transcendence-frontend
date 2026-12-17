@@ -3,8 +3,9 @@ import type { LeaderboardPeriod } from "@/lib/leaderboard";
 /**
  * Las partidas del invitado (PLAY AS GUEST), guardadas en el navegador.
  *
- * Sin sesión el backend no guarda nada (el `POST /api/matches` da 401),
- * así que la web apunta aquí cada resultado que le manda Unity para que
+ * Sin sesión la partida no se manda al backend (la web no deja salir el
+ * `POST /api/matches` del invitado, ver `unity-game.tsx`), así que la
+ * web apunta aquí cada resultado que le manda Unity para que
  * el ranking pueda poner al invitado en su sitio y animarle a entrar.
  *
  * `sessionStorage` y no `localStorage`, a propósito: dura lo que la
@@ -90,11 +91,11 @@ export function recordGuestMatch(match: GuestMatch): void {
 }
 
 /**
- * Puntuación acumulada y partidas del invitado en el periodo, igual que
- * la métrica `score` del backend (suma de puntos; un choque cuenta como
- * partida con 0 puntos).
+ * Mejor puntuación en una sola partida y partidas del invitado en el
+ * periodo, igual que la métrica `bestScore` del backend (un choque
+ * cuenta como partida con 0 puntos).
  */
-export function guestTotals(
+export function guestBest(
   matches: GuestMatch[],
   period: LeaderboardPeriod,
   now: number = Date.now(),
@@ -104,7 +105,7 @@ export function guestTotals(
     window === null ? matches : matches.filter((match) => match.at >= now - window);
 
   return {
-    value: inPeriod.reduce((sum, match) => sum + match.points, 0),
+    value: inPeriod.reduce((best, match) => Math.max(best, match.points), 0),
     matchesPlayed: inPeriod.length,
   };
 }

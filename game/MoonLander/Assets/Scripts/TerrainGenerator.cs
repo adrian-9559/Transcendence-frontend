@@ -17,14 +17,67 @@ public class TerrainGenerator : MonoBehaviour
 	[SerializeField] private float averageHeight = -3.2f;
 	[SerializeField] private float heightVariation = 1.7f;
 	[SerializeField] private float detailAmount = 0.14f;
-	[Tooltip("Distancia entre muestras del perfil. Más pequeño = silueta más detallada.")]
-	[SerializeField] private float sampleSpacing = 0.25f;
+	[Tooltip("Distancia entre muestras del perfil. Más pequeño = silueta más detallada. 0.04 para que las piedras salgan en la línea.")]
+	[SerializeField] private float sampleSpacing = 0.04f;
 	[Tooltip("Distancia entre anclas del relieve (el trazado angular del terreno original).")]
 	[SerializeField] private float anchorSpacing = 1.8f;
 	[Tooltip("Frecuencia del detalle de Perlin en x.")]
 	[SerializeField] private float detailFrequency = 0.255f;
 	[Tooltip("Altura del relieve: 1 = original, 0.45 = suelo más regular. >1 = montañas altas.")]
 	[SerializeField] private float reliefScale = 1f;
+
+    [Header("Relieve variado")]
+    [Tooltip("Mezcla zonas llanas, normales y difíciles a lo largo del mapa.")]
+    [SerializeField] private bool varyRelief = true;
+    [Tooltip("Lo rápido que cambian las zonas (más = tramos más cortos).")]
+    [SerializeField] private float zoneFrequency = 0.055f;
+    [Tooltip("Altura del relieve en las llanuras (1 = como el resto).")]
+    [SerializeField] private float plainsRelief = 0.15f;
+    [Tooltip("Cuánto más altas son las montañas en las zonas difíciles.")]
+    [SerializeField] private float hardReliefBoost = 1.45f;
+    [Tooltip("Cuánto más picado es el detalle en las zonas difíciles.")]
+    [SerializeField] private float hardDetailBoost = 1.9f;
+    [Tooltip("Separa las montañas en algunos tramos: valles más anchos.")]
+    [SerializeField] private bool stretchValleys = true;
+    [Tooltip("Paso medio entre montañas cuando se estira (unidades).")]
+    [SerializeField] private float stretchedAnchorSpacing = 2.1f;
+    [Tooltip("Cuánto varía el paso: 1 = de ~1.4 a ~4.4 unidades. Máximo 1.8.")]
+    [SerializeField] private float stretchAmount = 1f;
+
+    [Header("Cráteres")]
+    [Tooltip("Cráteres en la propia línea del terreno (borde, cuenco y fondo plano).")]
+    [SerializeField] private bool drawCraters = true;
+    [Tooltip("Cada cuántas unidades puede haber un cráter.")]
+    [SerializeField] private float craterCellUnits = 16f;
+    [SerializeField] private float craterChance = 0.7f;
+    [Tooltip("Radio (min, max) de los cráteres normales.")]
+    [SerializeField] private Vector2 craterRadius = new Vector2(2.6f, 3.4f);
+    [Tooltip("Parte de los cráteres que salen anchos.")]
+    [SerializeField] private float wideCraterChance = 0.35f;
+    [Tooltip("Radio (min, max) de los cráteres anchos.")]
+    [SerializeField] private Vector2 wideCraterRadius = new Vector2(4.6f, 6f);
+    [SerializeField] private float craterRimHeight = 0.45f;
+    [SerializeField] private float craterDepth = 0.95f;
+    [Tooltip("Parte del radio que es fondo plano (0..1).")]
+    [SerializeField] private float craterFloor = 0.55f;
+    [Tooltip("Anchura de la falda exterior del borde, en radios.")]
+    [SerializeField] private float craterApron = 0.4f;
+    [Tooltip("Pendiente máxima del terreno donde se permite un cráter.")]
+    [SerializeField] private float craterMaxSlope = 0.5f;
+
+    [Header("Piedras")]
+    [Tooltip("Piedras dentro de la línea del suelo: mismo material y con colisión.")]
+    [SerializeField] private bool drawRocks = true;
+    [Tooltip("Probabilidad de piedra cada 0.6 unidades (0.45 ≈ 48 piedras cada 100 u).")]
+    [SerializeField] private float rockDensity = 0.45f;
+    [Tooltip("Multiplica la densidad junto al borde de los cráteres.")]
+    [SerializeField] private float rimRockBoost = 1.5f;
+    [Tooltip("Hueco mínimo entre dos piedras (unidades).")]
+    [SerializeField] private float rockGap = 0.3f;
+    [Tooltip("Tamaño de las piedras (1 = el de las pruebas).")]
+    [SerializeField] private float rockScale = 1f;
+    [Tooltip("Contraste de luz entre las caras de cada piedra.")]
+    [SerializeField] private float rockFacetLight = 0.2f;
 
     [Header("Landing zones")]
     [SerializeField] private int numberOfPads = 3;
@@ -38,6 +91,31 @@ public class TerrainGenerator : MonoBehaviour
     [SerializeField] private int maximumMultiplier = 5;
     [Tooltip("Multiplicador extra maximo al alejarse del origen.")]
     [SerializeField] private int distanceBonusMultiplier = 4;
+
+    [Header("Bases: transición")]
+    [Tooltip("Cuánto se acerca el suelo a la altura de la base en la transición (1 = del todo, sin escalón).")]
+    [Range(0f, 1f)] [SerializeField] private float padBlendStrength = 1f;
+    [Tooltip("Cuesta máxima de la transición hasta la base (alto/ancho). Más bajo = transición más larga.")]
+    [SerializeField] private float padBlendSlope = 0.8f;
+    [Tooltip("Largo máximo de la transición a cada lado, en unidades.")]
+    [SerializeField] private float padMaxBlend = 4f;
+
+    [Header("Bases: aspecto (luces de pista)")]
+    [SerializeField] private Color padColor = new Color(0.95f, 0.95f, 0.92f, 1f);
+    [Tooltip("Grosor de la pista respecto a la línea del suelo.")]
+    [SerializeField] private float padLineWidthFactor = 1.6f;
+    [SerializeField] private Color padLabelColor = new Color(0.88f, 0.88f, 0.86f, 1f);
+    [SerializeField] private bool padLights = true;
+    [SerializeField] private Color padLightColor = new Color(1f, 0.8f, 0.43f, 1f);
+    [SerializeField] private Color padGlowColor = new Color(1f, 0.7f, 0.24f, 0.65f);
+    [Tooltip("Diámetro del punto de luz de cada punta, en unidades.")]
+    [SerializeField] private float padLightSize = 0.07f;
+    [Tooltip("Diámetro del halo de cada luz, en unidades.")]
+    [SerializeField] private float padGlowSize = 0.2f;
+    [Tooltip("Puntitos de luz que siguen hacia fuera desde cada punta.")]
+    [Range(0, 6)] [SerializeField] private int padTrailDots = 3;
+    [SerializeField] private float padTrailSpacing = 0.09f;
+    [SerializeField] private float padTrailDotSize = 0.024f;
 
     [Header("Visual")]
     [SerializeField] private float lineWidth = 0.028f;
@@ -55,7 +133,21 @@ public class TerrainGenerator : MonoBehaviour
 
     [Header("Suelo lunar")]
     [SerializeField] private bool drawLunarSurface = true;
-    [SerializeField] private Color regolithSurfaceColor = new Color(0.82f, 0.80f, 0.74f, 1f);
+    // «Luna oscura»: gris oscuro que se apaga hacia abajo (arriba,
+    // al 40 % y al fondo del degradado).
+    [SerializeField] private Color surfaceTopColor = new Color(0.169f, 0.184f, 0.196f, 1f);
+    [SerializeField] private Color surfaceMidColor = new Color(0.106f, 0.118f, 0.125f, 1f);
+    [SerializeField] private Color surfaceDeepColor = new Color(0.043f, 0.047f, 0.051f, 1f);
+    // Corto a propósito: el degradado se mide en vertical desde la
+    // superficie de cada columna y, con el relieve alto del mapa, uno
+    // largo deja franjas claras verticales bajo los valles.
+    [Tooltip("Profundidad (unidades) a la que el suelo llega al color del fondo.")]
+    [SerializeField] private float surfaceGradientDepth = 1.6f;
+    [Tooltip("Sierra lejana detrás del suelo (sin colisión).")]
+    [SerializeField] private bool drawFarRidge = true;
+    [SerializeField] private Color ridgeTopColor = new Color(0.086f, 0.098f, 0.106f, 1f);
+    [SerializeField] private Color ridgeBottomColor = new Color(0.039f, 0.043f, 0.047f, 1f);
+    [SerializeField] private Color ridgeEdgeColor = new Color(0.165f, 0.188f, 0.2f, 1f);
     [SerializeField] private float regolithFillDepth = 7f;
     [SerializeField] private int surfaceSortingOrder = -1;
     [SerializeField] private int starSortingOrder = -5;
@@ -83,6 +175,10 @@ public class TerrainGenerator : MonoBehaviour
         public float xMax;
         public float dx;
         public Vector2[] points;
+        // Altura que suman las piedras en cada punto (0 = sin piedra).
+        // El suelo se pinta con el terreno SIN piedras para el degradado
+        // y la luz, y con piedras para el borde.
+        public float[] lift;
         public List<PadData> pads = new List<PadData>();
         public List<CaveData> caves = new List<CaveData>();
     }
@@ -116,6 +212,28 @@ public class TerrainGenerator : MonoBehaviour
 
     private readonly Dictionary<int, ChunkData> chunkCache = new Dictionary<int, ChunkData>();
     private readonly Dictionary<int, GameObject> chunkRoots = new Dictionary<int, GameObject>();
+
+    private struct CraterInfo
+    {
+        public bool exists;
+        public float cx;
+        public float radius;
+        public float level;
+    }
+
+    private class RockInfo
+    {
+        public float rx;
+        public float halfWidth;
+        public float height;
+        public float[] us;
+        public float[] hs;
+    }
+
+    // Cráteres por celda global: función pura de la celda y la semilla.
+    private readonly Dictionary<int, CraterInfo> craterCache = new Dictionary<int, CraterInfo>();
+    private float warpPhaseA;
+    private float warpPhaseB;
 
     private float verticalScale = 1f;
     private System.Random random;
@@ -155,6 +273,7 @@ public class TerrainGenerator : MonoBehaviour
     {
         ClearGeneratedObjects();
         chunkCache.Clear();
+        craterCache.Clear();
 
         if (disableOldTerrain)
         {
@@ -183,6 +302,8 @@ public class TerrainGenerator : MonoBehaviour
         noiseOffB = (float)random.NextDouble() * 1000f;
         noiseOffBound = (float)random.NextDouble() * 1000f;
         noiseOffAnchor = (float)random.NextDouble() * 1000f;
+        warpPhaseA = (float)random.NextDouble() * Mathf.PI * 2f;
+        warpPhaseB = (float)random.NextDouble() * Mathf.PI * 2f;
 
         cachedLander = FindFirstObjectByType<LanderController>();
 
@@ -283,7 +404,64 @@ public class TerrainGenerator : MonoBehaviour
      */
     private float ProfileHeight(float x)
     {
-        float anchorT = x / anchorSpacing;
+        return ApplyCraters(x, BaseProfileHeight(x));
+    }
+
+    /**
+     * Posición en «anclas» de x. Sin estirar, una ancla cada
+     * `anchorSpacing`. Estirado, el paso cambia a lo largo del mapa
+     * (dos senos de periodo largo): donde se separan las anclas salen
+     * valles y montañas anchos. La derivada nunca llega a 0, así que
+     * el mapa no se pliega sobre sí mismo.
+     */
+    private float AnchorT(float x)
+    {
+        if (!stretchValleys || stretchAmount <= 0f)
+            return x / anchorSpacing;
+
+        float spacing = Mathf.Max(0.5f, stretchedAnchorSpacing);
+        float amount = Mathf.Clamp(stretchAmount, 0f, 1.8f);
+        float wave = 0.30f / 0.045f * Mathf.Sin(0.045f * x + warpPhaseA)
+                   + 0.22f / 0.11f * Mathf.Sin(0.11f * x + warpPhaseB);
+        return (x + amount * wave) / spacing;
+    }
+
+    // Ruido lento que decide la zona: bajo = llanura, medio = normal,
+    // alto = difícil. Mismo Perlin2D que la textura, en 0..1.
+    private float ZoneNoise(float anchorT)
+    {
+        return Perlin2D(5.7f + anchorT * zoneFrequency, 2.2f, generationSeed ^ 0x6A09E667);
+    }
+
+    private static float Smooth01(float edge0, float edge1, float x)
+    {
+        float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3f - 2f * t);
+    }
+
+    // Altura de las montañas en esta zona: pequeña en las llanuras,
+    // mayor en las difíciles.
+    private float ReliefFactor(float anchorT)
+    {
+        if (!varyRelief) return 1f;
+        float p = ZoneNoise(anchorT);
+        return Mathf.Lerp(plainsRelief, 1f, Smooth01(0.34f, 0.44f, p))
+             * Mathf.Lerp(1f, hardReliefBoost, Smooth01(0.55f, 0.63f, p));
+    }
+
+    // Detalle fino: casi liso en las llanuras, más picado en las difíciles.
+    private float DetailFactor(float anchorT)
+    {
+        if (!varyRelief) return 1f;
+        float p = ZoneNoise(anchorT);
+        return Mathf.Lerp(0.3f, 1f, Mathf.Min(1f, ReliefFactor(anchorT)))
+             * Mathf.Lerp(1f, hardDetailBoost, Smooth01(0.55f, 0.63f, p));
+    }
+
+    // Terreno sin cráteres ni piedras.
+    private float BaseProfileHeight(float x)
+    {
+        float anchorT = AnchorT(x);
         int left = Mathf.FloorToInt(anchorT);
         float t = anchorT - left;
 
@@ -303,9 +481,223 @@ public class TerrainGenerator : MonoBehaviour
         );
 
         y += (detail - 0.5f) * 2f * detailAmount *
-            verticalScale * reliefScale;
+            verticalScale * reliefScale * DetailFactor(anchorT);
 
         return y;
+    }
+
+    /**
+     * Cráter de la celda `cell` (como mucho uno por celda). Solo donde el
+     * terreno no es muy empinado y lejos de la salida. El nivel del fondo
+     * es la altura del terreno en su centro.
+     */
+    private CraterInfo CraterAt(int cell)
+    {
+        CraterInfo info;
+        if (craterCache.TryGetValue(cell, out info))
+            return info;
+
+        info = new CraterInfo();
+        uint seed = (uint)generationSeed;
+        uint h = Hash((uint)cell, 0xC4A7u, seed);
+        if ((h & 255u) / 255f < craterChance)
+        {
+            float f1 = ((h >> 8) & 0xFFFu) / 4095f;
+            float f2 = ((h >> 20) & 0xFFFu) / 4095f;
+            bool wide = (Hash((uint)cell, 0x31DEu, seed) & 255u) / 255f < wideCraterChance;
+            float radius = wide
+                ? Mathf.Lerp(wideCraterRadius.x, wideCraterRadius.y, f2)
+                : Mathf.Lerp(craterRadius.x, craterRadius.y, f2);
+            float cx = cell * craterCellUnits + radius * 1.6f
+                + f1 * Mathf.Max(0f, craterCellUnits - radius * 3.2f);
+
+            if (Mathf.Abs(cx) >= 5f + radius * 1.8f)
+            {
+                float b0 = BaseProfileHeight(cx - radius);
+                float b1 = BaseProfileHeight(cx + radius);
+                if (Mathf.Abs(b1 - b0) <= radius * craterMaxSlope * verticalScale)
+                {
+                    info.exists = true;
+                    info.cx = cx;
+                    info.radius = radius;
+                    info.level = BaseProfileHeight(cx);
+                }
+            }
+        }
+
+        craterCache[cell] = info;
+        return info;
+    }
+
+    /**
+     * Cráter visto de lado: alrededor se nivela el terreno a la altura
+     * del centro, se levanta un borde (con falda por fuera) y se cava
+     * un cuenco con el fondo plano, donde se puede aterrizar.
+     */
+    private float ApplyCraters(float x, float y)
+    {
+        if (!drawCraters || craterCellUnits <= 0f) return y;
+
+        int c = Mathf.FloorToInt(x / craterCellUnits);
+        for (int k = c - 1; k <= c + 1; k++)
+        {
+            CraterInfo cr = CraterAt(k);
+            if (!cr.exists) continue;
+
+            float au = Mathf.Abs((x - cr.cx) / cr.radius);
+            if (au > 2.4f) continue;
+
+            float yy = Mathf.Lerp(y, cr.level, 1f - Smooth01(0.9f, 1.9f, au));
+            float big = cr.radius > 4f ? 1.2f : 1f;
+            float w = au < 1f ? 0.22f : craterApron;
+            float e = (au - 1f) / w;
+            yy += craterRimHeight * big * verticalScale * Mathf.Exp(-e * e);
+            yy -= craterDepth * big * verticalScale * (1f - Smooth01(craterFloor, 1f, au));
+            y = yy;
+        }
+        return y;
+    }
+
+    private struct RockCandidate
+    {
+        public bool exists;
+        public float rx;
+        public float halfWidth;
+        public uint priority;
+    }
+
+    private const float RockCellUnits = 0.6f;
+
+    /**
+     * Piedra candidata de la celda `cell` (celdas globales de 0.6 u, una
+     * como mucho). Tres tamaños: pequeñas (~45 %), medianas y alguna
+     * grande, más grandes junto a los cráteres. Nunca en el fondo de un
+     * cráter ni cerca de la salida; en laderas solo pequeñas o medianas
+     * y en las muy empinadas ninguna. Función pura de la celda.
+     */
+    private RockCandidate RockCandidateAt(int cell)
+    {
+        RockCandidate cand = new RockCandidate();
+        uint seed = (uint)generationSeed;
+        uint h = Hash((uint)cell, 0x50CEu, seed);
+        float rx = cell * RockCellUnits + ((h >> 8) & 255u) / 255f * RockCellUnits;
+        if (Mathf.Abs(rx) < 6f) return cand;
+
+        bool nearRim = false;
+        if (drawCraters && craterCellUnits > 0f)
+        {
+            int c = Mathf.FloorToInt(rx / craterCellUnits);
+            for (int k = c - 1; k <= c + 1; k++)
+            {
+                CraterInfo cr = CraterAt(k);
+                if (!cr.exists) continue;
+                float u = Mathf.Abs(rx - cr.cx) / cr.radius;
+                if (u < craterFloor + 0.1f) return cand;
+                if (u > 0.85f && u < 2f) nearRim = true;
+            }
+        }
+
+        float density = rockDensity * (nearRim ? rimRockBoost : 1f);
+        if ((h & 255u) / 255f > density) return cand;
+
+        float r = ((h >> 16) & 255u) / 255f;
+        float sizeClass = ((h >> 24) & 255u) / 255f;
+        float bigFrom = nearRim ? 0.75f : 0.85f;
+        float halfWidth = sizeClass < 0.45f ? 0.05f + r * 0.04f
+                        : sizeClass < bigFrom ? 0.14f + r * 0.1f
+                        : 0.3f + r * 0.2f;
+
+        float slope = Mathf.Abs(ProfileHeight(rx + 0.3f) - ProfileHeight(rx - 0.3f)) / 0.6f;
+        if (slope > 1.8f) return cand;
+        if (slope > 0.6f) halfWidth = Mathf.Min(halfWidth, 0.14f);
+
+        cand.exists = true;
+        cand.rx = rx;
+        cand.halfWidth = halfWidth * rockScale;
+        cand.priority = Hash((uint)cell, 0x9E37u, seed);
+        return cand;
+    }
+
+    /**
+     * Piedras entre x0 y x1. Una candidata se queda solo si ninguna
+     * vecina (3 celdas a cada lado) con más prioridad queda a menos de
+     * `rockGap` de ella: así nunca salen pegadas y la decisión depende
+     * solo de las celdas vecinas, igual en cualquier trozo. Cada piedra
+     * es un perfil de 6 vértices unidos en recta (caras planas) con los
+     * extremos bajo el suelo: sale medio enterrada.
+     */
+    private List<RockInfo> BuildRocks(float x0, float x1)
+    {
+        List<RockInfo> rocks = new List<RockInfo>();
+        if (!drawRocks || rockDensity <= 0f) return rocks;
+
+        uint seed = (uint)generationSeed;
+        int c0 = Mathf.FloorToInt(x0 / RockCellUnits) - 1;
+        int c1 = Mathf.FloorToInt(x1 / RockCellUnits) + 1;
+        Dictionary<int, RockCandidate> cands = new Dictionary<int, RockCandidate>();
+        for (int cell = c0 - 3; cell <= c1 + 3; cell++)
+            cands[cell] = RockCandidateAt(cell);
+
+        float[] baseUs = { -1f, -0.62f, -0.18f, 0.26f, 0.66f, 1f };
+        float[] baseHs = { -0.25f, 0.62f, 1f, 0.88f, 0.5f, -0.25f };
+
+        for (int cell = c0; cell <= c1; cell++)
+        {
+            RockCandidate a = cands[cell];
+            if (!a.exists) continue;
+
+            bool keep = true;
+            for (int k = cell - 3; k <= cell + 3 && keep; k++)
+            {
+                if (k == cell) continue;
+                RockCandidate b = cands[k];
+                if (!b.exists) continue;
+                bool tooClose = Mathf.Abs(a.rx - b.rx) < a.halfWidth + b.halfWidth + rockGap;
+                bool wins = b.priority > a.priority || (b.priority == a.priority && k < cell);
+                if (tooClose && wins) keep = false;
+            }
+            if (!keep) continue;
+
+            // Las grandes, algo más chatas; las medianas, más altas.
+            float hr = (Hash((uint)cell, 3u, seed ^ 0x0Bu) & 255u) / 255f;
+            float w = a.halfWidth / Mathf.Max(0.01f, rockScale);
+            float heightFactor = w > 0.28f ? 0.5f + hr * 0.3f
+                               : w > 0.12f ? 0.65f + hr * 0.35f
+                               : 0.55f + hr * 0.4f;
+
+            RockInfo rock = new RockInfo();
+            rock.rx = a.rx;
+            rock.halfWidth = a.halfWidth;
+            rock.height = a.halfWidth * heightFactor * verticalScale;
+            rock.us = (float[])baseUs.Clone();
+            rock.hs = (float[])baseHs.Clone();
+            for (int k = 1; k <= 4; k++)
+            {
+                rock.us[k] += ((Hash((uint)cell, (uint)k, seed ^ 0x15u) & 255u) / 255f - 0.5f) * 0.22f;
+                rock.hs[k] *= 0.8f + (Hash((uint)cell, (uint)k, seed ^ 0x1Fu) & 255u) / 255f * 0.35f;
+            }
+            rocks.Add(rock);
+        }
+        return rocks;
+    }
+
+    // Altura que suman las piedras en x (la más alta si se solapan).
+    private static float RockBump(List<RockInfo> rocks, float x)
+    {
+        float bump = 0f;
+        for (int i = 0; i < rocks.Count; i++)
+        {
+            RockInfo rock = rocks[i];
+            float u = (x - rock.rx) / rock.halfWidth;
+            if (u <= -1f || u >= 1f) continue;
+
+            int k = 0;
+            while (k < 4 && u > rock.us[k + 1]) k++;
+            float t = (u - rock.us[k]) / (rock.us[k + 1] - rock.us[k]);
+            float v = (rock.hs[k] + (rock.hs[k + 1] - rock.hs[k]) * t) * rock.height;
+            if (v > bump) bump = v;
+        }
+        return bump;
     }
 
     /**
@@ -330,7 +722,7 @@ public class TerrainGenerator : MonoBehaviour
         float shaped = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 0.85f);
 
         return averageHeight * verticalScale +
-            shaped * heightVariation * verticalScale * reliefScale;
+            shaped * heightVariation * verticalScale * reliefScale * ReliefFactor(index);
     }
 
     private ChunkData BuildChunkData(int index)
@@ -340,7 +732,7 @@ public class TerrainGenerator : MonoBehaviour
         data.xMin = index * chunkUnits;
         data.xMax = (index + 1) * chunkUnits;
 
-        int n = Mathf.Clamp(Mathf.CeilToInt(chunkUnits / Mathf.Max(0.05f, sampleSpacing)) + 1, 50, 400);
+        int n = Mathf.Clamp(Mathf.CeilToInt(chunkUnits / Mathf.Max(0.02f, sampleSpacing)) + 1, 50, 3001);
         data.dx = chunkUnits / (n - 1);
 
         System.Random rng = new System.Random(generationSeed ^ (index * 374761393 + 668265263));
@@ -428,14 +820,26 @@ public class TerrainGenerator : MonoBehaviour
             for (int j = start; j <= end; j++)
                 points[j].y = flatY;
 
-            int blend = Mathf.Max(4, padSegments);
-            for (int k = 1; k <= blend; k++)
+            // Transición de cada lado: al menos 1 unidad (o el ancho de
+            // la base) y más larga cuanto más alto sea el desnivel, para
+            // que la cuesta hasta la base no pase de `padBlendSlope`.
+            // Se lleva el suelo HASTA la altura de la base: antes solo
+            // llegaba al 70 % y el 30 % restante quedaba como una pared
+            // junto a la base.
+            int oneUnit = Mathf.CeilToInt(1f / spacing);
+            int blendLeft = PadBlendSegments(points, start - oneUnit, flatY, padWidth, spacing);
+            int blendRight = PadBlendSegments(points, end + oneUnit, flatY, padWidth, spacing);
+            for (int side = 0; side < 2; side++)
             {
-                float f = 1f - (float)k / (blend + 1f);
-                float smooth = f * f * (3f - 2f * f);
-                int li = start - k, ri = end + k;
-                if (li >= 0) points[li].y = Mathf.Lerp(points[li].y, flatY, smooth * 0.7f);
-                if (ri < n) points[ri].y = Mathf.Lerp(points[ri].y, flatY, smooth * 0.7f);
+                int blend = side == 0 ? blendLeft : blendRight;
+                for (int k = 1; k <= blend; k++)
+                {
+                    float f = 1f - (float)k / (blend + 1f);
+                    float smooth = f * f * (3f - 2f * f);
+                    int idx = side == 0 ? start - k : end + k;
+                    if (idx >= 0 && idx < n)
+                        points[idx].y = Mathf.Lerp(points[idx].y, flatY, smooth * padBlendStrength);
+                }
             }
 
             float actualWidth = points[end].x - points[start].x;
@@ -530,6 +934,30 @@ public class TerrainGenerator : MonoBehaviour
                 pad.width = points[end].x - points[start].x;
                 pad.multiplier = 1;
                 data.pads.Add(pad);
+            }
+        }
+
+        // Piedras: se suman al final, cuando ya están las plataformas y la
+        // salida, para no dejar media piedra aplanada. Ni encima de una
+        // plataforma ni a menos de 0.6 u de ella.
+        data.lift = new float[n];
+        if (drawRocks)
+        {
+            List<RockInfo> rocks = BuildRocks(data.xMin - 1f, data.xMax + 1f);
+            for (int i = 0; i < n; i++)
+            {
+                float x = points[i].x;
+                bool nearPad = false;
+                foreach (PadData p in data.pads)
+                {
+                    if (x > p.x0 - 0.6f && x < p.x1 + 0.6f) { nearPad = true; break; }
+                }
+                if (nearPad) continue;
+
+                float bump = RockBump(rocks, x);
+                if (bump <= 0f) continue;
+                data.lift[i] = bump;
+                points[i].y += bump;
             }
         }
 
@@ -717,7 +1145,8 @@ public class TerrainGenerator : MonoBehaviour
             label.text = pad.multiplier + "X";
             label.fontSize = labelFontSize * verticalScale;
             label.alignment = TextAlignmentOptions.Center;
-            label.color = terrainColor;
+            label.color = padLabelColor;
+            label.fontStyle = FontStyles.Bold;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.rectTransform.sizeDelta = new Vector2(3f * verticalScale, 1f * verticalScale);
             MeshRenderer mesh = labelObject.GetComponent<MeshRenderer>();
@@ -847,6 +1276,19 @@ public class TerrainGenerator : MonoBehaviour
         return Mathf.Clamp(Mathf.RoundToInt((x - data.xMin) / data.dx), 0, data.points.Length - 1);
     }
 
+    // Puntos de transición de un lado de la base: 1 unidad como mínimo
+    // (o el ancho de la base) y más si el desnivel medido a 1 unidad del
+    // borde es alto, con tope en `padMaxBlend` unidades.
+    private int PadBlendSegments(Vector2[] points, int probe, float flatY, float padWidth, float spacing)
+    {
+        probe = Mathf.Clamp(probe, 0, points.Length - 1);
+        float drop = Mathf.Abs(points[probe].y - flatY);
+        float units = Mathf.Max(1f, padWidth);
+        if (padBlendSlope > 0.01f)
+            units = Mathf.Max(units, Mathf.Min(padMaxBlend, drop / padBlendSlope));
+        return Mathf.CeilToInt(units / spacing);
+    }
+
     private void CreateEdgeCollider(GameObject root, string objectName, Vector2[] points, int start, int end, PadData? pad)
     {
         int count = end - start + 1;
@@ -882,11 +1324,101 @@ public class TerrainGenerator : MonoBehaviour
             // Un poco más gruesa y nítida para que la base se lea bien.
             padLine.numCornerVertices = 2;
             padLine.numCapVertices = 2;
-            padLine.startWidth = lineWidth * verticalScale * 1.4f;
-            padLine.endWidth = lineWidth * verticalScale * 1.4f;
-            padLine.startColor = terrainColor;
-            padLine.endColor = terrainColor;
+            padLine.startWidth = lineWidth * verticalScale * padLineWidthFactor;
+            padLine.endWidth = lineWidth * verticalScale * padLineWidthFactor;
+            padLine.startColor = padColor;
+            padLine.endColor = padColor;
+
+            if (padLights)
+                CreatePadLights(segment.transform, path[0], path[count - 1]);
         }
+    }
+
+    // Luces de pista: un punto ámbar con halo en cada punta de la base y
+    // unos puntitos que siguen hacia fuera, apoyados en el suelo. Usan un
+    // material sin iluminar para que brillen aunque el suelo esté a oscuras.
+    private void CreatePadLights(Transform parent, Vector2 left, Vector2 right)
+    {
+        Sprite dot = PadLightSprite();
+        Material mat = PadLightMaterial();
+        if (dot == null) return;
+        float sprite = dot.bounds.size.x;
+
+        for (int side = 0; side < 2; side++)
+        {
+            Vector2 tip = side == 0 ? left : right;
+            float dir = side == 0 ? -1f : 1f;
+
+            AddPadLight(parent, dot, mat, "Generated_PadGlow", tip, padGlowSize / sprite, padGlowColor, 6);
+            AddPadLight(parent, dot, mat, "Generated_PadLight", tip, padLightSize / sprite, padLightColor, 7);
+
+            for (int k = 1; k <= padTrailDots; k++)
+            {
+                float x = tip.x + dir * k * padTrailSpacing;
+                Vector2 pos = new Vector2(x, HeightAt(x));
+                Color c = padLightColor;
+                c.a *= Mathf.Clamp01(1f - k * 0.22f);
+                AddPadLight(parent, dot, mat, "Generated_PadTrail", pos, padTrailDotSize / sprite, c, 6);
+            }
+        }
+    }
+
+    private static void AddPadLight(Transform parent, Sprite sprite, Material mat, string name, Vector2 worldPos, float scale, Color color, int order)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(worldPos.x, worldPos.y, -0.02f);
+        go.transform.localScale = new Vector3(scale, scale, 1f);
+        SpriteRenderer r = go.AddComponent<SpriteRenderer>();
+        r.sprite = sprite;
+        r.color = color;
+        r.sortingOrder = order;
+        if (mat != null) r.sharedMaterial = mat;
+    }
+
+    private Sprite padLightSprite;
+    private Texture2D padLightTexture;
+    private Material padLightMaterial;
+
+    // Círculo suave (centro lleno, borde que se desvanece), compartido
+    // por todas las luces.
+    private Sprite PadLightSprite()
+    {
+        if (padLightSprite != null) return padLightSprite;
+        const int size = 64;
+        padLightTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        padLightTexture.name = "Generated_PadLightTexture";
+        padLightTexture.filterMode = FilterMode.Bilinear;
+        padLightTexture.wrapMode = TextureWrapMode.Clamp;
+        Color32[] pixels = new Color32[size * size];
+        float center = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - center) / center, dy = (y - center) / center;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = 1f - Mathf.Clamp01((d - 0.35f) / 0.65f);
+                a = a * a * (3f - 2f * a);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+            }
+        }
+        padLightTexture.SetPixels32(pixels);
+        padLightTexture.Apply(false, false);
+        padLightSprite = Sprite.Create(padLightTexture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect);
+        padLightSprite.name = "Generated_PadLightSprite";
+        return padLightSprite;
+    }
+
+    private Material PadLightMaterial()
+    {
+        if (padLightMaterial != null) return padLightMaterial;
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return null;
+        padLightMaterial = new Material(shader);
+        padLightMaterial.name = "Generated_PadLightMaterial";
+        return padLightMaterial;
     }
 
     // Altura exacta en cualquier x (genera los datos del trozo si faltan).
@@ -897,6 +1429,20 @@ public class TerrainGenerator : MonoBehaviour
         int index = Mathf.Clamp(Mathf.FloorToInt((local - data.xMin) / data.dx), 0, data.points.Length - 2);
         float t = Mathf.InverseLerp(data.points[index].x, data.points[index + 1].x, local);
         return Mathf.Lerp(data.points[index].y, data.points[index + 1].y, t);
+    }
+
+    // Altura del terreno SIN las piedras (para pintar el degradado y la
+    // luz del suelo sin franjas bajo cada piedra).
+    private float BaseHeightAt(float x)
+    {
+        ChunkData data = GetOrCreateData(ChunkIndexAt(x));
+        float local = Mathf.Clamp(x, data.xMin, data.xMax - 0.0001f);
+        int index = Mathf.Clamp(Mathf.FloorToInt((local - data.xMin) / data.dx), 0, data.points.Length - 2);
+        float t = Mathf.InverseLerp(data.points[index].x, data.points[index + 1].x, local);
+        float y = Mathf.Lerp(data.points[index].y, data.points[index + 1].y, t);
+        if (data.lift != null)
+            y -= Mathf.Lerp(data.lift[index], data.lift[index + 1], t);
+        return y;
     }
 
     public float GetHeightAt(float worldX)
@@ -958,6 +1504,20 @@ public class TerrainGenerator : MonoBehaviour
             if (data.points[i].y < lowest) lowest = data.points[i].y;
         }
 
+        // Sierra lejana: su altura por columna se calcula aquí porque
+        // puede asomar por encima del punto más alto del trozo.
+        const float bakePixelsPerUnit = 32f;
+        int ridgeCols = Mathf.Clamp(Mathf.RoundToInt(chunkW * bakePixelsPerUnit), 1024, 2048);
+        float[] ridgeY = drawFarRidge ? new float[ridgeCols] : null;
+        if (drawFarRidge)
+        {
+            for (int ix = 0; ix < ridgeCols; ix++)
+            {
+                ridgeY[ix] = RidgeHeightAt(xMin + (ix + 0.5f) * (chunkW / ridgeCols));
+                if (ridgeY[ix] > highest) highest = ridgeY[ix];
+            }
+        }
+
         float yTop = highest + 0.5f * verticalScale;
         float yBottom = lowest - Mathf.Max(1f, regolithFillDepth) * verticalScale;
         float yRange = Mathf.Max(0.001f, yTop - yBottom);
@@ -966,8 +1526,7 @@ public class TerrainGenerator : MonoBehaviour
         // cámara: ~32 px por unidad de mundo (≈1920 px por trozo de 60u).
         // Con mipmaps + trilinear el minificado a lo lejos tampoco
         // dentellea ni parpadea.
-        const float targetPixelsPerUnit = 32f;
-        int width = Mathf.Clamp(Mathf.RoundToInt(chunkW * targetPixelsPerUnit), 1024, 2048);
+        int width = ridgeCols;
         int height = Mathf.Clamp(Mathf.RoundToInt(width * yRange / chunkW), 128, 1024);
         float pixelsPerUnit = width / chunkW;
 
@@ -985,122 +1544,45 @@ public class TerrainGenerator : MonoBehaviour
 
         Color[] pixels = new Color[width * height];
         float[] columns = new float[width];
+        float[] baseColumns = new float[width];
         for (int ix = 0; ix < width; ix++)
-            columns[ix] = HeightAt(Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width));
+        {
+            float cx = Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width);
+            columns[ix] = HeightAt(cx);
+            baseColumns[ix] = BaseHeightAt(cx);
+        }
 
-        // Cráteres lunares (solo visuales): FUNCIÓN PURA DE X MUNDIAL.
-        // Se generan por celdas globales de 4u (no por trozo) para que
-        // dos trozos vecinos calculen exactamente los mismos cráteres
-        // en la frontera: con listas por trozo, un cráter quedaba
-        // cortado en el borde y se veía un corte vertical. Las
-        // plataformas guardan 8u al borde y el radio máximo es 2.1u,
-        // así que el filtro de plataformas decide igual a ambos lados.
         float dxWorld = chunkW / width;
-        const float craterCell = 4f;
-        const float craterMargin = 2.5f;
-        List<float> craterCX = new List<float>();
-        List<float> craterR = new List<float>();
-        List<float> craterK = new List<float>();
+        float rowH = (yTop - yBottom) / (height - 1);
+        const float edgeSmoothPx = 1.75f;
 
-        void TryAddCrater(float cx, float r, float k)
-        {
-            // Fuera de las plataformas (con 1u de margen para el labio).
-            foreach (PadData pad in data.pads)
-            {
-                if (cx + r > pad.x0 - 1f && cx - r < pad.x1 + 1f) return;
-            }
-            // Y un margen corto alrededor del origen, donde aterriza la
-            // nave al empezar. Antes eran 9u: un anillo enorme sin
-            // cráteres que hacía artificial todo el inicio. El trozo -1
-            // no lleva la base en `data.pads`, así que esta regla es la
-            // que protege su mitad del área de salida.
-            if (data.xMin <= 0f && data.xMax >= 0f && Mathf.Abs(cx) < 3f + r)
-                return;
-            craterCX.Add(cx);
-            craterR.Add(r);
-            craterK.Add(k);
-        }
-
-        int cellMin = Mathf.FloorToInt((xMin - craterMargin) / craterCell);
-        int cellMax = Mathf.FloorToInt((xMax + craterMargin) / craterCell);
-        for (int cell = cellMin; cell <= cellMax; cell++)
-        {
-            float cellX = cell * craterCell;
-            // Grandes y medianos: ~1 cada 4 celdas.
-            uint hb = Hash((uint)cell, 0xC0FFEEu, (uint)generationSeed);
-            if (hb % 4u == 0u)
-            {
-                float f1 = ((hb >> 8) & 0xFFFFu) / 65535f;
-                float f2 = ((hb >> 24) & 0xFFu) / 255f;
-                TryAddCrater(
-                    cellX + 0.5f + f1 * 3f,
-                    0.5f + f2 * f2 * 1.6f,
-                    1f);
-            }
-            // Pequeños: 0-2 por celda, como la Luna real.
-            uint hs = Hash((uint)cell, 0x5EEDu, (uint)generationSeed);
-            int smallCount = (int)(hs % 3u);
-            for (int s = 0; s < smallCount; s++)
-            {
-                uint hh = Hash((uint)(cell * 31 + s * 101), 0xBEEFu, (uint)generationSeed);
-                float f1 = (hh & 0xFFFFu) / 65535f;
-                float f2 = ((hh >> 16) & 0xFFFFu) / 65535f;
-                TryAddCrater(
-                    cellX + f1 * craterCell,
-                    0.15f + f2 * f2 * 0.45f,
-                    0.55f);
-            }
-        }
-
-        // Luz por columna: cuenco oscuro + labio claro (luz desde la
-        // izquierda) y sombreado por pendiente. Se atenúa con la
-        // profundidad dentro del píxel.
-        float[] craterLight = new float[width];
+        // Luz por pendiente: las laderas que miran a la izquierda (de
+        // donde viene el sol) algo más claras; se nota solo cerca de la
+        // superficie.
+        // Se mide sobre el terreno SIN piedras: si no, cada piedra dejaría
+        // una franja vertical de luz hacia abajo.
         float[] slopeLight = new float[width];
-        for (int ix = 0; ix < width; ix++)
+        // Luz de las caras de las piedras: la pendiente que añade la
+        // piedra, solo dentro de ella. Así se ven en volumen.
+        float[] facetLight = new float[width];
+        for (int ix = 1; ix < width - 1; ix++)
         {
-            float wx = Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width);
-            float cl = 1f;
-            for (int c = 0; c < craterCX.Count; c++)
-            {
-                float dxn = (wx - craterCX[c]) / craterR[c];
-                float adx = Mathf.Abs(dxn);
-                float k = craterK[c];
-                if (adx < 1f)
-                    cl -= (1f - adx * adx) * 0.16f * k;
-                if (adx > 0.55f && adx < 1.45f)
-                {
-                    float rimD = (adx - 1f) * 3f;
-                    cl += Mathf.Exp(-rimD * rimD) * 0.10f * k * (dxn < 0f ? 1f : 0.55f);
-                }
-            }
-            craterLight[ix] = cl;
-
-            float sl = 0f;
-            if (ix > 0 && ix < width - 1)
-            {
-                float slope = (columns[ix + 1] - columns[ix - 1]) / (2f * dxWorld);
-                sl = Mathf.Clamp(slope * 0.05f, -0.06f, 0.06f);
-            }
-            slopeLight[ix] = sl;
+            float slope = (baseColumns[ix + 1] - baseColumns[ix - 1]) / (2f * dxWorld);
+            slopeLight[ix] = Mathf.Clamp(slope * 0.05f, -0.06f, 0.06f);
+            float rockSlope = (columns[ix + 1] - columns[ix - 1]) / (2f * dxWorld) - slope;
+            facetLight[ix] = Mathf.Clamp(rockSlope * 0.15f, -rockFacetLight, rockFacetLight);
         }
 
         // Semilla GLOBAL para el ruido de color: sin el índice del trozo,
         // así dos trozos vecinos calculan lo mismo en la costura y no se
         // ve un salto de tono entre texturas.
         int colorSeed = generationSeed ^ 0x2545F491;
-        // Regolito lunar sin estructura de rejilla: ruido de gradiente
-        // (Perlin) clásico, con cada octava rotada y desplazada un ángulo
-        // irracional distinto. Así ninguna caja de celda se alinea con los
-        // ejes ni con las demás octavas y no aparecen cuadrados.
-        // Escalas: maria (~6u), relieve medio (~1.5u), fino (~0.4u) y
-        // micro (~0.12u). El borde lleva antialiasing de ~2 px.
-        float rowH = (yTop - yBottom) / (height - 1);
-        const float edgeSmoothPx = 1.75f;
-
+        // Manchas del suelo sin estructura de rejilla: ruido de gradiente
+        // (Perlin) con cada octava rotada y desplazada un ángulo
+        // irracional distinto, para que no aparezcan cuadrados.
+        // Escalas: ~6u, ~1.5u, ~0.4u y ~0.12u. Borde con antialiasing.
         float seedFx = (colorSeed & 0xFFFF) * 0.001953125f;
         float seedFy = ((colorSeed >> 16) & 0xFFFF) * 0.001953125f;
-        // Rotaciones irracionales:0.618…*π, 1.0·π, 1.618…*π, 2.414…*π.
         const float rotA = 1.941611f;
         const float rotB = 3.141593f;
         const float rotC = 5.083204f;
@@ -1114,19 +1596,42 @@ public class TerrainGenerator : MonoBehaviour
         float cosC = Mathf.Cos(rotC), sinC = Mathf.Sin(rotC);
         float cosD = Mathf.Cos(rotD), sinD = Mathf.Sin(rotD);
 
+        // Degradado medido desde la superficie de cada columna (no desde
+        // el trozo): la misma profundidad da el mismo gris a los dos
+        // lados de una costura.
+        float gradientDepth = Mathf.Max(0.001f, surfaceGradientDepth * verticalScale);
+
         for (int ix = 0; ix < width; ix++)
         {
             float surfaceY = columns[ix];
+            float baseY = baseColumns[ix];
             float surfF = (surfaceY - yBottom) / rowH;
-            float wx = Mathf.Lerp(xMin, xMax, (ix + 0.5f) / width);
+            float wx = xMin + (ix + 0.5f) * dxWorld;
 
             for (int iy = 0; iy < height; iy++)
             {
+                float wy = yBottom + iy * rowH;
+
+                // Sierra lejana, detrás del suelo: degradado casi negro
+                // con una línea fina arriba.
+                Color back = new Color(0f, 0f, 0f, 0f);
+                if (drawFarRidge)
+                {
+                    float ridgeDepth = (ridgeY[ix] - wy) / rowH; // px bajo su cresta
+                    if (ridgeDepth > -1f)
+                    {
+                        back = Color.Lerp(ridgeTopColor, ridgeBottomColor, (ridgeY[ix] - wy) / (2.5f * verticalScale));
+                        float stroke = Mathf.Clamp01(1f - Mathf.Abs(ridgeDepth - 0.5f));
+                        back = Color.Lerp(back, ridgeEdgeColor, stroke);
+                        back.a = Mathf.Clamp01(ridgeDepth + 0.5f);
+                    }
+                }
+
                 // Distancia en px por debajo de la superficie.
                 float d = surfF - iy;
                 if (d <= 0f)
                 {
-                    pixels[iy * width + ix] = new Color(0, 0, 0, 0);
+                    pixels[iy * width + ix] = back;
                     continue;
                 }
 
@@ -1134,27 +1639,19 @@ public class TerrainGenerator : MonoBehaviour
                 float a = Mathf.Clamp01(d / edgeSmoothPx);
                 a = a * a * (3f - 2f * a);
 
-                float wy = yBottom + iy * rowH;
                 float depthBelow = surfaceY - wy;
 
-                // Profundidad 0 (superficie) → 1 (fondo): normalizada
-                // por la profundidad de relleno CONSTANTE, no por el
-                // rango del trozo. Con rango por trozo, la misma
-                // profundidad mundial sombreaba distinto a cada lado
-                // de la frontera y se veía un corte vertical.
-                float depthT = Mathf.Clamp01(depthBelow / Mathf.Max(0.001f, regolithFillDepth * verticalScale));
-                float shade = 1f - depthT * 0.12f;
+                // Degradado desde el suelo sin piedras: la piedra lleva el
+                // gris de arriba y no oscurece la columna de debajo.
+                float t = Mathf.Clamp01(Mathf.Max(0f, baseY - wy) / gradientDepth);
+                Color color = t < 0.4f
+                    ? Color.Lerp(surfaceTopColor, surfaceMidColor, t / 0.4f)
+                    : Color.Lerp(surfaceMidColor, surfaceDeepColor, (t - 0.4f) / 0.6f);
 
-                // La luz de superficie/cráter manda arriba y se funde.
                 float surfaceWeight = Mathf.Exp(-Mathf.Max(0f, depthBelow) / 1.2f);
-                float surfLight = 1f + (craterLight[ix] - 1f) * surfaceWeight + slopeLight[ix] * surfaceWeight;
 
-                // Ruido de gradiente rotado por octava: coordenadas de
-                // mundo → escala → rotación irracional → desplazamiento
-                // de semilla. Nada de rejilla alineada, nada de cuadrados.
                 float rx = wx + seedFx * 97f;
                 float ry = wy + seedFy * 97f;
-
                 float ax = (rx * cosA - ry * sinA) * invA + 13.1f;
                 float ay = (rx * sinA + ry * cosA) * invA + 7.7f;
                 float bx = (rx * cosB - ry * sinB) * invB + 41.3f;
@@ -1169,28 +1666,35 @@ public class TerrainGenerator : MonoBehaviour
                 float fine = Perlin2D(cx, cy, colorSeed ^ 0x3c6ef372);
                 float micro = Perlin2D(dx, dy, colorSeed ^ 0x165667b1);
 
-                float mottle = (maria - 0.5f) * 0.15f
-                             + (mid - 0.5f) * 0.085f
-                             + (fine - 0.5f) * 0.05f
-                             + (micro - 0.5f) * 0.03f;
+                float mottle = (maria - 0.5f) * 0.10f
+                             + (mid - 0.5f) * 0.055f
+                             + (fine - 0.5f) * 0.04f
+                             + (micro - 0.5f) * 0.035f;
 
-                // Capa superior iluminada por el sol: brillo fino que se
-                // apaga en ~0.25u de profundidad.
-                float topLight = Mathf.Exp(-Mathf.Max(0f, depthBelow) / 0.25f) * 0.05f;
+                // Grano de polvo: un valor fijo por cada 1/32 de unidad
+                // del mundo (no por píxel de textura), igual en la costura.
+                uint gh = Hash((uint)Mathf.FloorToInt(wx * 32f), (uint)Mathf.FloorToInt(wy * 32f), (uint)colorSeed);
+                float grain = ((gh & 0xFFu) / 255f - 0.5f) * 0.10f;
 
-                float lum = Mathf.Clamp(shade * surfLight + mottle + topLight, 0.42f, 1.28f);
-
-                Color color = regolithSurfaceColor;
-                // Las maria, un poco más frías (gris azulado, como la Luna).
+                float inRock = Mathf.Clamp01((wy - baseY) / rowH * 0.5f + 1f);
+                float lum = Mathf.Max(0f, 1f + slopeLight[ix] * surfaceWeight * 2f + facetLight[ix] * 2f * inRock + mottle + grain);
                 float mariaT = maria - 0.5f;
-                color.r = Mathf.Clamp01(color.r * lum - mariaT * 0.02f + (mid - 0.5f) * 0.015f);
-                color.g = Mathf.Clamp01(color.g * lum - mariaT * 0.008f);
-                color.b = Mathf.Clamp01(color.b * lum + mariaT * 0.02f);
+                color.r = Mathf.Clamp01(color.r * lum - mariaT * 0.006f);
+                color.g = Mathf.Clamp01(color.g * lum);
+                color.b = Mathf.Clamp01(color.b * lum + mariaT * 0.008f);
                 color.a = a;
+                // En el borde suavizado, el suelo se funde con la sierra
+                // que tiene detrás (no con el cielo).
+                if (a < 1f && back.a > 0f)
+                {
+                    float outA = a + back.a * (1f - a);
+                    float wb = back.a * (1f - a) / outA;
+                    float wg = a / outA;
+                    color = new Color(color.r * wg + back.r * wb, color.g * wg + back.g * wb, color.b * wg + back.b * wb, outA);
+                }
                 pixels[iy * width + ix] = color;
             }
         }
-
 
         Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, true);
         tex.name = "Generated_LunarSurfaceTexture_" + data.index;
@@ -1224,6 +1728,26 @@ public class TerrainGenerator : MonoBehaviour
                 return true;
         }
         return false;
+    }
+
+    // Altura de la sierra lejana en x: el relieve suavizado (media de
+    // ±3u) un poco más arriba, con una onda lenta propia. Solo depende
+    // de x, así que dos trozos vecinos la ven igual en la costura. Detrás
+    // de una montaña cercana queda tapada; en los valles asoma.
+    private float RidgeHeightAt(float x)
+    {
+        float sum = 0f;
+        float weights = 0f;
+        for (int k = -4; k <= 4; k++)
+        {
+            float w = 5f - Mathf.Abs(k);
+            sum += HeightAt(x + k * 0.75f) * w;
+            weights += w;
+        }
+        int ridgeSeed = generationSeed ^ 0x2C1B3C6D;
+        float wave = Perlin2D(x * 0.35f + 11.7f, 5.3f, ridgeSeed) - 0.5f;
+        float detail = Perlin2D(x * 1.7f + 3.1f, 9.1f, ridgeSeed ^ 0x51ED270B) - 0.5f;
+        return sum / weights + (0.4f + wave * 0.6f + detail * 0.22f) * verticalScale;
     }
 
     private static uint Hash(uint x, uint y, uint seed)
@@ -1306,6 +1830,17 @@ public class TerrainGenerator : MonoBehaviour
             else DestroyImmediate(generatedSurfaceMaterial);
             generatedSurfaceMaterial = null;
         }
+        // Recursos compartidos de las luces de pista.
+        UnityEngine.Object[] padResources = { padLightSprite, padLightTexture, padLightMaterial };
+        foreach (UnityEngine.Object res in padResources)
+        {
+            if (res == null) continue;
+            if (Application.isPlaying) Destroy(res);
+            else DestroyImmediate(res);
+        }
+        padLightSprite = null;
+        padLightTexture = null;
+        padLightMaterial = null;
         for (int i = 0; i < generatedChunkSprites.Count; i++)
         {
             if (generatedChunkSprites[i] == null) continue;

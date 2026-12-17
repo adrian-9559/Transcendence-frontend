@@ -38,6 +38,10 @@ const MARK_BASE: [number, number, number] = [0xf2, 0xfe, 0xff];
 /** Mezcla el blanco base hacia el toque de la marca según `glow`
     (0 apagado, 1 encendido). Sin marca o sin luz no hay estilo que
     poner, y se devuelve nada para no pisar la hoja. */
+
+/** Pages that hang off the profile: the dock marks them as YOU. */
+const PROFILE_PAGES = ["/matches", "/achievements"];
+
 function touchOf(key: string, glow: number): string | undefined {
   const mark = MARK_TOUCH[key];
   if (!mark || glow <= 0) return undefined;
@@ -244,6 +248,7 @@ function MobileNavigation({
     "/game": "GAME",
     "/leaderboard": "RANKING",
     "/profile": "PROFILE",
+    "/matches": "MATCHES",
     "/signin": "SIGN IN",
     "/chat": "CHAT",
     "/settings": "SETTINGS",
@@ -341,9 +346,13 @@ export function MagnifyingDock({
      the old page after a back button or a link typed by hand, and it
      would need an effect to stay in step. GAME's href carries a hash
      and so has no pathname to match — it is the fallback, which is
-     the same item the dock opens on. */
-  const active =
-    DOCK.find((item) => {
+     the same item the dock opens on.
+
+     `/matches` and `/achievements` live under the profile (VIEW ALL
+     opens them, «← PROFILE» goes back), so they mark YOU too. */
+  const active = PROFILE_PAGES.some((page) => pathname.startsWith(page))
+    ? "you"
+    : DOCK.find((item) => {
       const base = item.href.split("#")[0];
       return base !== "/" && pathname.startsWith(base);
     })?.key ?? DOCK[0].key;

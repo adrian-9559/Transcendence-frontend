@@ -2,12 +2,14 @@ import {
   achievements,
   tiersUnlocked,
 } from "@/data/achievements";
-import { DeleteAccountButton } from "@/components/settings/delete-account-button";
 import { PilotAvatar } from "@/components/profile/pilot-avatar";
 import { signOutAction } from "@/app/actions/auth";
 
 import Link from "next/link";
 import { RecentAchievements } from "@/components/achievements/recent-achievements";
+import { MatchHistorySection } from "@/components/profile/match-history";
+import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
+import { getMatchHistory } from "@/lib/matches";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 import { PagePanel, PageShell } from "@/components/layout/page-shell";
@@ -23,10 +25,9 @@ import { PagePanel, PageShell } from "@/components/layout/page-shell";
  * layout porque un layout no se vuelve a renderizar al navegar:
  * protegida ahí, dejaría de aplicarse en el siguiente clic.
  *
- * Los datos de partida siguen siendo de mentira —vuelos, récords,
- * aterrizajes— porque el módulo del juego todavía no existe. Lo que sí
- * es real es la identidad: nombre, correo e identificador vienen de la
- * sesión. Los logros van aparte: el catálogo lo manda la tabla
+ * La identidad (nombre, nivel) viene de la sesión. Debajo, MATCHES:
+ * el historial real de partidas con el HIGH SCORE (ver
+ * `components/profile/match-history.tsx`). Los logros van aparte: el catálogo lo manda la tabla
  * `achievements` del backend y el progreso `GET /api/achievements`;
  * mientras esa ruta no exista se pinta la copia local con el progreso
  * a cero Y se dice —un cero sin explicar sería indistinguible de «no
@@ -40,7 +41,10 @@ export const metadata = {
 
 export default async function ProfilePage() {
   const user = await requireUser();
-  const progress = await getAchievements();
+  const [progress, matchHistory] = await Promise.all([
+    getAchievements(),
+    getMatchHistory(MATCH_PAGE_SIZE.summary),
+  ]);
 
   // Lo que manda es el catálogo del backend con su progreso. Sin la
   // ruta —o si no responde— se pinta la copia local entera con el
@@ -117,6 +121,8 @@ export default async function ProfilePage() {
           </div>
         </div>
       </PagePanel>
+
+      <MatchHistorySection variant="summary" initial={matchHistory} />
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
