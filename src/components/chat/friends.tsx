@@ -519,18 +519,27 @@ const RELATION_LABEL: Record<Relation, string> = {
   friend: "",
 };
 
-const quietButton =
-  "hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim " +
-  "transition-colors hover:border-alert/60 hover:text-alert " +
+/* Todos los botones de una fila miden lo mismo de alto (36 px), lleven
+   texto o solo icono: si no, el de icono parece más bajito que el de
+   al lado. Los de solo icono son cuadrados de ese mismo alto. */
+const rowButton = "hud inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 border ";
+
+const quietLook =
+  "border-vector-line text-vector-dim transition-colors hover:border-alert/60 hover:text-alert " +
   "disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-off";
 
+const quietButton = `${rowButton}px-3 ${quietLook}`;
+
 /* Lo mismo en cuadrado, para los botones que solo llevan icono. */
-const quietIcon = quietButton.replace("px-3 py-1.5", "p-1.5");
+const quietIcon = `${rowButton}w-9 ${quietLook}`;
+
+/* En el móvil el texto se esconde y el botón se queda cuadrado. */
+const iconOnPhone = "max-sm:w-9 max-sm:px-0";
 
 const primaryButton =
-  "hud cursor-pointer border border-neon px-3 py-1.5 text-neon transition-colors " +
-  "hover:bg-neon hover:text-void disabled:cursor-not-allowed " +
-  "disabled:border-vector-line disabled:text-vector-off";
+  rowButton +
+  "px-3 border-neon text-neon transition-colors hover:bg-neon hover:text-void " +
+  "disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-off";
 
 function ResultRow({
   pilot,
@@ -594,9 +603,9 @@ function ResultRow({
             type="button"
             onClick={onAdd}
             disabled={busy}
-            className={`${primaryButton} flex items-center gap-1.5`}
+            className={primaryButton}
           >
-            <UserPlus size={13} strokeWidth={2} aria-hidden />
+            <UserPlus size={15} strokeWidth={2} aria-hidden />
             ADD
           </button>
         )}
@@ -610,9 +619,9 @@ function ResultRow({
               onClick={onAccept}
               disabled={busy}
               aria-label={`Accept ${pilot.name}`}
-              className={`${primaryButton} flex items-center gap-1.5 max-sm:p-1.5`}
+              className={`${primaryButton} ${iconOnPhone}`}
             >
-              <Check size={13} strokeWidth={2.5} aria-hidden />
+              <Check size={15} strokeWidth={2.5} aria-hidden />
               <span className="max-sm:hidden">ACCEPT</span>
             </button>
             <button
@@ -622,7 +631,7 @@ function ResultRow({
               className={quietIcon}
               aria-label={`Decline the request from ${pilot.name}`}
             >
-              <X size={13} strokeWidth={2} aria-hidden />
+              <X size={15} strokeWidth={2} aria-hidden />
             </button>
           </>
         )}
@@ -633,9 +642,9 @@ function ResultRow({
             onClick={onCancel}
             disabled={busy}
             aria-label={`Cancel the request to ${pilot.name}`}
-            className={`${quietButton} flex items-center gap-1.5 max-sm:p-1.5`}
+            className={`${quietButton} ${iconOnPhone}`}
           >
-            <X size={13} strokeWidth={2} aria-hidden className="sm:hidden" />
+            <X size={15} strokeWidth={2} aria-hidden className="sm:hidden" />
             <span className="max-sm:hidden">CANCEL</span>
           </button>
         )}
@@ -651,9 +660,9 @@ function ResultRow({
               href={`/chat?with=${encodeURIComponent(pilot.id)}`}
               aria-label={`Chat with ${pilot.name}`}
               title="Chat"
-              className="hud border border-vector-line p-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+              className="hud inline-flex size-9 shrink-0 items-center justify-center border border-vector-line text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
             >
-              <MessageSquare size={13} strokeWidth={2} aria-hidden />
+              <MessageSquare size={15} strokeWidth={2} aria-hidden />
             </a>
             <button
               type="button"
@@ -662,7 +671,7 @@ function ResultRow({
               className={quietIcon}
               aria-label={`Remove ${pilot.name} from your friends`}
             >
-              <UserX size={13} strokeWidth={2} aria-hidden />
+              <UserX size={15} strokeWidth={2} aria-hidden />
             </button>
           </>
         )}
