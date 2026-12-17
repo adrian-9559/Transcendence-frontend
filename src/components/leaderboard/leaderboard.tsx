@@ -66,17 +66,17 @@ const scopes: { id: LeaderboardScope; label: string }[] = [
  * puntuación de cada piloto en UNA partida (`bestScore`). La suma de
  * todas sus partidas (`score`) no se ofrece: medía cuánto juega cada uno
  * —es la experiencia que sube el nivel—, no quién juega mejor.
+ *
+ * Tampoco se ofrecen las que el juego no tiene (asteroides, terreno
+ * destruido, golpes a jugadores: siempre llegan a 0) ni las sumas de
+ * combustible y tiempo de vuelo, que premian gastar más y jugar más,
+ * no hacerlo mejor. El backend las sigue aceptando.
  */
 const metrics: { id: LeaderboardMetric; label: string }[] = [
   { id: "bestScore", label: "HIGH SCORE" },
   { id: "distance", label: "DISTANCE" },
-  { id: "terrainTons", label: "TERRAIN TONS" },
-  { id: "playerHits", label: "PLAYER HITS" },
-  { id: "asteroidsDestroyed", label: "ASTEROIDS" },
   { id: "maxSpeed", label: "MAX SPEED" },
   { id: "avgSpeed", label: "AVG SPEED" },
-  { id: "fuel", label: "FUEL" },
-  { id: "timeMs", label: "FLIGHT TIME" },
   { id: "matchesPlayed", label: "MATCHES" },
 ];
 
