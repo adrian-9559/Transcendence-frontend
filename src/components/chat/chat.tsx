@@ -1046,6 +1046,22 @@ export function Chat() {
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <MessageSquare size={30} className="text-vector-off" aria-hidden />
             <p className="hud text-vector-dim">NO CONVERSATION OPEN</p>
+            {/* En el móvil este panel tapa la lista, así que necesita su
+                propia vuelta: si la conversación desaparece estando
+                abierta —otro borra el grupo, te echan—, sin esto no
+                habría forma de salir. En el escritorio la lista está al
+                lado y el botón se esconde (`chat-back`). */}
+            <button
+              type="button"
+              onClick={() => {
+                setChosenId(null);
+                setThreadOnly(false);
+              }}
+              className="chat-back hud flex cursor-pointer items-center gap-1.5 border border-vector-line px-3 py-2 text-[0.625rem] text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+            >
+              <ArrowLeft size={14} strokeWidth={2} aria-hidden />
+              BACK TO CHATS
+            </button>
           </div>
         )}
       </section>
@@ -1078,8 +1094,13 @@ export function Chat() {
           me={me}
           onClose={() => setManaging(null)}
           onChanged={reloadConversations}
-          onDeleted={() => {
+          onGone={() => {
+            /* El grupo ya no está: se suelta y, en el móvil, se vuelve a
+               la lista. Dejarlo elegido enseñaba «NO CONVERSATION OPEN»
+               en un panel sin botón de vuelta. */
             setManaging(null);
+            setChosenId(null);
+            setThreadOnly(false);
             reloadConversations();
           }}
         />
