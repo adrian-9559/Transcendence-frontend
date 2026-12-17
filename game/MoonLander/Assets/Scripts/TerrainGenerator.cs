@@ -68,10 +68,12 @@ public class TerrainGenerator : MonoBehaviour
     [Header("Piedras")]
     [Tooltip("Piedras dentro de la línea del suelo: mismo material y con colisión.")]
     [SerializeField] private bool drawRocks = true;
-    [Tooltip("Probabilidad de piedra cada 0.3 unidades.")]
-    [SerializeField] private float rockDensity = 0.32f;
+    [Tooltip("Probabilidad de piedra cada 0.6 unidades (0.45 ≈ 48 piedras cada 100 u).")]
+    [SerializeField] private float rockDensity = 0.45f;
     [Tooltip("Multiplica la densidad junto al borde de los cráteres.")]
-    [SerializeField] private float rimRockBoost = 2.2f;
+    [SerializeField] private float rimRockBoost = 1.5f;
+    [Tooltip("Hueco mínimo entre dos piedras (unidades).")]
+    [SerializeField] private float rockGap = 0.3f;
     [Tooltip("Tamaño de las piedras (1 = el de las pruebas).")]
     [SerializeField] private float rockScale = 1f;
     [Tooltip("Contraste de luz entre las caras de cada piedra.")]
@@ -494,62 +496,117 @@ public class TerrainGenerator : MonoBehaviour
         return y;
     }
 
+    private struct RockCandidate
+    {
+        public bool exists;
+        public float rx;
+        public float halfWidth;
+        public uint priority;
+    }
+
+    private const float RockCellUnits = 0.6f;
+
     /**
-     * Piedras entre x0 y x1: una celda global cada 0.3 u, como mucho una
-     * piedra por celda. Más junto al borde de los cráteres; nunca en su
-     * fondo, cerca de la salida ni en laderas muy empinadas. Cada piedra
-     * es un perfil de 6 vértices unidos en recta (caras planas), con los
-     * extremos por debajo del suelo: sale medio enterrada.
+     * Piedra candidata de la celda `cell` (celdas globales de 0.6 u, una
+     * como mucho). Tres tamaños: pequeñas (~45 %), medianas y alguna
+     * grande, más grandes junto a los cráteres. Nunca en el fondo de un
+     * cráter ni cerca de la salida; en laderas solo pequeñas o medianas
+     * y en las muy empinadas ninguna. Función pura de la celda.
+     */
+    private RockCandidate RockCandidateAt(int cell)
+    {
+        RockCandidate cand = new RockCandidate();
+        uint seed = (uint)generationSeed;
+        uint h = Hash((uint)cell, 0x50CEu, seed);
+        float rx = cell * RockCellUnits + ((h >> 8) & 255u) / 255f * RockCellUnits;
+        if (Mathf.Abs(rx) < 6f) return cand;
+
+        bool nearRim = false;
+        if (drawCraters && craterCellUnits > 0f)
+        {
+            int c = Mathf.FloorToInt(rx / craterCellUnits);
+            for (int k = c - 1; k <= c + 1; k++)
+            {
+                CraterInfo cr = CraterAt(k);
+                if (!cr.exists) continue;
+                float u = Mathf.Abs(rx - cr.cx) / cr.radius;
+                if (u < craterFloor + 0.1f) return cand;
+                if (u > 0.85f && u < 2f) nearRim = true;
+            }
+        }
+
+        float density = rockDensity * (nearRim ? rimRockBoost : 1f);
+        if ((h & 255u) / 255f > density) return cand;
+
+        float r = ((h >> 16) & 255u) / 255f;
+        float sizeClass = ((h >> 24) & 255u) / 255f;
+        float bigFrom = nearRim ? 0.75f : 0.85f;
+        float halfWidth = sizeClass < 0.45f ? 0.05f + r * 0.04f
+                        : sizeClass < bigFrom ? 0.14f + r * 0.1f
+                        : 0.3f + r * 0.2f;
+
+        float slope = Mathf.Abs(ProfileHeight(rx + 0.3f) - ProfileHeight(rx - 0.3f)) / 0.6f;
+        if (slope > 1.8f) return cand;
+        if (slope > 0.6f) halfWidth = Mathf.Min(halfWidth, 0.14f);
+
+        cand.exists = true;
+        cand.rx = rx;
+        cand.halfWidth = halfWidth * rockScale;
+        cand.priority = Hash((uint)cell, 0x9E37u, seed);
+        return cand;
+    }
+
+    /**
+     * Piedras entre x0 y x1. Una candidata se queda solo si ninguna
+     * vecina (3 celdas a cada lado) con más prioridad queda a menos de
+     * `rockGap` de ella: así nunca salen pegadas y la decisión depende
+     * solo de las celdas vecinas, igual en cualquier trozo. Cada piedra
+     * es un perfil de 6 vértices unidos en recta (caras planas) con los
+     * extremos bajo el suelo: sale medio enterrada.
      */
     private List<RockInfo> BuildRocks(float x0, float x1)
     {
         List<RockInfo> rocks = new List<RockInfo>();
         if (!drawRocks || rockDensity <= 0f) return rocks;
 
-        const float cellW = 0.3f;
         uint seed = (uint)generationSeed;
-        int c0 = Mathf.FloorToInt(x0 / cellW) - 2;
-        int c1 = Mathf.FloorToInt(x1 / cellW) + 2;
+        int c0 = Mathf.FloorToInt(x0 / RockCellUnits) - 1;
+        int c1 = Mathf.FloorToInt(x1 / RockCellUnits) + 1;
+        Dictionary<int, RockCandidate> cands = new Dictionary<int, RockCandidate>();
+        for (int cell = c0 - 3; cell <= c1 + 3; cell++)
+            cands[cell] = RockCandidateAt(cell);
+
         float[] baseUs = { -1f, -0.62f, -0.18f, 0.26f, 0.66f, 1f };
         float[] baseHs = { -0.25f, 0.62f, 1f, 0.88f, 0.5f, -0.25f };
 
         for (int cell = c0; cell <= c1; cell++)
         {
-            uint h = Hash((uint)cell, 0x50CDu, seed);
-            float rx = cell * cellW + ((h >> 8) & 255u) / 255f * cellW;
-            if (Mathf.Abs(rx) < 6f) continue;
+            RockCandidate a = cands[cell];
+            if (!a.exists) continue;
 
-            float density = rockDensity;
-            bool nearRim = false;
-            bool onFloor = false;
-            if (drawCraters && craterCellUnits > 0f)
+            bool keep = true;
+            for (int k = cell - 3; k <= cell + 3 && keep; k++)
             {
-                int c = Mathf.FloorToInt(rx / craterCellUnits);
-                for (int k = c - 1; k <= c + 1; k++)
-                {
-                    CraterInfo cr = CraterAt(k);
-                    if (!cr.exists) continue;
-                    float u = Mathf.Abs(rx - cr.cx) / cr.radius;
-                    if (u < craterFloor + 0.1f) onFloor = true;
-                    if (u > 0.85f && u < 2f) nearRim = true;
-                }
+                if (k == cell) continue;
+                RockCandidate b = cands[k];
+                if (!b.exists) continue;
+                bool tooClose = Mathf.Abs(a.rx - b.rx) < a.halfWidth + b.halfWidth + rockGap;
+                bool wins = b.priority > a.priority || (b.priority == a.priority && k < cell);
+                if (tooClose && wins) keep = false;
             }
-            if (onFloor) continue;
-            if (nearRim) density *= rimRockBoost;
-            if ((h & 255u) / 255f > density) continue;
+            if (!keep) continue;
 
-            float r = ((h >> 16) & 255u) / 255f;
-            bool big = ((h >> 24) & 255u) / 255f < (nearRim ? 0.16f : 0.06f);
-            float halfWidth = (big ? 0.2f + r * 0.16f : 0.045f + Mathf.Pow(r, 1.6f) * 0.11f) * rockScale;
-
-            float yl = ProfileHeight(rx - halfWidth);
-            float yr = ProfileHeight(rx + halfWidth);
-            if (Mathf.Abs(yr - yl) / (2f * halfWidth) > 0.7f) continue;
+            // Las grandes, algo más chatas; las medianas, más altas.
+            float hr = (Hash((uint)cell, 3u, seed ^ 0x0Bu) & 255u) / 255f;
+            float w = a.halfWidth / Mathf.Max(0.01f, rockScale);
+            float heightFactor = w > 0.28f ? 0.5f + hr * 0.3f
+                               : w > 0.12f ? 0.65f + hr * 0.35f
+                               : 0.55f + hr * 0.4f;
 
             RockInfo rock = new RockInfo();
-            rock.rx = rx;
-            rock.halfWidth = halfWidth;
-            rock.height = halfWidth * (0.55f + (Hash((uint)cell, 3u, seed ^ 0x0Bu) & 255u) / 255f * 0.4f) * verticalScale;
+            rock.rx = a.rx;
+            rock.halfWidth = a.halfWidth;
+            rock.height = a.halfWidth * heightFactor * verticalScale;
             rock.us = (float[])baseUs.Clone();
             rock.hs = (float[])baseHs.Clone();
             for (int k = 1; k <= 4; k++)

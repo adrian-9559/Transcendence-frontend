@@ -445,8 +445,11 @@ terreno **infinito a lo ancho**, trozo a trozo:
      fuertes ni cerca de la salida.
    - **Piedras** (`drawRocks`, `BuildRocks`): bultos de caras planas
      sumados a la línea, así que tienen el mismo material y **colisión**.
-     Más junto al borde de los cráteres; nunca en su fondo, en las
-     plataformas (±0,6 u) ni en la salida. Para que quepan en la línea,
+     Por toda la superficie (~48 cada 100 u), en tres tamaños
+     (pequeñas, medianas y alguna grande), con un hueco mínimo de
+     `rockGap` entre ellas. Algo más junto al borde de los cráteres; en
+     laderas solo pequeñas o medianas; nunca en el fondo de un cráter,
+     en las plataformas (±0,6 u) ni en la salida. Para que quepan en la línea,
      `sampleSpacing` baja a 0,04 (≈1.500 puntos por trozo).
 6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
