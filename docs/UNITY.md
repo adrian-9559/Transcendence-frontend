@@ -421,20 +421,56 @@ terreno **infinito a lo ancho**, trozo a trozo:
    salida, con la zona central reservada como base segura). **Cuanto
    más lejos del origen, mayor el multiplicador** y más estrecha la
    plataforma — así el riesgo paga.
-5. **Suelo lunar** (`BakeChunk`): textura por trozo de **color
-   sólido** (`regolithSurfaceColor`), sin degradado, sin grano, sin
-   manchas y sin arista clara arriba — el píxel de borde lleva la
-   opacidad de la fracción real, así el cielo se cuela suave y la
-   silueta sigue el terreno sin dientes. Va en `sortingOrder = -1`,
-   detrás de las plataformas.
+   - **Transición sin escalón**: el suelo se lleva del todo hasta la
+     altura de la base (`padBlendStrength = 1`; antes solo al 70 % y
+     quedaba una pared en un lado). La transición mide al menos 1 u y
+     se alarga con el desnivel para no pasar de la cuesta
+     `padBlendSlope` (tope `padMaxBlend` u por lado).
+   - **Aspecto «luces de pista»**: la pista es una línea blanca
+     (`padColor`, `padLineWidthFactor` veces la línea del suelo), con
+     una luz ámbar con halo en cada punta y `padTrailDots` puntitos que
+     siguen hacia fuera apoyados en el suelo (`CreatePadLights`). Las
+     luces usan un material sin iluminar para brillar aunque el suelo
+     esté a oscuras; `padLights` las apaga.
+5. **Suelo lunar** (`BakeChunk`), estilo «luna oscura»: textura por
+   trozo en gris oscuro que se apaga hacia abajo (`surfaceTopColor` →
+   `surfaceMidColor` al 40 % → `surfaceDeepColor` a
+   `surfaceGradientDepth` unidades bajo la superficie), con manchas
+   suaves y grano fino, sin cráteres dibujados (en 2D los cráteres y
+   montañas los hace la silueta). Detrás del borde va una **sierra
+   lejana** sin colisión
+   (`drawFarRidge`, `RidgeHeightAt`). Todo es función pura de `x`
+   mundial, así que los trozos empalman sin costura. Va en
+   `sortingOrder = -1`, detrás de las plataformas; la silueta clara es
+   la línea del terreno (`terrainColor` de la escena). El degradado y
+   la luz se calculan con el terreno **sin piedras** (`BaseHeightAt`),
+   para que cada piedra no deje una franja vertical debajo.
+   - **Relieve variado** (`varyRelief`): un ruido lento reparte zonas
+     llanas (~25 %), normales (~45 %) y difíciles (~30 %), de unas
+     15–20 unidades cada una (`ReliefFactor`, `DetailFactor`).
+   - **Valles anchos** (`stretchValleys`): el paso entre anclas varía
+     de ~1,4 a ~4,4 unidades a lo largo del mapa (`AnchorT`).
+   - **Cráteres** (`drawCraters`, `ApplyCraters`): en la propia línea,
+     con borde, cuenco y fondo plano para aterrizar; ~1 de cada 3 sale
+     ancho. Uno como mucho cada `craterCellUnits`, nunca en pendientes
+     fuertes ni cerca de la salida.
+   - **Piedras** (`drawRocks`, `BuildRocks`): bultos de caras planas
+     sumados a la línea, así que tienen el mismo material y **colisión**.
+     Por toda la superficie (~48 cada 100 u), en tres tamaños
+     (pequeñas, medianas y alguna grande), con un hueco mínimo de
+     `rockGap` entre ellas. Algo más junto al borde de los cráteres; en
+     laderas solo pequeñas o medianas; nunca en el fondo de un cráter,
+     en las plataformas (±0,6 u) ni en la salida. Para que quepan en la línea,
+     `sampleSpacing` baja a 0,04 (≈1.500 puntos por trozo).
 6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
    componente `LandingPad`).
 7. **Cuevas**: desactivadas (`cavesPerChunk = 0`) para quedarse con el
    relieve del terreno original; subiendo ese valor en el Inspector
    vuelven (techo, suelo, repisas).
-8. **Etiquetas**: un `TextMeshPro` con el multiplicador bajo cada
-   plataforma.
+8. **Etiquetas**: un `TextMeshPro` en negrita con el multiplicador bajo
+   cada plataforma, en claro (`padLabelColor`) para leerse sobre el
+   suelo oscuro.
 9. `GetHeightAt(worldX)` interpola la altura para el HUD.
 
 > Todo objeto generado se llama `Generated_*` y `ClearGeneratedObjects`
