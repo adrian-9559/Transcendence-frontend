@@ -421,12 +421,17 @@ terreno **infinito a lo ancho**, trozo a trozo:
    salida, con la zona central reservada como base segura). **Cuanto
    más lejos del origen, mayor el multiplicador** y más estrecha la
    plataforma — así el riesgo paga.
-5. **Suelo lunar** (`BakeChunk`): textura por trozo de **color
-   sólido** (`regolithSurfaceColor`), sin degradado, sin grano, sin
-   manchas y sin arista clara arriba — el píxel de borde lleva la
-   opacidad de la fracción real, así el cielo se cuela suave y la
-   silueta sigue el terreno sin dientes. Va en `sortingOrder = -1`,
-   detrás de las plataformas.
+5. **Suelo lunar** (`BakeChunk`), estilo «luna oscura»: textura por
+   trozo en gris oscuro que se apaga hacia abajo (`surfaceTopColor` →
+   `surfaceMidColor` al 40 % → `surfaceDeepColor` a
+   `surfaceGradientDepth` unidades bajo la superficie), con manchas
+   suaves y grano fino. Dentro lleva **cráteres** achatados (sombra
+   arriba, borde de abajo iluminado; `craterDensity` por unidad) y,
+   detrás del borde, una **sierra lejana** sin colisión
+   (`drawFarRidge`, `RidgeHeightAt`). Todo es función pura de `x`
+   mundial, así que los trozos empalman sin costura. Va en
+   `sortingOrder = -1`, detrás de las plataformas; la silueta clara es
+   la línea del terreno (`terrainColor` de la escena).
 6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
    componente `LandingPad`).
