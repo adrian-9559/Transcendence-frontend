@@ -2,6 +2,10 @@ node_modules
 .next
 out
 build
+# El proyecto Unity no se necesita para compilar Next: el WebGL ya
+# compilado y versionado va en public/unity/. Sin esto, el contexto
+# arrastra los ~2,2 GB de game/MoonLander/Library en cada build.
+game/
 coverage
 .env
 .env.*
