@@ -189,6 +189,24 @@
   text-transform: uppercase;
   color: var(--color-vector);
   text-shadow: 0.07em 0.07em 0 rgb(0 0 0 / 0.9);
+  transition:
+    color 0.35s ease,
+    text-shadow 0.35s ease;
+}
+
+/* ── remarcado de la mitad elegida ────────────────────────────
+   Como en las tarjetas (`.mode-title` en selection.css): al pasar
+   a un lado o al elegirlo, el titular se tiñe del acento y brilla.
+   Sin esto solo se apagaba la OTRA mitad y la elegida se quedaba
+   en blanco igual que en reposo. */
+.split-half[data-near="0"] .split-headline,
+.split-half:focus-within .split-headline,
+.split-half[data-state="selected"] .split-headline {
+  color: var(--color-neon);
+  text-shadow:
+    0.07em 0.07em 0 rgb(0 0 0 / 0.9),
+    0 0 6px color-mix(in oklab, var(--color-neon) 60%, transparent),
+    0 0 24px var(--glow-soft);
 }
 
 /* the blurb is not set in the hero — see split-hero.tsx — but the
@@ -456,6 +474,12 @@
     color-mix(in oklab, var(--color-neon) 14%, transparent),
     transparent 70%
   );
+}
+
+/* la mitad elegida refuerza su halo de acento (el de reposo es el
+   mismo en las dos mitades y no marca ninguna elección) */
+.split-half[data-state="selected"]::before {
+  filter: brightness(1.8) saturate(1.35);
 }
 
 /* with one mode locked the other steps back, the way the cards dim
