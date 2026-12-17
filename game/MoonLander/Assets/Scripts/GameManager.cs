@@ -86,6 +86,11 @@ public class GameManager : MonoBehaviour
         // que la web pueda mandarle el modo nada más arrancar).
         APIManager.Ensure();
 
+        // En carrera, cada carga de escena (la inicial y cada RETRY)
+        // reanuncia el descenso: la web vuelve el estado a `flying`.
+        if (APIManager.ResolveMode() == "race")
+            WebBridge.NotifyRaceStart();
+
         if (resultText != null)
             resultText.text = "";
 

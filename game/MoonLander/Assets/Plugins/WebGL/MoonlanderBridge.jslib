@@ -28,4 +28,8 @@ mergeInto(LibraryManager.library, {
       new CustomEvent("moonlander:telemetry", { detail: json })
     );
   },
+
+  MoonlanderNotifyRaceStart: function () {
+    window.dispatchEvent(new CustomEvent("moonlander:race-start"));
+  },
 });

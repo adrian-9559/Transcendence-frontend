@@ -27,6 +27,9 @@ public static class WebBridge
 
     [System.Runtime.InteropServices.DllImport("__Internal")]
     private static extern void MoonlanderNotifyTelemetry(string json);
+
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void MoonlanderNotifyRaceStart();
 #endif
 
     /**
@@ -115,6 +118,30 @@ public static class WebBridge
         {
             UnityEngine.Debug.LogWarning(
                 "Puente web no disponible (telemetría): " + e.Message);
+            return false;
+        }
+#else
+        return false;
+#endif
+    }
+
+    /**
+     * En carrera: (re)arranca un descenso (cada RETRY recarga la
+     * escena). La web vuelve el estado del vuelo a `flying` y limpia
+     * el marcador de la última jugada.
+     */
+    public static bool NotifyRaceStart()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        try
+        {
+            MoonlanderNotifyRaceStart();
+            return true;
+        }
+        catch (System.Exception e)
+        {
+            UnityEngine.Debug.LogWarning(
+                "Puente web no disponible (carrera): " + e.Message);
             return false;
         }
 #else
