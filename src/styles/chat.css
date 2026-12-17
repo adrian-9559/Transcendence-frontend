@@ -23,7 +23,10 @@
     display: none;
   }
 
-  .chat-shell[data-pane="thread"] .chat-list {
+  /* Con un hilo abierto la columna entera se aparta —también la
+     fila de FRIENDS y el «+»—: el hilo se queda el panel completo y la
+     vuelta está en su cabecera. */
+  .chat-shell[data-pane="thread"] .chat-side {
     display: none;
   }
 }
