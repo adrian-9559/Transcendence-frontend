@@ -18,14 +18,16 @@ import { useEffect, useState } from "react";
  * de la pantalla o REMATCH). Así no hay un socket autenticado
  * girando el ping cada 25 s en el menú de modos.
  *
- * ── POR QUÉ EL TOKEN SE PIDE AL BACKEND ─────────────────────
- * `GET /api/race/token` vive en el backend (no en un Route Handler
- * de Next como el del chat): la URL sale de `NEXT_PUBLIC_API_URL` y
- * la petición va con `credentials: "include"` para que la cookie de
- * sesión viaje. La respuesta se asume `{ token }`; el lector además
- * acepta el sobre `{ data: { token } }` por si el backend contesta
- * con su envoltorio habitual. La URL del socket se deriva de la
- * misma base (`http`→`ws`), igual que `chatSocketUrl` en el servidor.
+ * ── POR QUÉ EL TOKEN LO DA UNA RUTA DE NEXT ────────────────
+ * `GET /api/race/token` vive en el Route Handler de Next, no en el
+ * backend: la cookie de sesión es del dominio de la web y, en
+ * producción (Vercel → Render), un fetch directo al backend no la
+ * lleva —`SameSite=Lax` no manda cookies cross-site— así que el
+ * token saldría siempre401. Pidiéndolo en el mismo origen, la cookie
+ * viaja y es el servidor quien se lo manda al backend. La respuesta
+ * es `{ token, url }`: la URL del socket (`http`→`ws`) también sale
+ * de ahí, igual que `chatSocketUrl` en el chat; si algún día no
+ * llegara, se recalcilla localmente como respaldo.
  *
  * ── POR QUÉ HAY REINTENTO Y PING ───────────────────────────
  * El backend duerme en Render y la red se cae: sin reconexión la
@@ -210,10 +212,6 @@ function apiBase(): string {
   return url;
 }
 
-function raceTokenUrl(): string {
-  return `${apiBase()}/api/race/token`;
-}
-
 function raceSocketUrl(): string {
   const scheme = apiBase().replace(/^http/i, (match) =>
     match === "https" ? "wss" : "ws",
@@ -233,12 +231,12 @@ class TokenError extends Error {
   }
 }
 
-/** `GET /api/race/token` → `{ token }` (acepta también `{data:{token}}`). */
-async function fetchToken(): Promise<string> {
+/** `GET /api/race/token` (mismo origen) → `{ token, url }`. */
+async function fetchToken(): Promise<{ token: string; url: string }> {
   let response: Response;
 
   try {
-    response = await fetch(raceTokenUrl(), {
+    response = await fetch("/api/race/token", {
       cache: "no-store",
       credentials: "include",
       headers: { Accept: "application/json" },
@@ -258,7 +256,11 @@ async function fetchToken(): Promise<string> {
     throw new TokenError(502);
   }
 
-  const value = body as { token?: unknown; data?: { token?: unknown } };
+  const value = body as {
+    token?: unknown;
+    url?: unknown;
+    data?: { token?: unknown };
+  };
   const token =
     typeof value?.token === "string"
       ? value.token
@@ -268,7 +270,13 @@ async function fetchToken(): Promise<string> {
 
   if (!token) throw new TokenError(502);
 
-  return token;
+  /* La URL la manda el servidor; si no llega, se recalcula aquí. */
+  const url =
+    typeof value.url === "string" && value.url.length > 0
+      ? value.url
+      : raceSocketUrl();
+
+  return { token, url };
 }
 
 function connect(): void {
@@ -287,11 +295,11 @@ function connect(): void {
   patch({ connecting: true });
 
   void fetchToken().then(
-    (token) => {
+    ({ token, url }) => {
       /* Entre el `await` y aquí la sala puede haberse cerrado. */
       if (stopped || socket !== null) return;
 
-      open(token);
+      open(token, url);
     },
     (error: unknown) => {
       if (stopped) return;
@@ -315,11 +323,11 @@ function connect(): void {
   );
 }
 
-function open(token: string): void {
+function open(token: string, url: string): void {
   let live: WebSocket;
 
   try {
-    live = new WebSocket(raceSocketUrl());
+    live = new WebSocket(url);
   } catch {
     schedule();
     return;

@@ -9,6 +9,11 @@ export type Mode = {
   headline: [string, string];
   blurb: string;
   variant: "peak" | "plateau";
+  /* Escena del split hero: los modos multijugador pintan las DOS
+     naves con llamas y el campo de warp —la estética de carrera que
+     traía el coming-soon—, aunque ya estén disponibles. Los de un
+     jugador, una nave. */
+  multiplayer?: boolean;
   /* What the player can do with the mode right now. `coming-soon`
      keeps the half on screen (the split hero is a composition, not a
      list — pulling the right side out would leave a hole) but takes
@@ -35,5 +40,6 @@ export const modes: Mode[] = [
     blurb:
       "Two pilots, one terrain. Land clean to pull ahead — one explosion and the race is lost.",
     variant: "plateau",
+    multiplayer: true,
   },
 ];

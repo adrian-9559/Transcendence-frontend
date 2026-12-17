@@ -270,10 +270,14 @@ export function SplitHero({
               </span>
             </button>
 
-            {/* the scene, behind everything and never a target */}
+            {/* the scene, behind everything and never a target.
+                La escena multijugador —dos naves con llamas y warp—
+                pintaba solo mientras RACE era `coming-soon`; al
+                volverla jugable se perdió. Ahora la decide el modo
+                (`multiplayer`), no su disponibilidad. */}
             <div className="split-scene" aria-hidden="true">
               <Stars />
-              {comingSoon ? (
+              {comingSoon || mode.multiplayer ? (
                 <>
                   <WarpStars />
                   <div className="split-scene-lander split-scene-lander--lead">
