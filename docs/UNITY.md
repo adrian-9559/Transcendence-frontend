@@ -431,7 +431,23 @@ terreno **infinito a lo ancho**, trozo a trozo:
    (`drawFarRidge`, `RidgeHeightAt`). Todo es función pura de `x`
    mundial, así que los trozos empalman sin costura. Va en
    `sortingOrder = -1`, detrás de las plataformas; la silueta clara es
-   la línea del terreno (`terrainColor` de la escena).
+   la línea del terreno (`terrainColor` de la escena). El degradado y
+   la luz se calculan con el terreno **sin piedras** (`BaseHeightAt`),
+   para que cada piedra no deje una franja vertical debajo.
+   - **Relieve variado** (`varyRelief`): un ruido lento reparte zonas
+     llanas (~25 %), normales (~45 %) y difíciles (~30 %), de unas
+     15–20 unidades cada una (`ReliefFactor`, `DetailFactor`).
+   - **Valles anchos** (`stretchValleys`): el paso entre anclas varía
+     de ~1,4 a ~4,4 unidades a lo largo del mapa (`AnchorT`).
+   - **Cráteres** (`drawCraters`, `ApplyCraters`): en la propia línea,
+     con borde, cuenco y fondo plano para aterrizar; ~1 de cada 3 sale
+     ancho. Uno como mucho cada `craterCellUnits`, nunca en pendientes
+     fuertes ni cerca de la salida.
+   - **Piedras** (`drawRocks`, `BuildRocks`): bultos de caras planas
+     sumados a la línea, así que tienen el mismo material y **colisión**.
+     Más junto al borde de los cráteres; nunca en su fondo, en las
+     plataformas (±0,6 u) ni en la salida. Para que quepan en la línea,
+     `sampleSpacing` baja a 0,04 (≈1.500 puntos por trozo).
 6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
    componente `LandingPad`).
