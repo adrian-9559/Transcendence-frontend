@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, UserPlus, UserX, X } from "lucide-react";
+import { Check, MessageSquare, UserPlus, UserX, X } from "lucide-react";
 import { PilotMark } from "@/components/profile/pilot-mark";
 import { PresenceDot } from "@/components/chat/presence-dot";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -74,8 +74,14 @@ const MIN_CHARS = 2;
 /** Y por encima tampoco: es el tope al que recorta la ruta. */
 const MAX_CHARS = 40;
 
-export function Friends() {
+export function Friends({
+  back,
+}: {
+  /** El botón de volver a la lista, que solo existe en pantalla estrecha. */
+  back?: React.ReactNode;
+}) {
   const { user } = useAuth();
+  const [tab, setTab] = useState<"friends" | "requests">("friends");
   const me = user?.id ?? null;
 
   /* `null` mientras no hay respuesta, como en el chat: una lista vacía
@@ -122,7 +128,11 @@ export function Friends() {
 
     void loadCircle().then(
       (loaded) => {
-        if (live) setCircle(loaded);
+        if (!live) return;
+        setCircle(loaded);
+        /* Con alguien esperando respuesta se entra por ahí: es lo único
+           de esta pantalla que pide algo. */
+        if (loaded.incoming.length > 0) setTab("requests");
       },
       () => {
         if (!live) return;
@@ -257,41 +267,69 @@ export function Friends() {
      `result.status === "ok"` y no de un `?? []` que mentiría igual. */
   const listed =
     result?.status === "ok" ? result.users.filter((pilot) => pilot.id !== me) : [];
-  const known = new Set(
-    [...(circle?.friends ?? []), ...(circle?.incoming ?? []), ...(circle?.outgoing ?? [])].map(
-      (pilot) => pilot.id,
-    ),
-  );
+  const friendIds = new Set((circle?.friends ?? []).map((pilot) => pilot.id));
+  const incomingIds = new Set((circle?.incoming ?? []).map((pilot) => pilot.id));
+  const outgoingIds = new Set((circle?.outgoing ?? []).map((pilot) => pilot.id));
+
+  /* La relación de verdad de cada resultado, y no un «ya lo tienes»
+     para todo: un amigo se abre, una solicitud que te han mandado se
+     acepta desde aquí mismo y una que mandaste dice que está enviada. */
+  const relationOf = (id: string): Relation =>
+    friendIds.has(id)
+      ? "friend"
+      : incomingIds.has(id)
+        ? "incoming"
+        : outgoingIds.has(id)
+          ? "outgoing"
+          : "none";
+
+  const requests = circle ? circle.incoming.length + circle.outgoing.length : 0;
+
+  /* Mientras se busca, la búsqueda ocupa el panel entero: las pestañas
+     siguen arriba, pero lo que se ve debajo es lo que se ha pedido. */
+  const showingSearch = query.length > 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Un aviso va arriba y solo, no en la fila que falló. Enseñar el
-          mismo error cuatro veces si fallan cuatro filas es ruido, y
-          ponerlo junto a cada fila obliga a recorrer la pantalla
-          mirando cuál tiene el texto para saber cuál ha fallado. Aquí
-          arriba dice lo único que importa: no se ha podido hacer. */}
-      {problem && (
-        <p
-          role="alert"
-          className="hud border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
-        >
-          {problem}
-        </p>
-      )}
-
-      {/* ── el buscador ─────────────────────────────────────── */}
-      <section className="p-5 sm:p-6">
-        <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
-          <h2 className="hud text-vector">FIND PILOTS</h2>
-          <span className="hud text-vector-mid">SEARCH</span>
+    <>
+      {/* ── cabecera: dos pestañas y nada más ──────────────────
+          Hace de título y de índice a la vez. Lo que antes eran cuatro
+          rótulos —FRIENDS, CREW, REQUESTS, SENT— son aquí dos
+          pestañas con su cuenta. */}
+      <header className="flex items-stretch gap-1 border-b border-vector-line px-4 sm:px-5">
+        {back}
+        <div role="tablist" aria-label="Friends" className="flex items-stretch gap-5">
+          <Tab
+            active={tab === "friends"}
+            onClick={() => setTab("friends")}
+            label="FRIENDS"
+            count={circle?.friends.length ?? null}
+          />
+          <Tab
+            active={tab === "requests"}
+            onClick={() => setTab("requests")}
+            label="REQUESTS"
+            count={circle ? requests : null}
+            hot={(circle?.incoming.length ?? 0) > 0}
+          />
         </div>
+      </header>
 
+      <div className="friends-view min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        {problem && (
+          <p
+            role="alert"
+            className="hud mb-4 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
+          >
+            {problem}
+          </p>
+        )}
+
+        {/* ── el buscador: siempre arriba, sin rótulo encima ──── */}
         <label className="sr-only" htmlFor="friend-search">
-          Search pilots
+          Add a pilot by name or email
         </label>
-
         <div className="relative">
-          <Search
+          <UserPlus
             size={15}
             strokeWidth={2}
             aria-hidden
@@ -305,202 +343,203 @@ export function Friends() {
             placeholder="Name or email"
             autoComplete="off"
             spellCheck={false}
-            /* El mismo recorte que aplica `/api/users` al mandar la
-               consulta. Sin esto se pueden escribir 80 caracteres y la
-               búsqueda se hace por los 40 primeros: el campo enseña una
-               cosa y se busca otra, y el que escribió no tiene forma de
-               saber cuál de las dos es la equivocada. */
             maxLength={MAX_CHARS}
             aria-busy={searching}
             className="pixel-case w-full border border-vector-line bg-transparent py-2.5 pr-3 pl-9 text-vector normal-case outline-none placeholder:text-vector-off focus:border-neon/60"
           />
         </div>
 
-        <div aria-live="polite">
-          {query.length > 0 && query.length < MIN_CHARS && (
-            <p className="hud mt-3 text-[0.625rem] text-vector-mid">
-              TYPE AT LEAST {MIN_CHARS} CHARACTERS
-            </p>
-          )}
-
-          {searching && (
-            <p className="hud mt-3 text-[0.625rem] text-vector-mid">SEARCHING…</p>
-          )}
-
-          {/* Los tres finales de una búsqueda, y solo uno de ellos puede
-              decir que no hay nadie con ese nombre: el que ha devuelto
-              filas de verdad. Los otros dos son fallos, y un fallo que
-              se enseña como una lista vacía hace que quien busca piense
-              que su amigo no está registrado —que era exactamente lo que
-              pasaba aquí—. */}
-          {!searching && result?.status === "missing" && (
-            <p className="hud mt-3 text-[0.625rem] text-alert">
-              THE BACKEND HAS NO SEARCH ROUTE YET
-            </p>
-          )}
-
-          {!searching && result?.status === "failed" && (
-            <p
-              role="alert"
-              className="hud mt-3 flex items-baseline justify-between gap-3 text-[0.625rem] text-alert"
-            >
-              <span>{result.message.toUpperCase()}</span>
-              {/* «Try again» solo es una frase si hay forma de intentarlo
-                  otra vez. Bajar el contador relanza el efecto, que es lo
-                  único que sabe buscar. */}
-              <button
-                type="button"
-                onClick={() => setRetries((n) => n + 1)}
-                className="shrink-0 underline underline-offset-2 hover:text-vector"
+        {showingSearch ? (
+          <div aria-live="polite">
+            {query.length < MIN_CHARS && <Note>TYPE AT LEAST {MIN_CHARS} CHARACTERS</Note>}
+            {searching && <Note>SEARCHING…</Note>}
+            {!searching && result?.status === "missing" && (
+              <Note alert>THE BACKEND HAS NO SEARCH ROUTE YET</Note>
+            )}
+            {!searching && result?.status === "failed" && (
+              <p
+                role="alert"
+                className="hud mt-3 flex items-baseline justify-between gap-3 text-[0.625rem] text-alert"
               >
-                RETRY
-              </button>
-            </p>
-          )}
-
-          {!searching && result?.status === "ok" && listed.length === 0 && (
-            <p className="hud mt-3 text-[0.625rem] text-vector-mid">NOBODY WITH THAT NAME</p>
-          )}
-
-          {!searching && listed.length > 0 && (
-            <ul className="mt-3 divide-y divide-vector-line border-t border-vector-line">
-              {listed.map((pilot) => (
-                <ResultRow
-                  key={pilot.id}
-                  pilot={pilot}
-                  relation={known.has(pilot.id) ? "known" : "none"}
-                  busy={busy.has(pilot.id)}
-                  onAdd={() => run(pilot.id, () => askToBeFriends(pilot.id))}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      {/* ── las solicitudes entrantes ───────────────────────── */}
-      {circle !== null && circle.incoming.length > 0 && (
-        <Panel title="REQUESTS" count={circle.incoming.length}>
-          {circle.incoming.map((pilot) => (
-            <ResultRow
-              key={pilot.id}
-              pilot={pilot}
-              relation="incoming"
-              busy={busy.has(pilot.id)}
-              onAccept={() => run(pilot.id, () => acceptRequest(pilot.id))}
-              onDecline={() => run(pilot.id, () => endFriendship(pilot.id))}
-            />
-          ))}
-        </Panel>
-      )}
-
-      {/* ── las salientes ───────────────────────────────────── */}
-      {circle !== null && circle.outgoing.length > 0 && (
-        <Panel title="SENT" count={circle.outgoing.length}>
-          {circle.outgoing.map((pilot) => (
-            <ResultRow
-              key={pilot.id}
-              pilot={pilot}
-              relation="outgoing"
-              busy={busy.has(pilot.id)}
-              onCancel={() => run(pilot.id, () => endFriendship(pilot.id))}
-            />
-          ))}
-        </Panel>
-      )}
-
-      {/* ── los amigos ──────────────────────────────────────── */}
-      <section className="p-5 sm:p-6">
-        <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
-          <h2 className="hud text-vector">FRIENDS</h2>
-          <span className="hud text-vector-mid">
-            {circle ? String(circle.friends.length).padStart(2, "0") : "··"}
-          </span>
-        </div>
-
-        {circle === null ? (
-          <ul aria-busy="true">
+                <span>{result.message.toUpperCase()}</span>
+                <button
+                  type="button"
+                  onClick={() => setRetries((n) => n + 1)}
+                  className="shrink-0 underline underline-offset-2 hover:text-vector"
+                >
+                  RETRY
+                </button>
+              </p>
+            )}
+            {!searching && result?.status === "ok" && listed.length === 0 && (
+              <Note>NOBODY WITH THAT NAME</Note>
+            )}
+            {!searching && listed.length > 0 && (
+              <ul className="mt-2 divide-y divide-vector-line">
+                {listed.map((pilot) => {
+                  const relation = relationOf(pilot.id);
+                  return (
+                    <ResultRow
+                      key={pilot.id}
+                      pilot={pilot}
+                      relation={relation}
+                      busy={busy.has(pilot.id)}
+                      onAdd={() => run(pilot.id, () => askToBeFriends(pilot.id))}
+                      onAccept={() => run(pilot.id, () => acceptRequest(pilot.id))}
+                      onDecline={() => run(pilot.id, () => endFriendship(pilot.id))}
+                      onCancel={() => run(pilot.id, () => endFriendship(pilot.id))}
+                      onRemove={() => run(pilot.id, () => endFriendship(pilot.id))}
+                    />
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : circle === null ? (
+          <ul aria-busy="true" className="mt-2">
             {[0, 1, 2].map((row) => (
               <li key={row} className="flex items-center gap-3 py-3">
-                <span className="block size-[34px] shrink-0 rounded-full bg-vector-line" />
+                <span className="block size-[38px] shrink-0 bg-vector-line" />
                 <span className="flex-1 space-y-2">
                   <span className="block h-2 w-28 bg-vector-line" />
-                  <span className="block h-2 w-40 bg-vector-line" />
+                  <span className="block h-2 w-16 bg-vector-line" />
                 </span>
               </li>
             ))}
           </ul>
-        ) : circle.friends.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <UserPlus size={26} className="text-vector-off" aria-hidden />
-            <p className="hud text-vector-dim">NO FRIENDS YET</p>
-            <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-              Search for a pilot above and send them a request. The chat opens up as soon
-              as they accept.
-            </p>
-          </div>
+        ) : tab === "friends" ? (
+          circle.friends.length === 0 ? (
+            <Empty>Search for a pilot above. The chat opens once they accept.</Empty>
+          ) : (
+            <ul className="mt-2 divide-y divide-vector-line">
+              {circle.friends.map((pilot) => (
+                <ResultRow
+                  key={pilot.id}
+                  pilot={pilot}
+                  relation="friend"
+                  busy={busy.has(pilot.id)}
+                  onRemove={() => run(pilot.id, () => endFriendship(pilot.id))}
+                />
+              ))}
+            </ul>
+          )
+        ) : requests === 0 ? (
+          <Empty>No requests right now.</Empty>
         ) : (
-          <ul className="divide-y divide-vector-line">
-            {circle.friends.map((pilot) => (
+          /* Recibidas y enviadas en la misma lista: las que piden algo
+             de ti van primero, y cada fila ya dice cuál es cuál. */
+          <ul className="mt-2 divide-y divide-vector-line">
+            {circle.incoming.map((pilot) => (
               <ResultRow
                 key={pilot.id}
                 pilot={pilot}
-                relation="friend"
+                relation="incoming"
                 busy={busy.has(pilot.id)}
-                onRemove={() => run(pilot.id, () => endFriendship(pilot.id))}
+                onAccept={() => run(pilot.id, () => acceptRequest(pilot.id))}
+                onDecline={() => run(pilot.id, () => endFriendship(pilot.id))}
+              />
+            ))}
+            {circle.outgoing.map((pilot) => (
+              <ResultRow
+                key={pilot.id}
+                pilot={pilot}
+                relation="outgoing"
+                busy={busy.has(pilot.id)}
+                onCancel={() => run(pilot.id, () => endFriendship(pilot.id))}
               />
             ))}
           </ul>
         )}
-      </section>
-    </div>
+      </div>
+    </>
   );
 }
 
-/** Un panel con su cuenta arriba. El esqueleto no cabe aquí: lo pinta la sección de amigos. */
-function Panel({
-  title,
+/** Una pestaña de la cabecera, con su cuenta al lado. */
+function Tab({
+  active,
+  onClick,
+  label,
   count,
-  children,
+  hot = false,
 }: {
-  title: string;
-  count: number;
-  children: React.ReactNode;
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count: number | null;
+  hot?: boolean;
 }) {
   return (
-    <section className="p-5 sm:p-6">
-      <div className="mb-4 flex items-baseline justify-between border-b border-vector-line pb-3">
-        <h2 className="hud text-vector">{title}</h2>
-        <span className="hud text-vector-mid">{String(count).padStart(2, "0")}</span>
-      </div>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`hud -mb-px flex cursor-pointer items-center gap-2 border-b-2 py-3.5 transition-colors ${
+        active
+          ? "border-neon text-vector"
+          : "border-transparent text-vector-mid hover:text-vector-dim"
+      }`}
+    >
+      {label}
+      {count !== null && count > 0 && (
+        <span className={`tabular-nums ${hot ? "glow-text" : "text-vector-mid"}`}>{count}</span>
+      )}
+    </button>
+  );
+}
 
-      <ul className="divide-y divide-vector-line">{children}</ul>
-    </section>
+/** Una línea de estado debajo del buscador. */
+function Note({ children, alert = false }: { children: React.ReactNode; alert?: boolean }) {
+  return (
+    <p className={`hud mt-3 text-[0.625rem] ${alert ? "text-alert" : "text-vector-mid"}`}>
+      {children}
+    </p>
+  );
+}
+
+/** El hueco de una pestaña vacía: una frase y nada más. */
+function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="pixel-case mt-8 text-center font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
+      {children}
+    </p>
   );
 }
 
 /* ══ UNA FILA ════════════════════════════════════════════════ */
 
-type Relation = "none" | "known" | "incoming" | "outgoing" | "friend";
+type Relation = "none" | "incoming" | "outgoing" | "friend";
 
 /** El rótulo de cada estado. Los vacíos no se pintan. */
 const RELATION_LABEL: Record<Relation, string> = {
   none: "",
-  known: "ALREADY IN YOUR LIST",
-  incoming: "WANTS TO FLY WITH YOU",
+  incoming: "WANTS TO BE FRIENDS",
   outgoing: "REQUEST SENT",
-  friend: "FRIEND",
+  friend: "",
 };
 
-const quietButton =
-  "hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim " +
-  "transition-colors hover:border-alert/60 hover:text-alert " +
+/* Todos los botones de una fila miden lo mismo de alto (36 px), lleven
+   texto o solo icono: si no, el de icono parece más bajito que el de
+   al lado. Los de solo icono son cuadrados de ese mismo alto. */
+const rowButton = "hud inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 border ";
+
+const quietLook =
+  "border-vector-line text-vector-dim transition-colors hover:border-alert/60 hover:text-alert " +
   "disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-off";
 
+const quietButton = `${rowButton}px-3 ${quietLook}`;
+
+/* Lo mismo en cuadrado, para los botones que solo llevan icono. */
+const quietIcon = `${rowButton}w-9 ${quietLook}`;
+
+/* En el móvil el texto se esconde y el botón se queda cuadrado. */
+const iconOnPhone = "max-sm:w-9 max-sm:px-0";
+
 const primaryButton =
-  "hud cursor-pointer border border-neon px-3 py-1.5 text-neon transition-colors " +
-  "hover:bg-neon hover:text-void disabled:cursor-not-allowed " +
-  "disabled:border-vector-line disabled:text-vector-off";
+  rowButton +
+  "px-3 border-neon text-neon transition-colors hover:bg-neon hover:text-void " +
+  "disabled:cursor-not-allowed disabled:border-vector-line disabled:text-vector-off";
 
 function ResultRow({
   pilot,
@@ -564,33 +603,49 @@ function ResultRow({
             type="button"
             onClick={onAdd}
             disabled={busy}
-            className={`${primaryButton} flex items-center gap-1.5`}
+            className={primaryButton}
           >
-            <UserPlus size={13} strokeWidth={2} aria-hidden />
+            <UserPlus size={15} strokeWidth={2} aria-hidden />
             ADD
           </button>
         )}
 
         {relation === "incoming" && (
           <>
-            <button type="button" onClick={onAccept} disabled={busy} className={primaryButton}>
-              ACCEPT
+            {/* En el móvil el texto no cabe al lado del nombre: queda
+                el icono, y el nombre se lee entero. */}
+            <button
+              type="button"
+              onClick={onAccept}
+              disabled={busy}
+              aria-label={`Accept ${pilot.name}`}
+              className={`${primaryButton} ${iconOnPhone}`}
+            >
+              <Check size={15} strokeWidth={2.5} aria-hidden />
+              <span className="max-sm:hidden">ACCEPT</span>
             </button>
             <button
               type="button"
               onClick={onDecline}
               disabled={busy}
-              className={quietButton}
+              className={quietIcon}
               aria-label={`Decline the request from ${pilot.name}`}
             >
-              <X size={13} strokeWidth={2} aria-hidden />
+              <X size={15} strokeWidth={2} aria-hidden />
             </button>
           </>
         )}
 
         {relation === "outgoing" && (
-          <button type="button" onClick={onCancel} disabled={busy} className={quietButton}>
-            CANCEL
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+            aria-label={`Cancel the request to ${pilot.name}`}
+            className={`${quietButton} ${iconOnPhone}`}
+          >
+            <X size={15} strokeWidth={2} aria-hidden className="sm:hidden" />
+            <span className="max-sm:hidden">CANCEL</span>
           </button>
         )}
 
@@ -603,18 +658,20 @@ function ResultRow({
                 es lo que se espera de un enlace a otra pantalla. */}
             <a
               href={`/chat?with=${encodeURIComponent(pilot.id)}`}
-              className="hud border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+              aria-label={`Chat with ${pilot.name}`}
+              title="Chat"
+              className="hud inline-flex size-9 shrink-0 items-center justify-center border border-vector-line text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
             >
-              CHAT
+              <MessageSquare size={15} strokeWidth={2} aria-hidden />
             </a>
             <button
               type="button"
               onClick={onRemove}
               disabled={busy}
-              className={quietButton}
+              className={quietIcon}
               aria-label={`Remove ${pilot.name} from your friends`}
             >
-              <UserX size={13} strokeWidth={2} aria-hidden />
+              <UserX size={15} strokeWidth={2} aria-hidden />
             </button>
           </>
         )}

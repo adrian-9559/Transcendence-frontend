@@ -250,7 +250,7 @@ function MobileNavigation({
     "/profile": "PROFILE",
     "/matches": "MATCHES",
     "/signin": "SIGN IN",
-    "/chat": "CHAT",
+    "/chat": "SOCIAL",
     "/settings": "SETTINGS",
     "/achievements": "ACHIEVEMENTS",
     "/friends": "FRIENDS",

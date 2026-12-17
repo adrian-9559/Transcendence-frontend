@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
+import { headers } from "next/headers";
 import Script from "next/script";
 import { getSession } from "@/lib/dal";
 import { AuthProvider } from "@/components/auth/auth-provider";
@@ -50,10 +51,23 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#000000",
-  colorScheme: "dark",
-};
+/* Safari del iPhone acerca la pantalla al tocar un campo cuya letra
+   mide menos de 16 px, y la letra pixel de los campos mide 13. Con
+   `maximum-scale=1` deja de hacerlo, y en iOS se puede seguir ampliando
+   con dos dedos (Safari ignora ese tope para el pellizco). Solo se manda
+   a iOS: en Android el mismo tope sí bloquearía el pellizco, y allí el
+   navegador no acerca la pantalla al escribir. Tiene que ir en el HTML
+   del servidor: añadido después desde el cliente, Safari no lo aplica. */
+export async function generateViewport(): Promise<Viewport> {
+  const userAgent = (await headers()).get("user-agent") ?? "";
+  const isIOS = /iPhone|iPad|iPod/.test(userAgent);
+
+  return {
+    themeColor: "#000000",
+    colorScheme: "dark",
+    ...(isIOS ? { maximumScale: 1 } : {}),
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // El tema del piloto autenticado se conoce en el servidor a partir de la

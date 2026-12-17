@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Info, MessageSquare, Plus, Send, UserPlus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Info, MessageSquare, Plus, Send, Users } from "lucide-react";
 import { ConversationMark } from "@/components/chat/conversation-mark";
 import { Friends } from "@/components/chat/friends";
 import { GroupPanel } from "@/components/chat/group-panel";
-import { NewGroupPanel } from "@/components/chat/new-group-panel";
+import { NewMessagePanel } from "@/components/chat/new-message-panel";
 import {
   authorIn,
   listConversations,
@@ -82,7 +82,7 @@ const listClass =
  */
 const STATUS_LABEL: Record<SocketStatus, string> = {
   connecting: "CONNECTING",
-  open: "LINK ESTABLISHED",
+  open: "",
   closed: "RECONNECTING",
 };
 
@@ -571,40 +571,43 @@ export function Chat() {
     >
       {/* ── la lista ────────────────────────────────────────── */}
       <aside
-        className="relative flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
+        className="chat-side relative flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
         aria-label="Conversations"
       >
-        <div className="border-b border-vector-line px-4 py-3">
-          <h2 className="hud mb-3 text-center text-[1.15rem] text-vector">FRIENDS</h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setView("friends");
-                setThreadOnly(true);
-              }}
-              aria-current={view === "friends" ? "true" : undefined}
-              className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
-            >
-              <UserPlus size={14} strokeWidth={2} aria-hidden />
-              ADD FRIEND
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
-            >
-              <Plus size={14} strokeWidth={2} aria-hidden />
-              NEW GROUP
-            </button>
-          </div>
-        </div>
+        {/* ── arriba: amigos, y el rótulo de los mensajes con su «+» ──
+            Como en Discord: AMIGOS es una entrada fija encima de todo
+            —se elige y cambia el panel de la derecha— y debajo, un
+            separador con MESSAGES y un «+» pequeño que abre el mensaje
+            nuevo. Desde ahí, una persona es un chat y varias un grupo. */}
+        <button
+          type="button"
+          onClick={() => {
+            setView("friends");
+            setThreadOnly(true);
+          }}
+          aria-current={view === "friends" ? "true" : undefined}
+          className={`${listClass} flex items-center gap-3 border-b border-vector-line ${
+            view === "friends" ? "border-l-neon bg-neon/10" : ""
+          }`}
+        >
+          <span className="flex size-[34px] shrink-0 items-center justify-center border border-vector-line text-vector-dim">
+            <Users size={16} strokeWidth={2} aria-hidden />
+          </span>
+          <span className="pixel-case min-w-0 flex-1 text-vector">FRIENDS</span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden className="shrink-0 text-vector-dim" />
+        </button>
 
-        {/* Las conversaciones siguen debajo de las acciones de amigos.
-            No llevan un contador decorativo: la lista ya comunica su
-            contenido y el espacio queda más limpio para los hilos. */}
-        <div className="border-b border-vector-line px-4 py-2">
-          <span className="hud text-vector-mid">CONVERSATIONS</span>
+        <div className="flex items-center justify-between py-1.5 pr-2 pl-4">
+          <h2 className="hud text-[0.625rem] text-vector-mid">MESSAGES</h2>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            aria-label="New message"
+            title="New message"
+            className="flex size-8 cursor-pointer items-center justify-center text-vector-dim transition-colors hover:text-neon"
+          >
+            <Plus size={15} strokeWidth={2} aria-hidden />
+          </button>
         </div>
 
         {/* Sin `aria-live` aquí a propósito: la lista se anuncia entera
@@ -630,8 +633,7 @@ export function Chat() {
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
               <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
               <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                The chat is between friends and groups. Add a friend with the button above,
-                or start a group the same way.
+                Add a friend in Friends, then start a chat with +.
               </p>
             </div>
           ) : (
@@ -748,25 +750,18 @@ export function Chat() {
               hay una segunda cara de ESTA. Sus filas de «CHAT»
               siguen enlazando a `/chat?with=`, que abre el hilo
               de ese piloto en esta misma pantalla. */
-          <>
-            <header className="flex items-center gap-3 border-b border-vector-line px-4 py-3 sm:px-5">
+          <Friends
+            back={
               <button
                 type="button"
                 onClick={() => setThreadOnly(false)}
-                className="chat-back hud -ml-1 flex shrink-0 cursor-pointer items-center gap-1 py-1 pr-1 text-vector-dim transition-colors hover:text-neon"
+                className="chat-back hud -ml-1 mr-2 flex shrink-0 cursor-pointer items-center py-1 pr-1 text-vector-dim transition-colors hover:text-neon"
                 aria-label="Back to conversations"
               >
                 <ArrowLeft size={16} strokeWidth={2} aria-hidden />
               </button>
-
-              <h2 className="hud text-vector">FRIENDS</h2>
-              <span className="hud ml-auto text-vector-mid">CREW</span>
-            </header>
-
-            <div className="friends-view min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-              <Friends />
-            </div>
-          </>
+            }
+          />
         ) : open ? (
           <>
             <header className="flex items-center gap-3 border-b border-vector-line px-4 py-3 sm:px-5">
@@ -800,10 +795,12 @@ export function Chat() {
                       dice si ESTA pestaña puede enviar, y la presencia
                       dice si el OTRO está por aquí. Una pantalla que los
                       juntara enseñaría «ONLINE» con el chat caído. */}
-                  <span className={status === "open" ? "glow-text" : ""}>
-                    {STATUS_LABEL[status]}
-                  </span>
-                  <span className="mx-1.5">·</span>
+                  {status !== "open" && (
+                    <>
+                      <span>{STATUS_LABEL[status]}</span>
+                      <span className="mx-1.5">·</span>
+                    </>
+                  )}
                   {/* Y en un grupo la presencia no existe: lo que hay
                       son miembros, y son una cuenta, no un estado. */}
                   {isGroup ? (
@@ -980,6 +977,9 @@ export function Chat() {
                 send();
               }}
             >
+              {/* El `block` del textarea importa: un textarea es «inline» y
+                  deja debajo el hueco de las letras con rabo; con él, el
+                  botón de enviar quedaba unos píxeles más bajo que la caja. */}
               <div className="relative min-w-0 flex-1">
                 <label className="sr-only" htmlFor="chat-draft">
                   Message
@@ -1006,9 +1006,9 @@ export function Chat() {
                       send();
                     }
                   }}
-                  placeholder={`Message ${open.title}`}
+                  placeholder="Message"
                   aria-describedby={nearing ? "chat-draft-count" : undefined}
-                  className={`${composerClass} max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
+                  className={`${composerClass} block max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
                 />
 
                 {/* El contador solo aparece al acercarse. Puesto desde el
@@ -1056,16 +1056,17 @@ export function Chat() {
           no forman parte de la cuadrícula del chat, y ponerlos antes
           sería pintar un modal encima de otro sitio por accidente. */}
       {creating && (
-        <NewGroupPanel
+        <NewMessagePanel
           onClose={() => setCreating(false)}
-          onCreated={(groupId) => {
+          onOpen={(id, isNew) => {
             setCreating(false);
 
-            /* La lista se vuelve a pedir y el hilo se abre: un grupo
-               recién creado es una conversación nueva, y la forma de
-               verlo es la misma que la de cualquier otra. */
-            reloadConversations();
-            setChosenId(groupId);
+            /* Un grupo recién creado es una conversación nueva y hay que
+               volver a pedir la lista; un chat con un amigo ya está en
+               ella, solo hay que abrirlo. */
+            if (isNew) reloadConversations();
+            setReadAt((all) => ({ ...all, [id]: Date.now() }));
+            setChosenId(id);
             setView("thread");
             setThreadOnly(true);
           }}
