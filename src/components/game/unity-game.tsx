@@ -98,7 +98,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.40";
+const GAME_BUILD_VERSION = "1.2.41";
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -515,6 +515,18 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      queda habilitado (y sigue tras `ended`, para que el overlay
      pille el juego detrás). */
   const raceSeed = isRace ? race.seed : null;
+
+  /* Intro de emparejamiento: una breve carga («seleccionando rival»)
+     mientras Unity arranca detrás, para que el arranque no sea un
+     salto seco del menú al juego. */
+  const [introSeed, setIntroSeed] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isRace || raceSeed === null || introSeed === raceSeed) return;
+    const timer = window.setTimeout(() => setIntroSeed(raceSeed), 1400);
+    return () => window.clearTimeout(timer);
+  }, [isRace, raceSeed, introSeed]);
+  const showMatchIntro =
+    isRace && raceSeed !== null && introSeed !== raceSeed;
 
   /* Salir de la pantalla deja la sala y el socket: en el protocolo
      no hay frame de «leave», desconectar ES salir. */
@@ -1320,6 +1332,24 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           </div>
         )}
 
+        {/* Intro de emparejamiento: se ve mientras Unity carga detrás. */}
+        {showMatchIntro && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute inset-0 z-[6] flex flex-col items-center justify-center gap-3 bg-void/85 text-center"
+          >
+            <p className="hud text-[0.65rem] tracking-widest text-vector-mid">
+              {race.spectating ? "SALA SELECCIONADA" : "RIVAL SELECCIONADO"}
+            </p>
+            <p className="hud glow-text text-xl text-neon sm:text-2xl">
+              {race.opponent?.name ?? "PILOT"}
+            </p>
+            <p className="hud blink text-[0.7rem] tracking-widest text-vector-dim">
+              PREPARANDO EL TERRENO…
+            </p>
+          </div>
+        )}
+
         {/* Overlay de fin de carrera: lo pinta la web por encima del
             juego y del modal de resultado (mismo z-10, pero va después
             en el DOM, así que gana). El motivo lo manda el árbitro. */}
@@ -1341,11 +1371,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                         : "text-vector"
                   }`}
                 >
-                  {race.result.result === "win"
-                    ? "YOU WIN"
-                    : race.result.result === "lose"
-                      ? "RIVAL WINS"
-                      : "DRAW"}
+                  {race.spectating
+                    ? "FIN DE LA CARRERA"
+                    : race.result.result === "win"
+                      ? "YOU WIN"
+                      : race.result.result === "lose"
+                        ? "RIVAL WINS"
+                        : "DRAW"}
                 </p>
 
                 {race.result.reason && (
@@ -1368,13 +1400,15 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 )}
 
                 <div className="flex flex-col gap-3">
-                  <button
-                    type="button"
-                    onClick={rematch}
-                    className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
-                  >
-                    REMATCH
-                  </button>
+                  {!race.spectating && (
+                    <button
+                      type="button"
+                      onClick={rematch}
+                      className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                    >
+                      REMATCH
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={exitToMenu}

@@ -275,6 +275,18 @@ public class LanderController : MonoBehaviour
 		// La plataforma se resuelve por la posición del casco: rozar
 		// con una pata la roca de al lado no invalida un aterrizaje
 		// centrado en la plataforma.
+		// Asteroide con el motor encendido: se rompe y cuenta (no es un
+		// aterrizaje); sin motor, sigue el golpe normal de aquí abajo.
+		Asteroid rock = collision.gameObject.GetComponent<Asteroid>();
+		if (rock != null && IsThrusting)
+		{
+			if (GameManager.Instance != null)
+				GameManager.Instance.RegisterAsteroidDestroyed(contactPoint);
+			PlayImpactBurst(contactPoint, 0.4f);
+			Destroy(rock.gameObject);
+			return;
+		}
+
 		LandingPad pad = LandingPad.FindAt(transform.position.x);
 
 		DisableControls();

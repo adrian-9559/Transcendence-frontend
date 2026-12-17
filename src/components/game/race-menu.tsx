@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PilotMark } from "@/components/profile/pilot-mark";
 import {
+  connectRacePresence,
   createRace,
   getRaceGuestName,
+  getRaceSnapshot,
   joinRace,
   leaveRace,
   queueRace,
   setRaceGuestName,
+  spectateRace,
   useRace,
 } from "@/lib/race";
 
@@ -32,6 +35,7 @@ import {
 /** Errores que este cliente conoce de sobra (el 401 del token). */
 const ERROR_TEXT: Record<string, string> = {
   UNAUTHORIZED: "SIN SESIÓN — ENTRA PARA JUGAR",
+  "rival-left": "EL RIVAL HA SALIDO DE LA SALA",
 };
 
 const PRIMARY =
@@ -63,6 +67,18 @@ export function RaceMenu() {
     const timer = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
+
+  /* Presencia para el conteo de aleatorio: al abrir el menú el socket
+     cuenta en línea (y recibe queue-status) sin entrar en cola. Al
+     desmontar solo se cierra si seguimos en idle: en lobby/carrera el
+     socket es el de la partida y lo gobierna unity-game. */
+  useEffect(() => {
+    connectRacePresence();
+    return () => {
+      const phase = getRaceSnapshot().phase;
+      if (phase === "idle") leaveRace();
+    };
+  }, []);
 
   const inEntry =
     race.phase === "creating" ||
@@ -241,6 +257,7 @@ export function RaceMenu() {
           </button>
           <button
             type="button"
+            disabled={race.queueOnline < 1}
             onClick={() => {
               setView("root");
               queueRace();
@@ -249,6 +266,13 @@ export function RaceMenu() {
           >
             ALEATORIO
           </button>
+          <p className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid">
+            {race.queueOnline < 1
+              ? "SIN PILOTOS EN LÍNEA — NO SE PUEDE BUSCAR PARTIDA"
+              : race.queueOnline < 2
+                ? "SOLO TÚ EN LÍNEA — SI NADIE ENTRA EN 15 S, EL SERVIDOR TE EMPAREJA CON EL BOT"
+                : `${race.queueOnline} EN LÍNEA · ${race.queueWaiting} EN COLA`}
+          </p>
           <p className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid">
             SAME TERRAIN · LAND CLEAN TO SCORE · ONE CRASH ENDS IT
           </p>
@@ -309,6 +333,14 @@ export function RaceMenu() {
               className={SECONDARY}
             >
               UNIRSE
+            </button>
+            <button
+              type="button"
+              disabled={joinCode.length === 0}
+              onClick={() => spectateRace(joinCode)}
+              className={SECONDARY}
+            >
+              VER COMO ESPECTADOR
             </button>
           </form>
 

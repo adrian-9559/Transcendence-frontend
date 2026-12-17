@@ -239,6 +239,7 @@ public class TerrainGenerator : MonoBehaviour
     private System.Random random;
     private int generationSeed;
     private Material generatedSurfaceMaterial;
+    private static Sprite asteroidSprite;
     private readonly List<Texture2D> generatedChunkTextures = new List<Texture2D>();
     private readonly List<Sprite> generatedChunkSprites = new List<Sprite>();
     private LanderController cachedLander;
@@ -1156,6 +1157,10 @@ public class TerrainGenerator : MonoBehaviour
         // Suelo lunar del trozo.
         BakeChunk(data, root);
 
+        // Asteroides a la deriva (deterministas por semilla): se rompen
+        // tocándolos con el motor encendido (ver Asteroid/LanderController).
+        SpawnAsteroids(data, root);
+
         // Caves: dark interior, smooth ceilings, visible floors.
         foreach (CaveData cave in data.caves)
         {
@@ -1453,6 +1458,126 @@ public class TerrainGenerator : MonoBehaviour
         float localX = transform.InverseTransformPoint(new Vector3(worldX, transform.position.y, transform.position.z)).x;
         float h = HeightAt(localX);
         return transform.TransformPoint(new Vector3(localX, h, 0f)).y;
+    }
+
+    /**
+     * Excava un cráter donde explota la nave y devuelve las toneladas
+     * arrancadas (volumen del cuenco × densidad de juego). Baja los
+     * puntos del trozo en un perfil suave y reconstruye sus objetos
+     * (línea, colliders y textura), así el suelo queda modificado
+     * mientras el trozo siga cargado. Lo llama `GameManager` en el
+     * crash; en carrera la sala ya ha terminado para entonces.
+     * @param worldPoint EN: Explosion point in world space. / ES: Punto de la explosión en mundo.
+     * @returns EN: Terrain tons destroyed. / ES: Toneladas de terreno destruidas.
+     */
+    public float DestroyTerrainAt(Vector2 worldPoint)
+    {
+        Vector3 localPoint = transform.InverseTransformPoint(
+            new Vector3(worldPoint.x, worldPoint.y, transform.position.z));
+        ChunkData data = GetOrCreateData(ChunkIndexAt(localPoint.x));
+        float radius = 2.2f * verticalScale;
+        float depth = 0.55f * verticalScale;
+        float volume = 0f;
+
+        for (int i = 0; i < data.points.Length; i++)
+        {
+            float d = Mathf.Abs(data.points[i].x - localPoint.x);
+            if (d >= radius) continue;
+            float profile = depth * (0.5f + 0.5f * Mathf.Cos(Mathf.PI * d / radius));
+            data.points[i].y -= profile;
+            volume += profile * data.dx;
+        }
+
+        // Reconstruir el trozo si está en pantalla: colliders, línea y
+        // textura salen de los mismos puntos ya bajados.
+        GameObject oldRoot;
+        if (chunkRoots.TryGetValue(data.index, out oldRoot) && oldRoot != null)
+        {
+            Destroy(oldRoot);
+            chunkRoots[data.index] = BuildChunkObjects(data);
+        }
+
+        // Densidad de juego: un cráter típico rinde ~700 t (umbral I de
+        // ACH-005 en dos explosiones buenas).
+        return volume * 140f;
+    }
+
+    /**
+     * EN: Spawns the chunk's deterministic asteroids (seed-hashed, off pads).
+     * ES: Coloca los asteroides deterministas del trozo (hash de semilla, fuera de plataformas).
+     * @param data EN: Chunk data. / ES: Datos del trozo.
+     * @param root EN: Chunk root. / ES: Raíz del trozo.
+     */
+    private void SpawnAsteroids(ChunkData data, GameObject root)
+    {
+        uint h0 = Hash((uint)data.index, 0xA57E1D1Du, (uint)generationSeed);
+        int count = (int)(h0 % 3u);
+        for (int i = 0; i < count; i++)
+        {
+            uint h = Hash((uint)(data.index * 131 + i * 17 + 1), 0xB10C4u, (uint)generationSeed);
+            float fx = ((h >> 8) & 0xFFFFu) / 65535f;
+            float x = Mathf.Lerp(data.xMin, data.xMax, fx);
+            if (IsOnPad(data, x, 1.4f)) continue;
+            float fy = ((h >> 24) & 0xFFu) / 255f;
+            float y = HeightAt(x) + (2.3f + fy * 1.3f) * verticalScale;
+
+            GameObject rock = new GameObject("Asteroid_" + data.index + "_" + i);
+            rock.transform.SetParent(root.transform, false);
+            rock.transform.localPosition = new Vector3(x, y, -0.05f);
+            float diameter = (1.0f + fy * 0.5f) * verticalScale;
+            rock.transform.localScale = new Vector3(diameter * 0.5f, diameter * 0.5f, 1f);
+
+            SpriteRenderer renderer = rock.AddComponent<SpriteRenderer>();
+            renderer.sprite = GetAsteroidSprite();
+            renderer.sortingOrder = 3;
+
+            CircleCollider2D col = rock.AddComponent<CircleCollider2D>();
+            col.radius = 1f;
+            rock.AddComponent<Asteroid>();
+        }
+    }
+
+    /**
+     * EN: Builds (once) the shared procedural rock sprite.
+     * ES: Construye (una vez) el sprite de roca procedural compartido.
+     * @returns EN: The rock sprite. / ES: El sprite de la roca.
+     */
+    private static Sprite GetAsteroidSprite()
+    {
+        if (asteroidSprite != null) return asteroidSprite;
+
+        const int size = 64;
+        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Color32[] pixels = new Color32[size * size];
+        float center = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - center) / size * 2f;
+                float dy = (y - center) / size * 2f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, dx);
+                float edge = 0.78f + 0.10f * Mathf.Sin(3f * ang + 1.3f)
+                           + 0.06f * Mathf.Sin(7f * ang + 0.4f);
+                if (r > edge)
+                {
+                    pixels[y * size + x] = new Color32(0, 0, 0, 0);
+                    continue;
+                }
+                float grain = Hash01(x, y, 0x5EED);
+                float shade = 0.32f + grain * 0.28f
+                            - Mathf.Clamp01((r - 0.45f) * 1.5f) * 0.12f;
+                byte v = (byte)(Mathf.Clamp01(shade) * 255f);
+                pixels[y * size + x] = new Color32(v, v, (byte)(v + 8), 255);
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.Apply(false, false);
+        asteroidSprite = Sprite.Create(
+            tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 32f);
+        return asteroidSprite;
     }
 
     // Suelo lunar de un trozo: textura pequena y nitida, opaca.

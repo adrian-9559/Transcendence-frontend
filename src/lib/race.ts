@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { achievements as ACHIEVEMENT_CATALOG } from "@/data/achievements";
 
 /**
  * El WebSocket de la carrera multijugador (RACE), y la sala detrás.
@@ -112,6 +113,12 @@ export type RaceSnapshot = {
   result: RaceResult | null;
   /** Último `error` del servidor (código) o de la sesión. */
   error: string | null;
+  /** Pilotos esperando en la cola aleatoria (presencia del servidor). */
+  queueWaiting: number;
+  /** Pilotos distintos con la carrera abierta (presencia). */
+  queueOnline: number;
+  /**true cuando este cliente mira como espectador (sin plaza). */
+  spectating: boolean;
 };
 
 /* ── Frames ────────────────────────────────────────────────── */
@@ -120,7 +127,8 @@ export type RaceSnapshot = {
 type EntryFrame =
   | { t: "create" }
   | { t: "join"; code: string }
-  | { t: "queue" };
+  | { t: "queue" }
+  | { t: "spectate"; code: string };
 
 type OutFrame =
   /* El PRIMER frame, con el mismo formato que el chat (`{type:"auth"}`):
@@ -149,6 +157,9 @@ const IDLE: RaceSnapshot = {
   rival: null,
   result: null,
   error: null,
+  queueWaiting: 0,
+  queueOnline: 0,
+  spectating: false,
 };
 
 /* ── Reglas de la conexión ─────────────────────────────────── */
@@ -251,8 +262,15 @@ class TokenError extends Error {
    visible que el menú deja escribir. Sin sesión, la carrera monta
    con esto y el servidor crea la sesión al emparejar. */
 
-const GUEST_ID_KEY = "ll.race.guestId";
 const GUEST_NAME_KEY = "ll.race.guestName";
+/** El id vive solo en memoria de esta carga de página: duplicar la
+ * pestaña (sessionStorage clonado) ya no comparte piloto. */
+let guestIdInMemory: string | null = null;
+/** Qué auth usó la última conexión: con eso se decide si al cerrar la
+ * carrera se apuntan los logros locales del invitado. */
+let authKind: "token" | "guest" = "token";
+/** Aterrizajes limpios de esta carrera (para las stats del invitado). */
+let cleanLandingsThisRace = 0;
 
 function storageGet(key: string): string | null {
   try {
@@ -281,15 +299,13 @@ export function getRaceGuestName(): string {
 }
 
 function guestIdentity(): { id: string; name: string } {
-  let id = storageGet(GUEST_ID_KEY);
-
-  if (!id) {
-    id =
+  if (!guestIdInMemory) {
+    guestIdInMemory =
       typeof globalThis.crypto?.randomUUID === "function"
         ? globalThis.crypto.randomUUID()
         : `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    storageSet(GUEST_ID_KEY, id);
   }
+  const id = guestIdInMemory;
 
   const stored = storageGet(GUEST_NAME_KEY)?.trim();
   const name =
@@ -298,6 +314,92 @@ function guestIdentity(): { id: string; name: string } {
       : `PILOTO-${id.slice(0, 4).toUpperCase()}`;
 
   return { id, name };
+}
+
+/* ── Logros locales del invitado ──────────────────────────────
+   Sin cuenta el servidor no apunta nada, pero la pestaña sí puede:
+   contadores en localStorage (sobreviven entre sesiones de este
+   navegador) y desbloqueos calculados contra el catálogo local.
+   No salen de aquí: son feedback en el overlay y en /achievements
+   para invitados, nunca progreso de cuenta. */
+export interface GuestRaceStats {
+  played: number;
+  wins: number;
+  draws: number;
+  cleanLandings: number;
+}
+
+const GUEST_STATS_KEY = "ll.guest.raceStats";
+
+/** Contadores de carrera del invitado en este navegador (a cero si no hay). */
+export function getGuestRaceStats(): GuestRaceStats {
+  try {
+    const raw = window.localStorage.getItem(GUEST_STATS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<GuestRaceStats>) : null;
+    const num = (v: unknown) =>
+      typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0;
+    return {
+      played: num(parsed?.played),
+      wins: num(parsed?.wins),
+      draws: num(parsed?.draws),
+      cleanLandings: num(parsed?.cleanLandings),
+    };
+  } catch {
+    return { played: 0, wins: 0, draws: 0, cleanLandings: 0 };
+  }
+}
+
+function saveGuestRaceStats(stats: GuestRaceStats): void {
+  try {
+    window.localStorage.setItem(GUEST_STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // Sin almacenamiento: los logros locales quedan en esta pestaña.
+  }
+}
+
+/**
+ * Apunta el fin de la carrera en las stats del invitado y devuelve lo
+ * desbloqueado con ella (contra el catálogo local). Lo llama el
+ * receptor de `ended` solo cuando la auth fue de invitado.
+ */
+function applyGuestRaceResult(result: "win" | "lose" | "draw"): {
+  code: string;
+  tier: number;
+  title: string;
+}[] {
+  const before = getGuestRaceStats();
+  const after: GuestRaceStats = {
+    played: before.played + 1,
+    wins: before.wins + (result === "win" ? 1 : 0),
+    draws: before.draws + (result === "draw" ? 1 : 0),
+    cleanLandings: before.cleanLandings + cleanLandingsThisRace,
+  };
+  cleanLandingsThisRace = 0;
+  saveGuestRaceStats(after);
+
+  const byMetric: Record<string, number> = {
+    racePlayed: after.played,
+    raceWins: after.wins,
+    raceDraws: after.draws,
+    raceCleanLandings: after.cleanLandings,
+  };
+  const beforeByMetric: Record<string, number> = {
+    racePlayed: before.played,
+    raceWins: before.wins,
+    raceDraws: before.draws,
+    raceCleanLandings: before.cleanLandings,
+  };
+  const unlocked: { code: string; tier: number; title: string }[] = [];
+  for (const entry of ACHIEVEMENT_CATALOG) {
+    const next = byMetric[entry.metric];
+    const prev = beforeByMetric[entry.metric];
+    if (next === undefined || prev === undefined) continue;
+    const tierOf = (v: number) => entry.tiers.filter((t) => v >= t).length;
+    if (tierOf(next) > tierOf(prev)) {
+      unlocked.push({ code: entry.code, tier: tierOf(next), title: entry.title });
+    }
+  }
+  return unlocked;
 }
 
 /** El frame de auth listo para mandar, y adónde conectar. */
@@ -322,6 +424,7 @@ async function fetchToken(): Promise<RaceAuth> {
 
   /* Sin sesión (ruta antigua que aún responde 401): a jugar como invitado. */
   if (response.status === 401) {
+    authKind = "guest";
     return { frame: { type: "auth", guest: guestIdentity() }, url: raceSocketUrl() };
   }
 
@@ -352,6 +455,7 @@ async function fetchToken(): Promise<RaceAuth> {
 
   /* Sin cuenta: la ruta lo dice y jugamos con la identidad invitada. */
   if (value.guest === true) {
+    authKind = "guest";
     return { frame: { type: "auth", guest: guestIdentity() }, url };
   }
 
@@ -359,6 +463,7 @@ async function fetchToken(): Promise<RaceAuth> {
 
   if (!token) throw new TokenError(502);
 
+  authKind = "token";
   return { frame: { type: "auth", token }, url };
 }
 
@@ -550,6 +655,7 @@ function receive(frame: unknown): void {
       const seed = toSeed(value.seed);
       if (seed === null) return;
 
+      cleanLandingsThisRace = 0;
       patch({
         phase: "racing",
         seed,
@@ -579,12 +685,13 @@ function receive(frame: unknown): void {
           : null;
       if (result === null) return;
 
-      patch({
-        phase: "ended",
-        result: {
-          result,
-          reason: typeof value.reason === "string" ? value.reason : "",
-          unlocked: (Array.isArray(value.unlocked) ? value.unlocked : [])
+      /* Invitado: el servidor no apunta nada; los logros de esta
+         carrera se calculan y guardan en local (feedback en el overlay). */
+      const localUnlocked =
+        authKind === "guest" && !snapshot.spectating
+          ? applyGuestRaceResult(result)
+          : [];
+      const serverUnlocked = (Array.isArray(value.unlocked) ? value.unlocked : [])
             .filter(
               (u): u is { code: string; tier: number; title: string } =>
                 typeof u === "object" &&
@@ -596,7 +703,14 @@ function receive(frame: unknown): void {
               code: u.code,
               title: u.title,
               tier: typeof u.tier === "number" ? u.tier : 1,
-            })),
+            }));
+
+      patch({
+        phase: "ended",
+        result: {
+          result,
+          reason: typeof value.reason === "string" ? value.reason : "",
+          unlocked: [...serverUnlocked, ...localUnlocked],
         },
       });
       intent = null;
@@ -615,6 +729,13 @@ function receive(frame: unknown): void {
       patch({ error: code, ...(back ? { phase: "idle" as RacePhase } : {}) });
       return;
     }
+
+    case "queue-status":
+      patch({
+        queueWaiting: int(value.waiting, snapshot.queueWaiting),
+        queueOnline: int(value.online, snapshot.queueOnline),
+      });
+      return;
 
     case "pong":
       return;
@@ -680,8 +801,13 @@ function startEntry(frame: EntryFrame): void {
 
   patch({
     phase:
-      frame.t === "create" ? "creating" : frame.t === "join" ? "joining" : "queueing",
-    code: frame.t === "join" ? frame.code : null,
+      frame.t === "create"
+        ? "creating"
+        : frame.t === "join" || frame.t === "spectate"
+          ? "joining"
+          : "queueing",
+    spectating: frame.t === "spectate",
+    code: frame.t === "join" || frame.t === "spectate" ? frame.code : null,
     seed: null,
     you: null,
     opponent: null,
@@ -712,6 +838,25 @@ export function joinRace(code: string): void {
 /** ALEATORIO: el servidor contesta `queued` y empareja. */
 export function queueRace(): void {
   startEntry({ t: "queue" });
+}
+
+/** ESPECTAR una sala por código: sin plaza; recibe start/rival/ended. */
+export function spectateRace(code: string): void {
+  const normalized = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!normalized) return;
+  startEntry({ t: "spectate", code: normalized });
+}
+
+/**
+ * Abre el socket solo para presencia (conteo de aleatorio) sin entrar
+ * en cola: el menú lo llama al montarse y `leaveRace` al salir a idle.
+ * Si ya hay una acción en curso, no hace nada (esa conexión manda).
+ */
+export function connectRacePresence(): void {
+  if (socket !== null || intent !== null) return;
+  stopped = false;
+  retries = 0;
+  connect();
 }
 
 /**
@@ -754,18 +899,21 @@ export function sendProgress(progress: {
   y: number;
   state: FlightState;
 }): void {
-  if (stopped) return;
+  if (stopped || snapshot.spectating) return;
 
   send({ t: "progress", ...progress });
 }
 
 /** Aterrizaje bueno visto en `moonlander:match-result`. */
 export function sendLanded(): void {
+  if (snapshot.spectating) return;
+  cleanLandingsThisRace += 1;
   deliver({ t: "landed" });
 }
 
 /** Crash visto en `moonlander:match-result`: derrota directa (§2). */
 export function sendCrash(): void {
+  if (snapshot.spectating) return;
   deliver({ t: "crash" });
 }
 

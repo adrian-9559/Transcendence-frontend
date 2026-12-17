@@ -62,9 +62,14 @@ public class GameManager : MonoBehaviour
     // Estadísticas de la partida, para POST /api/matches. Se muestrean
     // cada frame mientras se vuela y se congelan al terminar.
     private LanderController lander;
+    private TerrainGenerator terrain;
     private float startTime;
     private float maxSpeed;
     private float distance;
+    // Mecánicas que alimentan logros: asteroides rotos con el motor y
+    // toneladas de terreno arrancadas por las explosiones.
+    private int asteroidsDestroyed;
+    private float terrainTonsDestroyed;
 
     private void Awake()
     {
@@ -78,6 +83,7 @@ public class GameManager : MonoBehaviour
         currentScore = 0;
 
         lander = FindAnyObjectByType<LanderController>();
+        terrain = FindAnyObjectByType<TerrainGenerator>();
         startTime = Time.time;
         maxSpeed = 0f;
         distance = 0f;
@@ -233,6 +239,10 @@ public class GameManager : MonoBehaviour
 		{
 			lander.PlayExplosion(contactPoint);
 
+			// La explosión excava su cráter: cuenta como terreno destruido.
+			if (terrain != null)
+				terrainTonsDestroyed += terrain.DestroyTerrainAt(contactPoint);
+
 			ShowResult(
 				"crash",
 				"CRASH",
@@ -306,6 +316,16 @@ public class GameManager : MonoBehaviour
 	}
 
 	/**
+	 * Cuenta un asteroide roto por contacto con el motor encendido
+	 * (lo llama `LanderController` antes de destruir la roca).
+	 * @param _point EN: Contact point (reserved for FX). / ES: Punto de contacto (reservado para FX).
+	 */
+	public void RegisterAsteroidDestroyed(Vector2 _point)
+	{
+		asteroidsDestroyed++;
+	}
+
+	/**
 	 * Monta el payload con las stats congeladas al terminar y lo
 	 * manda al puente. Un solo envío por partida: `gameEnded` ya
 	 * está en true y FinishLanding no vuelve a entrar.
@@ -330,9 +350,8 @@ public class GameManager : MonoBehaviour
 			// Media pesada por tiempo: distancia recorrida / segundos.
 			avgSpeed = distance / elapsed,
 			distance = distance,
-			// El terreno todavía no se destruye en el juego: 0.
-			terrainTons = 0f,
-			asteroidsDestroyed = 0,
+			terrainTons = terrainTonsDestroyed,
+			asteroidsDestroyed = asteroidsDestroyed,
 			playerHits = 0,
 			hitAllPlayers = false,
 			// Lo que se consumió: tanque lleno - lo que queda.

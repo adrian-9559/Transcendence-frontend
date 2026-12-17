@@ -1,5 +1,11 @@
 # Lo que el chat, los amigos y los grupos necesitan del backend
 
+> **Estado (2026-12-17): resuelto.** Las tres cosas que quedaban —
+> historial de grupos, admin/borrado de grupo y presencia real —
+> están implementadas y desplegadas (`GET /api/groups/:groupId/messages`
+> incluido). Este documento se conserva como histórico de la petición:
+> no queda ningún punto pendiente de lo aquí escrito.
+
 Esto se comprobó **contra el backend desplegado el 16 de octubre de
 2026**, no leyendo el código. El resultado es que quedan **tres cosas**:
 el historial de los grupos, el admin de grupo con su borrado y la

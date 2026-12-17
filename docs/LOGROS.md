@@ -97,8 +97,8 @@ insert into achievements (code, title, description, tiers, unit, scope, mode, me
 ('ACH-003', 'Salvador de los dinosaurios',      'Destruye 10 / 35 / 80 asteroides durante una sola partida en el modo carrera.',   '[10,35,80]',             'AST',      'match',   'race',     'asteroidsDestroyed'),
 ('ACH-004', 'Autoestopista galáctico',          'Recorre 1.000 / 5.000 / 15.000 km.',                                           '[1000,5000,15000]',      'KM',       'global',  null,       'distance'),
 ('ACH-005', 'Taladro que perfora los cielos',   'Destruye 1000 / 5000 / 10000 toneladas del terreno.',                            '[1000,5000,10000]',      'T',        'global',  null,       'terrainTons'),
-('ACH-006', 'Tocaorbitales',                    'Ataca al menos una vez a todos los jugadores de la partida.',                    '[1]',                   'MATCHES',  'match',   null,       'hitAllPlayers'),
-('ACH-007', 'Machaca orbitales',                'Golpea a jugadores 100 / 500 / 1000 veces.',                                     '[100,500,1000]',         'HITS',     'global',  null,       'playerHits'),
+('ACH-006', 'Tocaorbitales',                    'Choca con tu rival al menos una vez en una carrera.',                           '[1]',                   'HITS',     'global',  null,       'raceHits'),
+('ACH-007', 'Machaca orbitales',                'Choca con tu rival 5 / 25 / 75 veces en carreras.',                               '[5,25,75]',              'HITS',     'global',  null,       'raceHits'),
 ('ACH-008', 'Soy mejor que tú',                 'Logra una puntuación de 3.000 / 6.500 / 11.000.',                                '[3000,6500,11000]',      'PTS',      'match',   null,       'score'),
 ('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 100.000 / 300.000 / 750.000.',                  '[100000,300000,750000]','PTS',      'global',  null,       'totalScore'),
 -- Carrera multijugador (migración 0005): no vienen en POST /api/matches;
@@ -133,18 +133,17 @@ Se recalaron midiendo partidas reales (bot que empuja 7 s y cae):
 | ACH-008 | `score` | tope teórico **13.500** = 1000 × mult 9 × 1.5 (una partida = un aterrizaje) | `[3000, 6500, 11000]` |
 | ACH-009 | `totalScore` | acumulado; alineado con `LEVEL_THRESHOLDS` (100k/300k/750k = niveles 2/3/4) | `[100000, 300000, 750000]` |
 
-`ACH-003`, `ACH-005`, `ACH-006` y `ACH-007` **no se tocan**: su
-problema no es el umbral sino la métrica —asteroides, destrucción de
-terreno y multiplayer no existen en el juego—, así que siguen a 0 hasta
-que esas mecánicas existan. Cambiarles el umbral no desbloquearía nada
-con la métrica siempre en 0.
+`ACH-003` y `ACH-005` **no se tocan** todavía: asteroides y destrucción
+de terreno ya existen en el juego (desde la build 1.2.41: rocas que se
+rompen con el motor y cráteres de explosión que cuentan toneladas),
+pero la recalibración de umbrales queda para cuando haya datos.
+`ACH-006`/`ACH-007` se recalibraron en la migración `0006` a la métrica
+`raceHits` (contactos por proximidad en carrera, ver §5).
 
-> **Ojo con `src/data/achievements.ts`**: ese archivo ya **no** es la
-> semilla de esta tabla (trae ocho logros con métricas distintas:
-> `first_touchdown`, `soft_landing`…). Es solo el respaldo que se pinta
-> si `GET /api/achievements` no responde, y está desfasado. La tabla
-> manda; si algún día se usa ese respaldo de verdad, hay que reescribirlo
-> con estas trece filas.
+> **Ojo con `src/data/achievements.ts`**: es el respaldo que se pinta
+> si `GET /api/achievements` no responde, y espeja estas trece filas
+> (títulos, umbrales y métricas). La tabla manda siempre que llega; si
+> se añade un logro, se siembra en la tabla **y** se refleja ahí.
 
 ---
 

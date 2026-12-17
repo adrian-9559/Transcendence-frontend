@@ -9,9 +9,16 @@ export const metadata = {
   title: "ACHIEVEMENTS — LUNAR LANDER",
 };
 
-export default async function AchievementsPage() {
+export default async function AchievementsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireUser();
-  const progress = await getAchievements();
+  const params = await searchParams;
+  const userIdParam = params.userId;
+  const userId = typeof userIdParam === "string" ? userIdParam : undefined;
+  const progress = await getAchievements(userId);
   const source =
     progress.status === "ok"
       ? progress.rows
@@ -26,6 +33,11 @@ export default async function AchievementsPage() {
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
       <ProfileSubpageTitle>ACHIEVEMENTS</ProfileSubpageTitle>
+      {progress.status === "ok" && progress.pilot && (
+        <p className="hud mb-6 break-words text-xs leading-relaxed tracking-widest text-vector-mid">
+          LOGROS DE {(progress.pilot.name ?? "UN PILOTO").toUpperCase()}
+        </p>
+      )}
       {progress.status !== "ok" && (
         <p
           className={`hud mb-6 break-words border-l-2 pl-3 text-xs leading-relaxed sm:text-[0.8125rem] ${

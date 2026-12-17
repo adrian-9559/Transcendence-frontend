@@ -542,13 +542,28 @@ export function Leaderboard() {
                             hue={mark?.color ?? null}
                             size={28}
                           />
-                          <span
-                            className={isYou ? "glow-text" : "text-vector"}
-                            style={{ fontFamily: "var(--font-pixel-case)" }}
-                          >
-                            {name}
-                            {isYou ? " (YOU)" : ""}
-                          </span>
+                          {row.guest ? (
+                            <span
+                              className={isYou ? "glow-text" : "text-vector"}
+                              style={{ fontFamily: "var(--font-pixel-case)" }}
+                            >
+                              {name}
+                              {isYou ? " (YOU)" : ""}
+                            </span>
+                          ) : (
+                            <Link
+                              href={`/achievements?userId=${row.pilot.id}`}
+                              className={
+                                isYou
+                                  ? "glow-text hover:text-neon"
+                                  : "text-vector hover:text-neon"
+                              }
+                              style={{ fontFamily: "var(--font-pixel-case)" }}
+                            >
+                              {name}
+                              {isYou ? " (YOU)" : ""}
+                            </Link>
+                          )}
                         </span>
                       </td>
                       <td className="hud px-4 py-3 text-right tabular-nums text-vector-dim">
@@ -600,15 +615,28 @@ export function Leaderboard() {
                         className="shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <p
-                          className={`truncate text-[0.7rem] sm:text-xs ${
-                            isYou ? "glow-text" : "text-vector"
-                          }`}
-                          style={{ fontFamily: "var(--font-pixel-case)" }}
-                        >
-                          {name}
-                          {isYou ? " (YOU)" : ""}
-                        </p>
+                        {row.guest ? (
+                          <p
+                            className={`truncate text-[0.7rem] sm:text-xs ${
+                              isYou ? "glow-text" : "text-vector"
+                            }`}
+                            style={{ fontFamily: "var(--font-pixel-case)" }}
+                          >
+                            {name}
+                            {isYou ? " (YOU)" : ""}
+                          </p>
+                        ) : (
+                          <Link
+                            href={`/achievements?userId=${row.pilot.id}`}
+                            className={`block truncate text-[0.7rem] sm:text-xs ${
+                              isYou ? "glow-text" : "text-vector"
+                            }`}
+                            style={{ fontFamily: "var(--font-pixel-case)" }}
+                          >
+                            {name}
+                            {isYou ? " (YOU)" : ""}
+                          </Link>
+                        )}
                         <p className="hud-chip mt-1 truncate text-vector-mid">
                           {row.guest ? "NOT SAVED" : `LV ${row.pilot.level}`}
                           {showMatches ? ` · ${row.matchesPlayed} MATCHES` : ""}

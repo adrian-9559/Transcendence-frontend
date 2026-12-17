@@ -72,10 +72,10 @@ gateway lo valida con `fetchAuthUser` (igual que el chat).
 Si no hay sesión, la misma ruta responde `{ guest: true, url }` y el
 cliente juega con una **identidad efímera de pestaña**:
 
-- `id`: `crypto.randomUUID()` guardado en `sessionStorage`
-  (`ll.race.guestId`). Sobrevive a recargas de la pestaña, pero cada
-  pestaña es un piloto distinto (duplicar una pestaña puede clonar el
-  id: es el borde conocido, sin importancia para una sala efímera).
+- `id`: `crypto.randomUUID()` **por carga de página** (en memoria del
+  módulo; las reconexiones de esa misma página lo reutilizan).
+  Duplicar una pestaña ya no clona el piloto: la copia nace con id
+  nuevo. El nombre sí se guarda en `sessionStorage`.
 - `name`: el que escribes en el campo "TU NOMBRE DE PILOTO (SIN
   CUENTA)" del menú (o `PILOTO-XXXX` derivado del id si lo dejas
   vacío). Se guarda al teclear (`ll.race.guestName`, máx. 24).
@@ -126,7 +126,7 @@ Servidor → cliente:
 | `{t:"rival", landings, x, y, state}` | progreso del rival (relay con throttle 250 ms) |
 | `{t:"ended", result, reason, unlocked:[{code,tier,title}]}` | fin, relativo a quien lo recibe |
 | `{t:"error", code}` | `bad-frame\|unauthorized\|invalid-code\|room-not-found\|room-full\|already-in-room\|not-in-room` |
-| `{t:"pong"}` | respuesta al ping |
+| `{t:"queue-status",waiting,online}` (presencia para el menú) · `{t:"pong"}` | respuesta al ping |
 
 Detalles que importan:
 
@@ -282,13 +282,14 @@ Requiere backend y frontend en marcha (raíz del padre: Docker, o los
 
 ## 11. Límites conocidos
 
-- **Invitados sin persistencia**: nada se guarda; cerrar la pestaña
-  pierde la identidad (y la sala, si estaba en ella).
 - **Una instancia**: salas y cola viven en la memoria del proceso
-  (igual que el chat). Escalar a varias instancias exigiría llegar la
+  (igual que el chat). Escalar a varias instancias exigiría llevar la
   cola y el árbitro a algo compartido (hoy fuera de alcance).
-- **Dos plazas por sala**: ni espectadores ni 1 contra la máquina. El
-  emparejamiento de aleatorio es FIFO estricto, sin niveles.
-- **El crash del anfitrión en lobby** (antes del `start`) no genera
-  `ended`: el rival sigue esperando hasta que pulsa CANCELAR o el
-  servidor barre su inactividad de la cola.
+- **Dos plazas por sala** (más espectadores sin plaza, §4). El
+  emparejamiento de aleatorio es FIFO estricto, sin niveles; si nadie
+  entra en 15 s, el servidor empareja con un **bot** (progreso
+  sintético relayado como cualquier rival).
+- **Invitados**: sin persistencia en el servidor (nada se guarda en
+  BD). Sus logros de carrera sí se calculan y guardan **en local**
+  (`ll.guest.raceStats`) y se enseñan en el overlay al terminar,
+  pero no alimentan `/achievements` (página de cuentas) ni el ranking.
