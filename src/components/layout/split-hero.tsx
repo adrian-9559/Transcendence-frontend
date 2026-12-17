@@ -251,6 +251,7 @@ export function SplitHero({
             data-side={side}
             data-state={state}
             data-availability={comingSoon ? "coming-soon" : undefined}
+            data-multiplayer={mode.multiplayer ? "true" : undefined}
             data-near={d !== null && d <= 1 ? d : undefined}
             className="split-half"
           >

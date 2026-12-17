@@ -36,6 +36,7 @@ export function ModeCards({
             key={mode.id}
             data-state={state}
             data-availability={comingSoon ? "coming-soon" : undefined}
+            data-multiplayer={mode.multiplayer ? "true" : undefined}
             className="mode-card wire relative flex min-h-[300px] flex-col justify-between overflow-hidden p-5 text-vector sm:min-h-[400px] sm:p-6"
           >
             <button
@@ -99,7 +100,7 @@ export function ModeCards({
 
             <div className="mode-scene pointer-events-none absolute inset-0 text-neon-soft">
               <Stars />
-              {comingSoon ? (
+              {comingSoon || mode.multiplayer ? (
                 <>
                   <WarpStars />
                   <div className="mode-race-lead absolute right-7 top-[24%] h-14 w-12">

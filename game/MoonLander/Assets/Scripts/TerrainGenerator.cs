@@ -133,11 +133,11 @@ public class TerrainGenerator : MonoBehaviour
 
     [Header("Suelo lunar")]
     [SerializeField] private bool drawLunarSurface = true;
-    // «Luna oscura»: gris oscuro que se apaga hacia abajo (arriba,
-    // al 40 % y al fondo del degradado).
-    [SerializeField] private Color surfaceTopColor = new Color(0.169f, 0.184f, 0.196f, 1f);
-    [SerializeField] private Color surfaceMidColor = new Color(0.106f, 0.118f, 0.125f, 1f);
-    [SerializeField] private Color surfaceDeepColor = new Color(0.043f, 0.047f, 0.051f, 1f);
+    // «Luna oscura»: gris oscuro neutro (sin tinte azulado) que
+    // se apaga hacia abajo (arriba, al 40 % y al fondo del degradado).
+    [SerializeField] private Color surfaceTopColor = new Color(0.183f, 0.183f, 0.183f, 1f);
+    [SerializeField] private Color surfaceMidColor = new Color(0.116f, 0.116f, 0.116f, 1f);
+    [SerializeField] private Color surfaceDeepColor = new Color(0.047f, 0.047f, 0.047f, 1f);
     // Corto a propósito: el degradado se mide en vertical desde la
     // superficie de cada columna y, con el relieve alto del mapa, uno
     // largo deja franjas claras verticales bajo los valles.

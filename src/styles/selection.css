@@ -182,6 +182,30 @@
   animation-delay: -0.22s;
 }
 
+/* ── carátula multijugador en reposo (tarjetas) ───────────────
+   Como en el split hero: la tarjeta de carrera enseña siempre las
+   dos naves con llamas y warp, no solo al pasar el puntero. */
+.mode-card[data-multiplayer="true"] .mode-race-lead,
+.mode-card[data-multiplayer="true"] .mode-race-rival {
+  animation: mode-hover 2.6s ease-in-out infinite;
+}
+.mode-card[data-multiplayer="true"] .mode-race-rival {
+  animation-delay: -1.2s;
+}
+.mode-card[data-multiplayer="true"] .mode-thrust {
+  opacity: 1;
+}
+.mode-card[data-multiplayer="true"] .mode-thrust svg {
+  animation: mode-thrust-flick 0.45s ease-in-out infinite alternate;
+  transform-origin: top center;
+}
+.mode-card[data-multiplayer="true"] .mode-race-rival .mode-thrust svg {
+  animation-delay: -0.22s;
+}
+.mode-card[data-multiplayer="true"] .warp-stars {
+  opacity: 1;
+}
+
 @keyframes mode-thrust-flick {
   from {
     transform: scaleY(1);

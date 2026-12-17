@@ -362,6 +362,31 @@
   opacity: 1;
 }
 
+/* ── carátula multijugador en reposo ──────────────────────────
+   La mitad de carrera enseña su póster siempre —dos naves en
+   formación con llamas y warp— como cuando era coming-soon, no solo
+   al pasar el puntero. Con movimiento reducido mandan los bloques
+   de `prefers-reduced-motion`/`data-motion` del final del archivo. */
+.split-half[data-multiplayer="true"] .split-scene-lander {
+  animation: split-hover 2.6s ease-in-out infinite;
+}
+.split-half[data-multiplayer="true"] .split-scene-lander--rival {
+  animation-delay: -1.2s;
+}
+.split-half[data-multiplayer="true"] .split-thrust {
+  opacity: 1;
+}
+.split-half[data-multiplayer="true"] .split-thrust svg {
+  animation: split-thrust-flick 0.45s ease-in-out infinite alternate;
+  transform-origin: top center;
+}
+.split-half[data-multiplayer="true"] .split-scene-lander--rival .split-thrust svg {
+  animation-delay: -0.22s;
+}
+.split-half[data-multiplayer="true"] .warp-stars {
+  opacity: 1;
+}
+
 .warp-streak {
   position: absolute;
   top: -15%;
