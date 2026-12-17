@@ -490,6 +490,21 @@
   opacity: 0.3;
 }
 
+/* Pero el puntero manda sobre el bloqueo: la mitad bajo el puntero
+   se remarca entera (opacidad y color plenos) aunque haya otra
+   fijada. Sin esto, al cambiar de lado con una mitad elegida, la de
+   debajo del puntero se quedaba apagada al 30 % y parecía que la
+   elección no se marcaba. El lock sigue visible en el meta (LOCKED)
+   de la elegida; solo cede el apagado visual. */
+.split-half[data-state="dimmed"][data-near="0"] {
+  opacity: 1;
+}
+.split-half[data-state="dimmed"][data-near="0"] .split-face,
+.split-half[data-state="dimmed"][data-near="0"] .split-scene,
+.split-half[data-state="dimmed"][data-near="0"] .split-play {
+  filter: none;
+}
+
 /* ── PLAY, same treatment as the cards' ─────────────────────── */
 .split-play {
   position: absolute;
