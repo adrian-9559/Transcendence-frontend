@@ -149,7 +149,8 @@ Detalles que importan:
 
 ## 5. El servidor crea la sesión (aleatorio)
 
-Componentes (`backend/src/race/`):
+Componentes (`backend/src/race/`; el detalle de este lado está en el
+repo backend: `docs/RACE.md`, con el mismo nivel de detalle):
 
 - **`race.rooms.ts`** — almacén y árbitro puros (reloj y azar
   inyectables para tests). Códigos de 6 alfanuméricos con reintentos
