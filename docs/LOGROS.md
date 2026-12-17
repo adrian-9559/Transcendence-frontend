@@ -359,23 +359,24 @@ que la ruta exista y responda como arriba, el resto es nuestro.
 
 ---
 
-## 6. Qué se ve hoy mientras nada de esto existe
+## 6. Qué se ve cuando el backend no contesta
 
-La sección de logros enseña la **copia local** con todos los niveles
-en cero y, debajo de la barra, el motivo:
+La sección de logros manda el backend (`GET /api/achievements` → 200,
+catálogo de la tabla con el progreso encima). Si la ruta falla, se
+enseña la **copia local** (`src/data/achievements.ts`, espejo fiel de
+las trece filas) con todos los niveles en cero y, debajo de la barra,
+el motivo:
 
 - `404` → `THE BACKEND HAS NO ACHIEVEMENTS ROUTE YET — EVERY TIER READS
   ZERO UNTIL IT LANDS (docs/LOGROS.md)`
 - cualquier otro fallo → `THE ACHIEVEMENTS ROUTE IS NOT ANSWERING —
   SHOWING NO PROGRESS FOR NOW`
 
-En cuanto `GET /api/achievements` responda `200`, desaparece el aviso y
-manda el catálogo de la tabla, con la copia local dejando de usarse
-para siempre.
+En cuanto la ruta responde `200`, desaparece el aviso y manda la tabla.
 
 ---
 
-## 7. `GET /api/achievements` devuelve 500 — diagnóstico
+## 7. `GET /api/achievements` devuelve 500 — diagnóstico (histórico, resuelto)
 
 Comprobado el **27 de octubre** contra el desplegado, con token válido
 (el de la sesión del frontend):
