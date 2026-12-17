@@ -567,7 +567,6 @@ export function Chat() {
     <div
       className="chat-shell wire flex flex-col overflow-hidden lg:flex-row"
       data-pane={threadOnly ? "thread" : "list"}
-      style={{ height: "min(72svh, 44rem)" }}
     >
       {/* ── la lista ────────────────────────────────────────── */}
       <aside
