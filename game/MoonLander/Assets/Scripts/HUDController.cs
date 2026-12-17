@@ -120,6 +120,10 @@ public class HUDController : MonoBehaviour
             angle = lander.SignedAngle,
             vLimit = rules != null ? rules.MaxVerticalSpeed : 0f,
             hLimit = rules != null ? rules.MaxHorizontalSpeed : 0f,
+            // Posición de la nave: en carrera la web la reenvía como
+            // `progress` y el rival la dibuja con RivalIndicator.
+            x = lander.transform.position.x,
+            y = lander.transform.position.y,
         };
 
         WebBridge.NotifyTelemetry(JsonUtility.ToJson(payload));
@@ -137,6 +141,8 @@ public class HUDController : MonoBehaviour
         public float angle;
         public float vLimit;
         public float hLimit;
+        public float x;
+        public float y;
     }
 
     private Color LimitColor(float value, float limit)

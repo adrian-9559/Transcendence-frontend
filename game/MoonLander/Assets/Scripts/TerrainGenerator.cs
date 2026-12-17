@@ -205,10 +205,47 @@ public class TerrainGenerator : MonoBehaviour
      */
     private int ResolveSeed()
     {
+        // Semilla compartida de la carrera: la web arranca Unity con
+        // `#mode=race&seed=<N>` y AMBOS jugadores reciben el mismo N,
+        // así que ven el mismo relieve. Un RETRY (recarga de escena)
+        // relee la misma URL y mantiene el terreno idéntico.
+        if (TryGetUrlSeed(Application.absoluteURL, out int urlSeed))
+            return urlSeed;
+
         if (randomizeEachRun)
             return UnityEngine.Random.Range(1, 999999999);
 
         return randomSeed != 0 ? randomSeed : DefaultMapSeed;
+    }
+
+    /**
+     * `seed=<entero>` del hash de la URL (`#mode=race&seed=123`).
+     * Sin hash, sin parámetro o con un valor que no es un entero
+     * válido → false y manda la semilla normal de siempre.
+     */
+    private static bool TryGetUrlSeed(string page, out int seed)
+    {
+        seed = 0;
+
+        if (string.IsNullOrEmpty(page))
+            return false;
+
+        int hashIndex = page.IndexOf('#');
+
+        if (hashIndex < 0)
+            return false;
+
+        string fragment = page.Substring(hashIndex + 1);
+
+        foreach (string pair in fragment.Split('&'))
+        {
+            if (!pair.StartsWith("seed="))
+                continue;
+
+            return int.TryParse(pair.Substring(5), out seed);
+        }
+
+        return false;
     }
 
     // Altura de la frontera entre trozos: funcion suave y global para que
