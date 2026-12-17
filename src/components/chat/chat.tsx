@@ -977,6 +977,9 @@ export function Chat() {
                 send();
               }}
             >
+              {/* El `block` del textarea importa: un textarea es «inline» y
+                  deja debajo el hueco de las letras con rabo; con él, el
+                  botón de enviar quedaba unos píxeles más bajo que la caja. */}
               <div className="relative min-w-0 flex-1">
                 <label className="sr-only" htmlFor="chat-draft">
                   Message
@@ -1003,9 +1006,9 @@ export function Chat() {
                       send();
                     }
                   }}
-                  placeholder={`Message ${open.title}`}
+                  placeholder="Message"
                   aria-describedby={nearing ? "chat-draft-count" : undefined}
-                  className={`${composerClass} max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
+                  className={`${composerClass} block max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
                 />
 
                 {/* El contador solo aparece al acercarse. Puesto desde el
