@@ -97,6 +97,26 @@ El backend solo acepta los orígenes de su `CORS_ORIGIN`. El frontend en
 desarrollo va al **5500** (`next dev -p 5500`), así que la lista tiene
 que incluir `http://localhost:5500` y no solo el 3000.
 
+### La carrera se queda en "CONECTANDO…" (multijugador)
+
+Solo pasa en el menú de carrera. El cliente pide el token a
+`/api/race/token` (ruta de Next) y abre `ws://…/api/race` contra el
+backend: hacen falta los **dos** servidores (este en 5500 y el backend
+en 3000). Si el token responde pero el WebSocket no abre, mirar:
+
+- que el backend tenga el módulo `race` desplegado (en local,
+  `npm run start:dev` en el backend lo recarga solo);
+- que nadie más haya levantado otro `WebSocketServer({server})` en el
+  mismo proceso: con dos gateways, cada uno aborta los upgrades del
+  otro (carrera 400, chat "Invalid frame header");
+- sin sesión se juega como **invitado**: la ruta responde
+  `{guest:true,url}` y el frame de auth lleva `{guest:{id,name}}`. El
+  lector del cliente desenvuelve el sobre `{data}` del puente: si
+  busca `guest` en la raíz, reintenta para siempre.
+
+El detalle entero (frames, reglas, invitados) está en
+[`MULTIPLAYER.md`](MULTIPLAYER.md).
+
 ## 3. Alcance: qué va aquí y qué no
 
 **Sí:** código frontend, estilos, assets, tests del frontend, su

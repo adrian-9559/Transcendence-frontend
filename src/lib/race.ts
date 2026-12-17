@@ -27,7 +27,15 @@ import { useEffect, useState } from "react";
  * viaja y es el servidor quien se lo manda al backend. La respuesta
  * es `{ token, url }`: la URL del socket (`http`→`ws`) también sale
  * de ahí, igual que `chatSocketUrl` en el chat; si algún día no
- * llegara, se recalcilla localmente como respaldo.
+ * llegara, se recalcula localmente como respaldo. La respuesta va
+ * envuelta en el sobre `{data}` del puente y se desenvuelve aquí.
+ *
+ * ── SIN CUENTA, COMO INVITADO ──────────────────────────────
+ * Sin sesión la ruta responde `{ guest: true, url }` y este módulo
+ * juega con una identidad efímera por pestaña (`sessionStorage`):
+ * un id y el nombre que el menú deja escribir. El servidor la crea
+ * con prefijo `guest:` y la sala no persiste nada. Ver
+ * `docs/MULTIPLAYER.md` §3.
  *
  * ── POR QUÉ HAY REINTENTO Y PING ───────────────────────────
  * El backend duerme en Render y la red se cae: sin reconexión la
@@ -87,6 +95,8 @@ export type RivalInfo = {
 export type RaceResult = {
   result: "win" | "lose" | "draw";
   reason: string;
+  /** Logros desbloqueados con esta carrera (cuentas reales). */
+  unlocked?: { code: string; tier: number; title: string }[];
 };
 
 /** Todo lo que la pantalla necesita ver de la carrera. */
@@ -574,6 +584,19 @@ function receive(frame: unknown): void {
         result: {
           result,
           reason: typeof value.reason === "string" ? value.reason : "",
+          unlocked: (Array.isArray(value.unlocked) ? value.unlocked : [])
+            .filter(
+              (u): u is { code: string; tier: number; title: string } =>
+                typeof u === "object" &&
+                u !== null &&
+                typeof (u as { code?: unknown }).code === "string" &&
+                typeof (u as { title?: unknown }).title === "string",
+            )
+            .map((u) => ({
+              code: u.code,
+              title: u.title,
+              tier: typeof u.tier === "number" ? u.tier : 1,
+            })),
         },
       });
       intent = null;

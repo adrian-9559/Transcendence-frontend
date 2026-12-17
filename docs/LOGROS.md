@@ -81,13 +81,14 @@ create table if not exists achievements (
 - **`active`** es para retirar un logro sin romper el progreso que ya
   tiene la gente: los inactivos no se mandan ni se desbloquean, y sus
   `achievement_progress` se quedan. No hace falta borrarlos nunca.
-- **El orden en pantalla sale de `code`** (`ACH-001`…`ACH-009`), así
+- **El orden en pantalla sale de `code`** (`ACH-001`…`ACH-013`), así
   que no hace falta columna de orden.
 
 ### Semilla
 
 Los nueve logros del documento de diseño, copiados de
-`src/data/achievements.ts`:
+`src/data/achievements.ts`, más los cuatro de carrera (ACH-010…013,
+migración `0005_race_achievements.sql`):
 
 ```sql
 insert into achievements (code, title, description, tiers, unit, scope, mode, metric) values
@@ -99,7 +100,13 @@ insert into achievements (code, title, description, tiers, unit, scope, mode, me
 ('ACH-006', 'Tocaorbitales',                    'Ataca al menos una vez a todos los jugadores de la partida.',                    '[1]',                   'MATCHES',  'match',   null,       'hitAllPlayers'),
 ('ACH-007', 'Machaca orbitales',                'Golpea a jugadores 100 / 500 / 1000 veces.',                                     '[100,500,1000]',         'HITS',     'global',  null,       'playerHits'),
 ('ACH-008', 'Soy mejor que tú',                 'Logra una puntuación de 3.000 / 6.500 / 11.000.',                                '[3000,6500,11000]',      'PTS',      'match',   null,       'score'),
-('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 100.000 / 300.000 / 750.000.',                  '[100000,300000,750000]','PTS',      'global',  null,       'totalScore')
+('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 100.000 / 300.000 / 750.000.',                  '[100000,300000,750000]','PTS',      'global',  null,       'totalScore'),
+-- Carrera multijugador (migración 0005): no vienen en POST /api/matches;
+-- los alimenta el árbitro de race al terminar la sala (ver §5).
+('ACH-010', 'Primer cara a cara',               'Termina tu primera carrera multijugador.',                                        '[1]',                  'RACES',    'global',  null,       'racePlayed'),
+('ACH-011', 'Cabeza a cabeza',                  'Gana 1 / 5 / 15 carreras multijugador.',                                           '[1,5,15]',             'WINS',     'global',  null,       'raceWins'),
+('ACH-012', 'Aterrizaje de seda',               'Aterriza limpio 1 / 10 / 25 veces en modo carrera.',                                '[1,10,25]',            'LANDINGS', 'global',  null,       'raceCleanLandings'),
+('ACH-013', 'Ni contigo ni sin ti',             'Empata 1 / 3 / 10 carreras multijugador.',                                          '[1,3,10]',             'DRAWS',    'global',  null,       'raceDraws')
 on conflict (code) do nothing;
 ```
 
@@ -137,7 +144,7 @@ con la métrica siempre en 0.
 > `first_touchdown`, `soft_landing`…). Es solo el respaldo que se pinta
 > si `GET /api/achievements` no responde, y está desfasado. La tabla
 > manda; si algún día se usa ese respaldo de verdad, hay que reescribirlo
-> con estas nueve filas.
+> con estas trece filas.
 
 ---
 
@@ -306,6 +313,14 @@ Content-Type: application/json
 Los campos **ausentes cuentan como 0** —una carrera no mueve terreno y
 un aterrizaje no destruye asteroides—, así que `mode` es lo único que
 hay que mirar para no mezclar contadores.
+
+**Carrera (ACH-010…013)**: esas métricas no llegan en este cuerpo; las
+registra el árbitro de `/api/race` al cerrar la sala
+(`recordRaceProgress`): una jugada por piloto con cuenta, una victoria
+o un empate según el resultado, y los aterrizajes limpios de la
+carrera. Lo desbloqueado vuelve en el frame `ended` (`unlocked`) y el
+overlay de fin de carrera lo enseña; el invitado no tiene cuenta y no
+desbloquea.
 
 **201**
 

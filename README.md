@@ -20,6 +20,7 @@ Repo independiente pero integrado como submódulo en
 | --- | --- |
 | `docs/USO.md` | arrancar en local, fallos de login, ramas y commits |
 | `docs/UNITY.md` | el módulo de juego: scripts, builds, flujo de partidas, puente web |
+| `docs/MULTIPLAYER.md` | la carrera online (RACE): invitados sin cuenta, aleatorio, protocolo WS, árbitro y logros |
 | `docs/LOGROS.md` | catálogo de logros en la BD y recalibración de umbrales |
 | `docs/BACKEND-*.md` | planes históricos de petición al backend (ya implementados) |
 
@@ -61,13 +62,16 @@ primer paso. Tras un error no se borra lo escrito. El `?next=` guarda a dónde v
 
 ### Modos (`/game`)
 
-![Modos: ENDLESS disponible y RACE próximamente](docs/img/03-game-modes.png)
+![Modos: ENDLESS y RACE, multijugador disponible](docs/img/03-game-modes.png)
 
 Dos mitades (`SplitHero`): **ENDLESS** (una superficie, un tanque,
 aterriza y el siguiente descenso empieza más alto) y **RACE**
-(multijugador, `coming-soon`). `/game` **no exige sesión**: se puede
-jugar como invitado (PLAY AS GUEST en `/signin`). Sin sesión la partida
-no se guarda y el modal de resultado lo dice (GUEST — SCORE NOT SAVED).
+(multijugador online: la derecha enseña su carátula de carrera —dos
+naves con llamas y warp—). `/game` **no exige sesión**: se puede jugar
+ENDLESS como invitado (PLAY AS GUEST en `/signin`) y la **carrera
+entera sin registrarse** (§Partida). Con invitado la partida no se
+guarda (el modal lo dice: GUEST — SCORE NOT SAVED) y en carrera no
+hay logros que apuntar.
 
 ### Partida (Unity embebido)
 
@@ -77,7 +81,7 @@ y `INITIALIZING MODULE` cuando solo falta arrancar la escena.
 
 ![Pantalla de carga: LUNAR LANDER con barra de progreso](docs/img/13-loading.png)
 
-![Partida: la nave con el motor encendido sobre el regolito](docs/img/10-gameplay.png)
+![Partida: la nave descendiendo con el motor encendido](docs/img/10-gameplay.png)
 
 El juego va en una caja en mitad de la página (como mucho 760 px de
 ancho; en el móvil en vertical, cuadrada). Encima, **← MENU** para
@@ -104,6 +108,34 @@ que pasa del límite de aterrizaje y el combustible cuando queda poco.
 Los pintan los datos que Unity emite a ~12 Hz (Unity esconde sus
 textos).
 
+Al elegir un lado, su titular se remarca con el color del acento (y el
+otro se apaga); al volver de una partida con MENU, la selección se
+suelta y el hero vuelve como en la entrada directa.
+
+#### Carrera multijugador (RACE)
+
+![Menú de la carrera como invitado](docs/img/14-race-menu.png)
+
+PLAY en RACE abre el **menú de la carrera** dentro de la caja, sin
+Unity: **CON AMIGOS** (crear sala con código de 6 o unirse con uno) o
+**ALEATORIO** (el servidor empareja a dos pilotos y crea la sesión con
+su semilla). **Sin cuenta también se juega**: el menú deja escribir tu
+nombre de piloto y esa identidad efímera vale para emparejarte; con
+cuenta se usa tu perfil. Los dos ven **el mismo terreno** (misma
+semilla en `TerrainGenerator`), cada uno su nave como siempre, más un
+chip `RIVAL: N · VOLANDO` y, dentro de Unity, una flecha/marcador que
+señala dónde va el rival. Gana quien aterrice limpio si el otro
+explota; si los dos explotan, empate.
+
+![Fin de la carrera: empate con REMATCH](docs/img/15-race-result.png)
+
+Al acabar, un overlay propio enseña `YOU WIN` / `RIVAL WINS` / `DRAW`
+con el motivo (lo decide el árbitro del backend), los **logros
+desbloqueados** en esa carrera (ACH-010…013, solo con cuenta) y
+`REMATCH` / `EXIT TO MENU`. Detalle entero —protocolo WS, reglas,
+invitados, solución de problemas— en
+[`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md).
+
 ![Modal de fin de partida estilo app](docs/img/11-result.png)
 
 Al terminar, Unity avisa a la web y **el modal lo pinta React** con el
@@ -116,13 +148,15 @@ crudo. Todo el detalle en `docs/UNITY.md` §5.2, §6.4–6.5 y §7–8.
 
 ### Logros (`/achievements`)
 
-![Logros: 05/25, ACH-001 completado](docs/img/04-achievements.png)
+![Logros: catálogo completo con los de carrera (ACH-010…013)](docs/img/04-achievements.png)
 
 Rejilla con buscador, filtros y orden: cada tarjeta enseña niveles
 I/II/III, barra de progreso y valor actual. **Manda el backend** (`GET
 /api/achievements`): la lista local es solo respaldo si la ruta no
 contesta. Umbrales recalibrados a la escala real del juego el
-16/12/2026 (ver `docs/LOGROS.md`).
+16/12/2026 (ver `docs/LOGROS.md`). Los de carrera (ACH-010…013: jugar,
+ganar, aterrizar limpio y empatar en multijugador) los alimenta el
+árbitro de la carrera, no el payload de la partida.
 
 ### Perfil (`/profile`)
 
@@ -206,12 +240,12 @@ src/
 │   ├── actions/auth.ts     ← signInAction / registerAction / Google / reset
 │   └── layout.tsx          ← AuthProvider + SettingsProvider + sesión
 ├── components/
-│   ├── game/               ← mode-select-screen, unity-game, game-hero
+│   ├── game/               ← mode-select-screen, unity-game, game-hero, race-menu/chip (multijugador)
 │   ├── auth/               ← auth-provider (sesión), signin-form
 │   ├── settings/           ← settings-provider (tema), settings-panel
 │   ├── achievements|leaderboard|profile|chat|layout|shared|legal
 ├── data/                   ← themes, modes, achievements (respaldo), leaderboard mock
-├── lib/                    ← api-client (transporte+retry), api.ts, session, dal…
+├── lib/                    ← api-client (transporte+retry), api.ts, session, dal…, race.ts (WS de la carrera)
 ├── proxy.ts                ← puerta de entrada: rutas privadas → /signin
 └── styles/                 ← game-immersive.css, split-hero.css, achievements.css…
 

@@ -371,7 +371,9 @@ Cada frame mide: combustible que queda, `H-SPEED`, `V-SPEED` (solo
 descendente), `ALTITUDE` (altura sobre el terreno, usando
 `TerrainGenerator.GetHeightAt(x)`), ángulo firmado e inclinación. Es
 **solo visual**: no alimenta las stats enviadas (esas las mide
-`GameManager`).
+`GameManager`). Desde la carrera emite además **`x`/`y`** (posición de
+la nave): la web los reenvía como `progress` y el rival los dibuja con
+`RivalIndicator` (§5.9).
 
 En WebGL no pinta sus textos (la web los sustituye por sus
 indicadores, ver §8.1): emite la lectura por el puente
@@ -483,12 +485,44 @@ terreno **infinito a lo ancho**, trozo a trozo:
 | `CameraFollow.cs` | `LateUpdate` con `Vector3.Lerp` sigue al lander con offset Z −10; `lookDown` (1,2) mantiene el suelo en pantalla, `minCameraY`/`maxCameraY` acotan el recorrido |
 | `CircularText.cs` | `[ExecuteAlways]`: reparte un texto (p. ej. "BAKE NFT · …") en círculo con TMP y lo rota; reconstruye los hijos al cambiar el texto |
 | `CyberButtonHover.cs` | micro-animación de botones uGUI: escala y glow al pasar/pressionar el ratón (corutina de 0.12 s) |
+| `RivalIndicator.cs` | solo `mode=race` (§5.9): chip del rival, marcador en pantalla y flecha de borde; UI creada por código |
+
+> **Perfil de postproceso que manda**: el prefab `PostProcess` apunta a
+> `Assets/Renderer/DefaultVolumeProfile.asset`. Hay otro homónimo en
+> `Assets/Settings/` que **no** se usa; el `FilmGrain` que ensuciaba el
+> suelo (intensidad máxima) vivía en el de `Renderer/` y está apagado
+> ahí. Editar el de `Settings/` no cambia el juego.
+
+### 5.9 `RivalIndicator.cs` + carrera — qué añade el multijugador
+
+La carrera no duplica el juego: es la misma escena con cuatro piezas
+nuevas (detalle completo del protocolo en [`MULTIPLAYER.md`](MULTIPLAYER.md)):
+
+1. **Semilla por URL**: `TerrainGenerator.ResolveSeed()` lee `seed=`
+   del hash (`#mode=race&seed=N`) antes que cualquier otra fuente.
+   Los dos clientes —y cada RETRY, que relee la URL— generan el mismo
+   terreno. Sin parámetro, el comportamiento es el de siempre.
+2. **`RivalIndicator`** (arriba): se auto-crea (`Ensure()`, canvas
+   colgado del propio objeto con `DontDestroyOnLoad` para sobrevivir
+   al RETRY) y solo se activa si `ResolveMode() == "race"`. Recibe
+   `{x,y,landings,state}` por `SendMessage("RivalIndicator",
+   "SetRival", json)` a ~4 Hz y pinta chip + marcador/flecha con
+   seguimiento suavizado.
+3. **Evento `moonlander:race-start`**: `GameManager.Start` lo emite
+   (solo en carrera, vía `WebBridge.NotifyRaceStart` + jslib) en cada
+   carga de escena; la web vuelve el estado del vuelo a `flying`.
+4. **Telemetría con `x`/`y`** (§5.4) para el punto 2.
+
+El enlace web↔Unity de la carrera (servidor, frames, overlays) no
+vive aquí: está en `MULTIPLAYER.md` §4–§7.
 
 ### 5.8 Qué scripts alimentan el sistema de logros
 
 El catálogo de logros vive en la tabla `achievements` del backend
-(9 logros ACH-001…ACH-009, ver `docs/LOGROS.md`). Métricas que el
-juego **puede** alimentar con lo que mide hoy:
+(13 logros ACH-001…ACH-013, ver `docs/LOGROS.md`). A los de carrera
+(ACH-010…013) no los alimenta este payload: los registra el árbitro
+del WebSocket al cerrar la sala (ver `MULTIPLAYER.md` §8). Métricas que
+el juego **puede** alimentar con lo que mide hoy:
 
 | Métrica del payload | Logros que la usan | ¿El juego la llena? |
 | --- | --- | --- |
@@ -721,10 +755,12 @@ const backendMode = modeId === "time-attack" ? "race" : "landing";
 Unity recibe el modo por **dos canales redundantes**:
 
 1. **Hash de la URL (principal)** — antes de crear la instancia, la
-   web escribe `#mode=landing` (o `#mode=race`) con
+   web escribe `#mode=landing` (o `#mode=race&seed=<N>` en carrera,
+   con la semilla que manda el servidor) con
    `history.replaceState`. Unity lo lee en el momento del envío con
-   `Application.absoluteURL.Contains("mode=race")`. No depende de
-   cuándo esté lista la escena: la URL ya está escrita.
+   `Application.absoluteURL.Contains("mode=race")` y la semilla con
+   el parser de `TerrainGenerator` (§5.9). No depende de cuándo esté
+   lista la escena: la URL ya está escrita.
 2. **`SendMessage` (refuerzo)** — al terminar de cargar, la web llama
    `instance.SendMessage("APIManager", "SetMode", backendMode)`.
    Si el objeto aún no existe, Unity lo descarta en silencio y

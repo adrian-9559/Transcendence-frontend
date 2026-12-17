@@ -1345,6 +1345,19 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   </p>
                 )}
 
+                {race.result.unlocked && race.result.unlocked.length > 0 && (
+                  <div className="space-y-1">
+                    {race.result.unlocked.map((u) => (
+                      <p
+                        key={u.code}
+                        className="hud text-[0.7rem] leading-relaxed tracking-widest text-neon"
+                      >
+                        LOGRO DESBLOQUEADO — {u.title.toUpperCase()}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-3">
                   <button
                     type="button"
