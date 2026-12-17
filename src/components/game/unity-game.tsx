@@ -8,6 +8,17 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { recordGuestMatch } from "@/lib/guest-matches";
 import { GameInstruments } from "@/components/game/game-instruments";
 import { TouchControls, type TouchLayout } from "@/components/game/touch-controls";
+import { RaceMenu } from "@/components/game/race-menu";
+import { RaceChip } from "@/components/game/race-chip";
+import {
+  getRaceSnapshot,
+  leaveRace,
+  sendCrash,
+  sendLanded,
+  sendProgress,
+  useRace,
+  type FlightState,
+} from "@/lib/race";
 
 /* ── Unity WebGL player ────────────────────────────────────────
    Carga el build copiado en `public/unity/moonlander/Build/` con el
@@ -172,6 +183,14 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const [sync, setSync] = useState<SyncState>("saving");
   const [unlocked, setUnlocked] = useState<UnlockedTier[]>([]);
 
+  /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
+     opciones (rebind de teclas). Abrirlo pausa la partida. Van ANTES
+     del efecto de resultado —que cierra el menú al terminar la
+     partida— porque `react-hooks` no deja usar una variable
+     declarada más abajo. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuView, setMenuView] = useState<"root" | "options">("root");
+
   /* ¿Hay sesión? Los listeners de abajo se registran una sola vez,
      así que leen el valor actual de esta ref y no el del primer
      render. */
@@ -208,6 +227,31 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               typeof parsed.subtitle === "string" ? parsed.subtitle : "",
             points,
           });
+
+          /* Carrera: el desenlace también va al árbitro (§4). Solo
+             `success` suma aterrizaje —`hard` ya no lo emite el juego
+             y se ignora—; el crash es derrota directa. El `progress`
+             que va detrás lleva el recuento nuevo y la posición. */
+          if (
+            modeId === "time-attack" &&
+            getRaceSnapshot().phase === "racing"
+          ) {
+            if (parsed.outcome === "success") {
+              landingsRef.current += 1;
+              flightStateRef.current = "landed";
+              sendLanded();
+              sendProgress({
+                landings: landingsRef.current,
+                x: lastPosRef.current.x,
+                y: lastPosRef.current.y,
+                state: "landed",
+              });
+            } else if (parsed.outcome === "crash") {
+              flightStateRef.current = "crashed";
+              sendCrash();
+            }
+          }
+
           /* El invitado no guarda en el backend: la partida se apunta
              en el navegador para que el ranking le enseñe dónde
              quedaría (ver lib/guest-matches.ts). */
@@ -286,10 +330,8 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       window.removeEventListener("moonlander:telemetry", onFirstTelemetry);
   }, []);
 
-  /* Menú del módulo: raíz (pausa/salir/opciones) y vista de
-     opciones (rebind de teclas). Abrirlo pausa la partida. */
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuView, setMenuView] = useState<"root" | "options">("root");
+  /* Menú del módulo: la vista de opciones (rebind de teclas) vive
+     con él; abrirlo pausa la partida. */
   const [bindings, setBindings] = useState<Bindings>(loadBindings);
   const [capturing, setCapturing] = useState<{
     action: BindingAction;
@@ -493,16 +535,221 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [ready, menuOpen, capturing]);
 
+  /* ── Carrera multijugador (RACE) ───────────────────────────
+     Todo el flujo de la carrera vive aquí y en `lib/race.ts`: el
+     menú ocupa la caja mientras no hay `start`, y solo entonces se
+     fija el hash (`#mode=race&seed=N`) y arranca Unity con el
+     terreno que comparten los dos pilotos. */
+
+  const isRace = backendMode === "race";
+  const race = useRace();
+
+  /* Recuento local: el servidor cuenta `landed` de forma
+     autoritativa, pero el `progress` que relaya al rival lleva el
+     número que pinta el chip. */
+  const landingsRef = useRef(0);
+  const flightStateRef = useRef<FlightState>("flying");
+  /* Última posición leída de la telemetría (para el `progress` que
+     va detrás de un aterrizaje, cuando ya no hay evento nuevo). */
+  const lastPosRef = useRef({ x: 0, y: 0 });
+
+  /* El seed llega con `start` y solo lo borran REMATCH o salir: en
+     el MISMO render en que el servidor lo pone, el boot de Unity
+     queda habilitado (y sigue tras `ended`, para que el overlay
+     pille el juego detrás). */
+  const raceSeed = isRace ? race.seed : null;
+
+  /* Salir de la pantalla deja la sala y el socket: en el protocolo
+     no hay frame de «leave», desconectar ES salir. */
+  useEffect(() => () => leaveRace(), []);
+
+  /* Carrera nueva: recuento y estado de vuelo a cero. La
+     reinicialización vive en un effect —`react-hooks` no deja mutar
+     refs que leen otros effects desde fuera de un callback—. Corre
+     antes que el de telemetría (el orden de effects es el de
+     declaración). */
   useEffect(() => {
+    if (!isRace || race.phase !== "racing") return;
+
+    const reset = () => {
+      landingsRef.current = 0;
+      flightStateRef.current = "flying";
+      lastPosRef.current = { x: 0, y: 0 };
+    };
+
+    reset();
+  }, [isRace, race.phase]);
+
+  /* Unity avisa al arrancar —y al recargar la escena con RETRY—:
+     un descenso nuevo vuelve a poner el vuelo en marcha después de
+     un aterrizaje. El listener se suscribe aunque la build actual
+     todavía no emita el evento. */
+  useEffect(() => {
+    if (!isRace) return;
+
+    const onRaceStart = () => {
+      flightStateRef.current = "flying";
+    };
+
+    window.addEventListener("moonlander:race-start", onRaceStart);
+    return () =>
+      window.removeEventListener("moonlander:race-start", onRaceStart);
+  }, [isRace]);
+
+  /* Telemetría → `progress`, con throttle de ~250 ms (la escena
+     emite a 12 Hz; el servidor relaya a 4). Solo en plena carrera
+     y con la última lectura de cada tramo: la posición del rival se
+     dibuja con poca frecuencia y sobra. */
+  useEffect(() => {
+    if (!isRace || race.phase !== "racing") return;
+
+    let lastSent = 0;
+    let timer: number | null = null;
+    let latest: {
+      landings: number;
+      x: number;
+      y: number;
+      state: FlightState;
+    } | null = null;
+
+    const flush = (payload: {
+      landings: number;
+      x: number;
+      y: number;
+      state: FlightState;
+    }) => {
+      lastSent = Date.now();
+      latest = null;
+      sendProgress(payload);
+    };
+
+    const onTelemetry = (event: Event) => {
+      let parsed: { x?: unknown; y?: unknown };
+
+      try {
+        parsed = JSON.parse(
+          (event as CustomEvent<string>).detail,
+        ) as { x?: unknown; y?: unknown };
+      } catch {
+        return; // JSON ilegible: sin posición nueva, sin frame.
+      }
+
+      /* `x`/`y` los añade la telemetría de Unity; si la build vieja
+         no los trae, se queda la última buena. */
+      if (typeof parsed.x === "number" && Number.isFinite(parsed.x)) {
+        lastPosRef.current.x = parsed.x;
+      }
+      if (typeof parsed.y === "number" && Number.isFinite(parsed.y)) {
+        lastPosRef.current.y = parsed.y;
+      }
+
+      const payload = {
+        landings: landingsRef.current,
+        x: lastPosRef.current.x,
+        y: lastPosRef.current.y,
+        state: flightStateRef.current,
+      };
+
+      const now = Date.now();
+
+      if (now - lastSent >= 250) {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+        flush(payload);
+        return;
+      }
+
+      /* Cola con el último valor del tramo: si los eventos se
+         cortan, el temporizador acaba mandando igual la última
+         posición buena en vez de perderla. */
+      latest = payload;
+      if (timer === null) {
+        timer = window.setTimeout(
+          () => {
+            timer = null;
+            if (latest) flush(latest);
+          },
+          250 - (now - lastSent),
+        );
+      }
+    };
+
+    window.addEventListener("moonlander:telemetry", onTelemetry);
+    return () => {
+      window.removeEventListener("moonlander:telemetry", onTelemetry);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [isRace, race.phase]);
+
+  /* El rival del servidor → la flecha de Unity (`RivalIndicator`,
+     auto-creada en modo race). El wrapper ya existente no sirve
+     porque apunta a `APIManager`, así que el `SendMessage` tolerante
+     se repite aquí. El `state` va tal cual del protocolo (enum en
+     inglés): allí es `RivalIndicator` quien lo traduce a
+     VOLANDO/ATERRIZADO/EXPLOTADO. */
+  useEffect(() => {
+    if (!isRace || race.phase !== "racing") return;
+
+    const rival = race.rival;
+    if (!rival) return;
+
+    try {
+      instanceRef.current?.SendMessage(
+        "RivalIndicator",
+        "SetRival",
+        JSON.stringify({
+          x: rival.x,
+          y: rival.y,
+          landings: rival.landings,
+          state: rival.state,
+        }),
+      );
+    } catch {
+      // Sin escena lista todavía: el siguiente frame llegará en <1 s.
+    }
+  }, [isRace, race.phase, race.rival]);
+
+  /* Montar Unity espera al `start` del servidor en carrera; en los
+     demás modos (y tras REMATCH, que suelta el seed) es directo. */
+  const bootReady = !isRace || raceSeed !== null;
+
+  /* REMATCH (§5): salir y entrar de nuevo —la sala vieja se cierra
+     con `leaveRace` (y con ella el seed, que desmonta Unity) y el
+     menú vuelve a ofrecer CREAR/ALEATORIO. */
+  const rematch = () => {
+    /* La sala y el seed los suelta `leaveRace` (y con el seed,
+       Unity); el recuento lo reinicia el effect de carrera nueva. */
+    leaveRace();
+    /* El menú de pausa puede quedar abierto detrás del overlay. */
+    setMenuOpen(false);
+    setMenuView("root");
+    setCapturing(null);
+    setResult(null);
+    setUnlocked([]);
+    setSync("saving");
+  };
+
+  useEffect(() => {
+    /* Sin `start` no hay terreno que cargar: el menú de la carrera
+       ocupa la caja y este efecto ni se registra. */
+    if (!bootReady) return;
+
     let cancelled = false;
     let script: HTMLScriptElement | null = null;
     const modeTimers: number[] = [];
 
     /* El modo viaja al juego escrito en el hash de la URL, antes de
-       arrancar Unity: así no depende de cuándo esté lista la escena. */
+       arrancar Unity: así no depende de cuándo esté lista la escena.
+       En carrera lleva además el seed compartido (`TerrainGenerator`
+       lo lee y salta el terreno aleatorio). */
     const writeModeHash = () => {
       const url = new URL(window.location.href);
-      url.hash = `mode=${backendMode}`;
+      url.hash =
+        isRace && raceSeed !== null
+          ? `mode=race&seed=${raceSeed}`
+          : `mode=${backendMode}`;
       history.replaceState(null, "", url);
     };
 
@@ -662,7 +909,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         script = null;
       }
     };
-  }, [backendMode]);
+  }, [backendMode, bootReady, isRace, raceSeed]);
 
   const toggleFullscreen = () => {
     if (fakeFull) {
@@ -708,6 +955,8 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      en Unity (partida limpia) y esconde el modal; la escena nueva
      notificará el siguiente final como si nada. */
   const retry = () => {
+    /* En carrera el vuelo lo reanuncia el propio Unity con
+       `moonlander:race-start` al recargar la escena (arriba). */
     setResult(null);
     setUnlocked([]);
     setSync("saving");
@@ -801,6 +1050,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           className="block h-full w-full object-contain"
         />
 
+        {/* Menú de la carrera: ocupa la caja mientras no haya
+            `start` (z-4, por debajo del botón de pantalla completa). */}
+        {!bootReady && <RaceMenu />}
+
         {/* Relojes del HUD: llegan con la telemetría de Unity y se
             quedan por debajo del menú de pausa y del modal (z-10),
             que los tapan al abrirlos. Solo cuando la escena emite de
@@ -808,12 +1061,20 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             "MADE WITH Unity" saldrían a cero. */}
         {ready && telemetryLive && <GameInstruments />}
 
+        {/* Marcador del rival, solo en carrera y hasta que llegue el
+            overlay de resultado (también z-10). */}
+        {isRace && race.phase === "racing" && race.rival && (
+          <RaceChip rival={race.rival} />
+        )}
+
         {/* Controles táctiles para móvil: botones o joystick según lo
             elegido en OPTIONS. */}
         {showTouch && (
           <TouchControls
             layout={touchLayout}
-            suspended={menuOpen || result !== null}
+            suspended={
+              menuOpen || result !== null || race.phase === "ended"
+            }
             send={sendTouch}
           />
         )}
@@ -822,8 +1083,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             escena emite (`telemetryLive`). Mientras descarga hay barra
             de progreso; con la runtime cargada, aviso de inicialización.
             Sustituye a la splash "MADE WITH Unity" del player, que
-            queda apagada en ProjectSettings. */}
-        {!telemetryLive && !error && (
+            queda apagada en ProjectSettings. En carrera no sale hasta
+            el `start`: mientras tanto el menú es quien ocupa la caja. */}
+        {bootReady && !telemetryLive && !error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-void px-6 text-center">
             <div className="flex flex-col items-center gap-2">
               <p className="hud text-[0.6rem] tracking-widest text-vector-dim">
@@ -1202,13 +1464,19 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 </p>
 
                 <div className="flex flex-col gap-3">
-                  <button
-                    type="button"
-                    onClick={retry}
-                    className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
-                  >
-                    RETRY
-                  </button>
+                  {/* En carrera un crash es definitivo: sin RETRY no
+                      se puede resucitar al piloto que el árbitro ya
+                      da por fuera. El aterrizaje bueno sí lo ofrece,
+                      que es como sigue la carrera. */}
+                  {!(isRace && result.outcome === "crash") && (
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                    >
+                      RETRY
+                    </button>
+                  )}
                   {sync === "guest" && (
                     <button
                       type="button"
@@ -1218,6 +1486,61 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                       SIGN IN TO SAVE SCORES
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={exitToMenu}
+                    className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                  >
+                    EXIT TO MENU
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Overlay de fin de carrera: lo pinta la web por encima del
+            juego y del modal de resultado (mismo z-10, pero va después
+            en el DOM, así que gana). El motivo lo manda el árbitro. */}
+        {isRace && race.phase === "ended" && race.result && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Race result"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
+          >
+            <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
+              <div className="space-y-4 text-center">
+                <p
+                  className={`hud text-lg font-semibold ${
+                    race.result.result === "win"
+                      ? "text-neon"
+                      : race.result.result === "lose"
+                        ? "text-[#ff3b52]"
+                        : "text-vector"
+                  }`}
+                >
+                  {race.result.result === "win"
+                    ? "YOU WIN"
+                    : race.result.result === "lose"
+                      ? "RIVAL WINS"
+                      : "DRAW"}
+                </p>
+
+                {race.result.reason && (
+                  <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
+                    {race.result.reason}
+                  </p>
+                )}
+
+                <div className="flex flex-col gap-3">
+                  <button
+                    type="button"
+                    onClick={rematch}
+                    className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
+                  >
+                    REMATCH
+                  </button>
                   <button
                     type="button"
                     onClick={exitToMenu}

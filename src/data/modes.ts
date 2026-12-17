@@ -31,10 +31,9 @@ export const modes: Mode[] = [
     id: "time-attack",
     index: "MODE 02",
     title: "RACE",
-    headline: ["MULTIPLAYER", "FIRST DOWN WINS"],
+    headline: ["SAME SURFACE", "ONE CRASH ENDS IT"],
     blurb:
-      "Race other pilots to the surface. First touchdown wins.",
+      "Two pilots, one terrain. Land clean to pull ahead — one explosion and the race is lost.",
     variant: "plateau",
-    status: "coming-soon",
   },
 ];

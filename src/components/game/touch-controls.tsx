@@ -46,7 +46,14 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
     thrust: false,
   });
   const sendRef = useRef(send);
-  sendRef.current = send;
+  /* El espejo de `send` va en un effect y no en el render: el
+     callback de los controles vive en un closure viejo y necesita el
+     `send` actual, pero escribir refs durante el render es lo que
+     prohíbe `react-hooks/refs`. Los eventos llegan después de los
+     effects, así que nunca hay un frame con el closure viejo. */
+  useEffect(() => {
+    sendRef.current = send;
+  });
 
   const setPressed = useCallback((action: TouchAction, pressed: boolean) => {
     if (pressedRef.current[action] === pressed) return;

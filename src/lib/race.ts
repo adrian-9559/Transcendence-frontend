@@ -1,0 +1,705 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/**
+ * El WebSocket de la carrera multijugador (RACE), y la sala detrás.
+ *
+ * Mismo espíritu que `chat-socket.ts`: un módulo con la conexión y el
+ * estado por detrás, que las pantallas escuchan con `useRace` en vez
+ * de cargar en su hook —el socket sobrevive a los re-renders a 4 Hz
+ * del rival y no se recrea con cada pintada del chip—.
+ *
+ * ── POR QUÉ CONECTA EN DEMANDA ──────────────────────────────
+ * A diferencia del chat —que se abre al suscribirse porque cualquier
+ * pantalla necesita la presencia— la carrera solo existe mientras se
+ * juega: la conexión se abre con la primera acción del jugador
+ * (CREAR SALA, UNIRSE, ALEATORIO) y se cierra con `leaveRace` (salir
+ * de la pantalla o REMATCH). Así no hay un socket autenticado
+ * girando el ping cada 25 s en el menú de modos.
+ *
+ * ── POR QUÉ EL TOKEN SE PIDE AL BACKEND ─────────────────────
+ * `GET /api/race/token` vive en el backend (no en un Route Handler
+ * de Next como el del chat): la URL sale de `NEXT_PUBLIC_API_URL` y
+ * la petición va con `credentials: "include"` para que la cookie de
+ * sesión viaje. La respuesta se asume `{ token }`; el lector además
+ * acepta el sobre `{ data: { token } }` por si el backend contesta
+ * con su envoltorio habitual. La URL del socket se deriva de la
+ * misma base (`http`→`ws`), igual que `chatSocketUrl` en el servidor.
+ *
+ * ── POR QUÉ HAY REINTENTO Y PING ───────────────────────────
+ * El backend duerme en Render y la red se cae: sin reconexión la
+ * sala «moriría en silencio», que es la forma más difícil de
+ * detectar de que algo va mal. El ping cada 25 s mantiene viva la
+ * conexión del lado del cliente; la inactividad la juzga el
+ * servidor (§2 del spec).
+ */
+
+/* ══ PROTOCOLO (§4 del spec) ═══════════════════════════════════ */
+
+/** Fase de la carrera: del menú al resultado. */
+export type RacePhase =
+  | "idle"
+  | "creating"
+  | "joining"
+  | "queueing"
+  | "lobby"
+  | "racing"
+  | "ended";
+
+/** Estado de vuelo en los frames `progress`/`rival` (inglés en el protocolo). */
+export type FlightState = "flying" | "landed" | "crashed";
+
+/**
+ * El estado en español para el chip web: VOLANDO/ATERRIZADO/
+ * EXPLOTADO. El socket relaya el enum en inglés y Unity también lo
+ * traduce por su cuenta (`RivalIndicator`); aquí se traduce solo
+ * para el chip.
+ */
+export const FLIGHT_LABELS: Record<FlightState, string> = {
+  flying: "VOLANDO",
+  landed: "ATERRIZADO",
+  crashed: "EXPLOTADO",
+};
+
+/** Un piloto de la carrera (yo o el rival). */
+export type RacePlayer = {
+  id: string;
+  name: string;
+  /** Lo que `PilotMark` sabe pintar; se normaliza allí, no aquí. */
+  avatar: unknown;
+  avatarUrl: string | null;
+};
+
+/** Última lectura del rival, tal y como la relaya el servidor. */
+export type RivalInfo = {
+  landings: number;
+  x: number;
+  y: number;
+  state: FlightState;
+};
+
+/** `ended`: quién ganó y por qué. */
+export type RaceResult = {
+  result: "win" | "lose" | "draw";
+  reason: string;
+};
+
+/** Todo lo que la pantalla necesita ver de la carrera. */
+export type RaceSnapshot = {
+  phase: RacePhase;
+  /** El token o el socket siguen abriéndose. */
+  connecting: boolean;
+  code: string | null;
+  seed: number | null;
+  you: RacePlayer | null;
+  opponent: RacePlayer | null;
+  rival: RivalInfo | null;
+  result: RaceResult | null;
+  /** Último `error` del servidor (código) o de la sesión. */
+  error: string | null;
+};
+
+/* ── Frames ────────────────────────────────────────────────── */
+
+/** La acción con la que se entra a una sala: lo que se reenvía si la conexión se cae. */
+type EntryFrame =
+  | { t: "create" }
+  | { t: "join"; code: string }
+  | { t: "queue" };
+
+type OutFrame =
+  /* El PRIMER frame, con el mismo formato que el chat (`{type:"auth"}`). */
+  | { type: "auth"; token: string }
+  | EntryFrame
+  | {
+      t: "progress";
+      landings: number;
+      x: number;
+      y: number;
+      state: FlightState;
+    }
+  | { t: "landed" }
+  | { t: "crash" }
+  | { t: "ping" };
+
+const IDLE: RaceSnapshot = {
+  phase: "idle",
+  connecting: false,
+  code: null,
+  seed: null,
+  you: null,
+  opponent: null,
+  rival: null,
+  result: null,
+  error: null,
+};
+
+/* ── Reglas de la conexión ─────────────────────────────────── */
+
+const PING_MS = 25_000;
+const FIRST_BACKOFF = 1_000;
+const MAX_BACKOFF = 30_000;
+/** El cierre con el que el gateway avisa de que el token ya no vale. */
+const CLOSE_AUTH_REQUIRED = 4401;
+/** Cuántos `landed`/`crash` se guardan a la espera de reconectar. */
+const MAX_PENDING = 4;
+
+/* ══ ESTADO DEL MÓDULO ════════════════════════════════════════ */
+
+const listeners = new Set<(snapshot: RaceSnapshot) => void>();
+
+let snapshot: RaceSnapshot = IDLE;
+let socket: WebSocket | null = null;
+/** Sin `leaveRace` no se abre nada; con él se deja de reconectar. */
+let stopped = true;
+let retries = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let pingTimer: ReturnType<typeof setInterval> | undefined;
+/** La acción de entrada, para reenviarla si la conexión se cae. */
+let intent: EntryFrame | null = null;
+/** Finales de carrera que aún no han podido salir. */
+let pending: OutFrame[] = [];
+
+function announce(): void {
+  for (const listener of listeners) listener(snapshot);
+}
+
+function patch(next: Partial<RaceSnapshot>): void {
+  snapshot = { ...snapshot, ...next };
+  announce();
+}
+
+function isOpen(): boolean {
+  return socket !== null && socket.readyState === WebSocket.OPEN;
+}
+
+function send(frame: OutFrame): boolean {
+  if (!isOpen()) return false;
+
+  try {
+    socket!.send(JSON.stringify(frame));
+    return true;
+  } catch {
+    // El `onclose` llegará detrás y se encarga del resto.
+    return false;
+  }
+}
+
+/** `true` si la fase es de «todavía no hay carrera empezada». */
+function entryPhase(phase: RacePhase): boolean {
+  return (
+    phase === "creating" ||
+    phase === "joining" ||
+    phase === "queueing" ||
+    phase === "lobby"
+  );
+}
+
+/* ── La URL del backend, en el navegador ─────────────────────
+   `apiBase` de `api-client.ts` es de servidor por decisión del
+   módulo (sus importadores son de servidor), así que la traducción
+   se repite aquí en cinco líneas en vez de arrastrar aquello a un
+   bundle de navegador. */
+
+function apiBase(): string {
+  const url = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
+
+  if (!url) throw new Error("NEXT_PUBLIC_API_URL_MISSING");
+
+  return url;
+}
+
+function raceTokenUrl(): string {
+  return `${apiBase()}/api/race/token`;
+}
+
+function raceSocketUrl(): string {
+  const scheme = apiBase().replace(/^http/i, (match) =>
+    match === "https" ? "wss" : "ws",
+  );
+
+  return `${scheme}/api/race`;
+}
+
+/** Un fallo pidiendo el token, con su status (para leer el 401). */
+class TokenError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`RACE_TOKEN_${status}`);
+    this.name = "TokenError";
+    this.status = status;
+  }
+}
+
+/** `GET /api/race/token` → `{ token }` (acepta también `{data:{token}}`). */
+async function fetchToken(): Promise<string> {
+  let response: Response;
+
+  try {
+    response = await fetch(raceTokenUrl(), {
+      cache: "no-store",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+  } catch {
+    // Red caída o backend dormido: se reintenta con backoff.
+    throw new TokenError(0);
+  }
+
+  if (!response.ok) throw new TokenError(response.status);
+
+  let body: unknown;
+
+  try {
+    body = await response.json();
+  } catch {
+    throw new TokenError(502);
+  }
+
+  const value = body as { token?: unknown; data?: { token?: unknown } };
+  const token =
+    typeof value?.token === "string"
+      ? value.token
+      : typeof value?.data?.token === "string"
+        ? value.data.token
+        : null;
+
+  if (!token) throw new TokenError(502);
+
+  return token;
+}
+
+function connect(): void {
+  /* Sin ventana no hay socket, y sin acción del jugador no hay nada
+     que intentar: `stopped` es también lo que hace que `leaveRace`
+     pare la reconexión de golpe. */
+  if (
+    stopped ||
+    typeof window === "undefined" ||
+    typeof WebSocket === "undefined"
+  )
+    return;
+
+  if (socket !== null) return;
+
+  patch({ connecting: true });
+
+  void fetchToken().then(
+    (token) => {
+      /* Entre el `await` y aquí la sala puede haberse cerrado. */
+      if (stopped || socket !== null) return;
+
+      open(token);
+    },
+    (error: unknown) => {
+      if (stopped) return;
+
+      if (error instanceof TokenError && error.status === 401) {
+        /* Sesión fuera: reconectar con la misma cookie sería un
+           bucle de 401s hasta que alguien entre de nuevo. */
+        stopped = true;
+        patch({
+          connecting: false,
+          error: "UNAUTHORIZED",
+          ...(entryPhase(snapshot.phase)
+            ? { phase: "idle" as RacePhase }
+            : {}),
+        });
+        return;
+      }
+
+      schedule();
+    },
+  );
+}
+
+function open(token: string): void {
+  let live: WebSocket;
+
+  try {
+    live = new WebSocket(raceSocketUrl());
+  } catch {
+    schedule();
+    return;
+  }
+
+  socket = live;
+
+  live.onopen = () => {
+    /* El auth es el PRIMER frame, igual que en el chat: sin él el
+       gateway cierra a los pocos segundos con 4401. */
+    try {
+      live.send(JSON.stringify({ type: "auth", token } satisfies OutFrame));
+    } catch {
+      // El `onclose` de abajo se encarga.
+    }
+
+    retries = 0;
+    patch({ connecting: false });
+
+    /* Lo que el jugador estaba haciendo cuando se cayó la conexión:
+       la acción de entrada se reenvía, la telemetría no (llega sola
+       con la siguiente lectura). */
+    if (intent) send(intent);
+
+    const queued = pending;
+    pending = [];
+    for (const frame of queued) send(frame);
+
+    startPing();
+  };
+
+  live.onmessage = (event) => {
+    if (typeof event.data !== "string") return;
+
+    let frame: unknown;
+
+    try {
+      frame = JSON.parse(event.data);
+    } catch {
+      // Un frame que no es JSON no es del protocolo: se ignora.
+      return;
+    }
+
+    receive(frame);
+  };
+
+  live.onclose = (event) => {
+    if (socket === live) socket = null;
+
+    stopPing();
+
+    if (stopped) return;
+
+    if (event.code === CLOSE_AUTH_REQUIRED) {
+      stopped = true;
+      patch({ connecting: false, error: "UNAUTHORIZED" });
+      return;
+    }
+
+    schedule();
+  };
+
+  /* El error no se gestiona: la especificación garantiza un `close`
+     detrás, y el de arriba ya sabe qué hacer con él. */
+  live.onerror = () => {
+    // Deliberadamente vacío.
+  };
+}
+
+/** Espera un poco y lo vuelve a intentar (como el chat: creciente y con techo). */
+function schedule(): void {
+  if (stopped) return;
+
+  const wait = Math.min(FIRST_BACKOFF * 2 ** retries, MAX_BACKOFF);
+  retries += 1;
+
+  patch({ connecting: true });
+
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(connect, wait);
+}
+
+function startPing(): void {
+  stopPing();
+  pingTimer = setInterval(() => {
+    send({ t: "ping" });
+  }, PING_MS);
+}
+
+function stopPing(): void {
+  if (pingTimer !== undefined) {
+    clearInterval(pingTimer);
+    pingTimer = undefined;
+  }
+}
+
+/* ══ LO QUE LLEGA ═════════════════════════════════════════════ */
+
+function receive(frame: unknown): void {
+  if (typeof frame !== "object" || frame === null) return;
+
+  const value = frame as Record<string, unknown>;
+
+  switch (value.t) {
+    case "created": {
+      const code = typeof value.code === "string" ? value.code : null;
+      if (!code) return;
+
+      patch({ phase: "lobby", code, error: null });
+      return;
+    }
+
+    case "joined": {
+      /* Llega a los dos: para el que entra trae al anfitrión, para
+         el anfitrión al que acaba de entrar (o al revés, según el
+         servidor; por eso se interpreta como «el otro»). */
+      const code = typeof value.code === "string" ? value.code : null;
+      const opponent = toPlayer(value.opponent);
+
+      patch({
+        phase: "lobby",
+        ...(code !== null ? { code } : {}),
+        ...(opponent !== null ? { opponent } : {}),
+        error: null,
+      });
+      return;
+    }
+
+    case "queued":
+      patch({ phase: "queueing", error: null });
+      return;
+
+    case "start": {
+      const seed = toSeed(value.seed);
+      if (seed === null) return;
+
+      patch({
+        phase: "racing",
+        seed,
+        you: toPlayer(value.you) ?? snapshot.you,
+        opponent: toPlayer(value.opponent) ?? snapshot.opponent,
+        error: null,
+      });
+      intent = null;
+      return;
+    }
+
+    case "rival":
+      patch({
+        rival: {
+          landings: int(value.landings, 0),
+          x: num(value.x, 0),
+          y: num(value.y, 0),
+          state: toFlight(value.state),
+        },
+      });
+      return;
+
+    case "ended": {
+      const result =
+        value.result === "win" || value.result === "lose" || value.result === "draw"
+          ? value.result
+          : null;
+      if (result === null) return;
+
+      patch({
+        phase: "ended",
+        result: {
+          result,
+          reason: typeof value.reason === "string" ? value.reason : "",
+        },
+      });
+      intent = null;
+      return;
+    }
+
+    case "error": {
+      /* Un error de sala devuelve al menú (con el código para
+         enseñarlo); en plena carrera solo se anota: el árbitro es el
+       que decide, y su `ended` llegará detrás. */
+      const code = typeof value.code === "string" ? value.code : "INTERNAL_ERROR";
+      const back = entryPhase(snapshot.phase);
+
+      if (back) intent = null;
+
+      patch({ error: code, ...(back ? { phase: "idle" as RacePhase } : {}) });
+      return;
+    }
+
+    case "pong":
+      return;
+
+    default:
+      // Frame de una versión vieja o desconocido: se ignora.
+      return;
+  }
+}
+
+/* ── Normalización: lo que llega de fuera se comprueba aquí ── */
+
+function num(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : fallback;
+}
+
+function int(value: unknown, fallback: number): number {
+  return Number.isInteger(value) ? (value as number) : fallback;
+}
+
+/** El seed del `start`: número o dígitos en string; el resto, `null`. */
+function toSeed(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.trunc(value);
+  }
+
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    return Number(value);
+  }
+
+  return null;
+}
+
+function toFlight(value: unknown): FlightState {
+  return value === "landed" || value === "crashed" ? value : "flying";
+}
+
+function toPlayer(value: unknown): RacePlayer | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const raw = value as Record<string, unknown>;
+  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name : "PILOT";
+
+  return {
+    id: typeof raw.id === "string" ? raw.id : "",
+    name,
+    avatar: raw.avatar ?? null,
+    avatarUrl: typeof raw.avatarUrl === "string" ? raw.avatarUrl : null,
+  };
+}
+
+/* ══ ACCIONES ════════════════════════════════════════════════ */
+
+function startEntry(frame: EntryFrame): void {
+  stopped = false;
+  retries = 0;
+  clearTimeout(reconnectTimer);
+  intent = frame;
+  pending = [];
+
+  patch({
+    phase:
+      frame.t === "create" ? "creating" : frame.t === "join" ? "joining" : "queueing",
+    code: frame.t === "join" ? frame.code : null,
+    seed: null,
+    you: null,
+    opponent: null,
+    rival: null,
+    result: null,
+    error: null,
+  });
+
+  /* Si el socket ya está abierto, la acción sale ya; si no, sale
+     en cuanto lo esté (o con la reconexión, si esta va en camino). */
+  if (!send(frame)) connect();
+}
+
+/** CREAR SALA: el servidor contesta `created` con el código. */
+export function createRace(): void {
+  startEntry({ t: "create" });
+}
+
+/** UNIRSE con código. Se recorta y normaliza aquí: el código es alfanumérico de 6. */
+export function joinRace(code: string): void {
+  const normalized = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+  if (!normalized) return;
+
+  startEntry({ t: "join", code: normalized });
+}
+
+/** ALEATORIO: el servidor contesta `queued` y empareja. */
+export function queueRace(): void {
+  startEntry({ t: "queue" });
+}
+
+/**
+ * Sal de la sala y cierra la conexión.
+ *
+ * No hay frame de «leave» en el protocolo: desconectar ES salir, y el
+ * servidor libera la sala con su detección de desconexión. Es lo que
+ * usan EXIT, REMATCH (volver al menú) y el desmontaje de la pantalla.
+ */
+export function leaveRace(): void {
+  stopped = true;
+  intent = null;
+  pending = [];
+  retries = 0;
+
+  clearTimeout(reconnectTimer);
+  stopPing();
+
+  const live = socket;
+  socket = null;
+  try {
+    live?.close();
+  } catch {
+    // Ya estaba cerrado.
+  }
+
+  snapshot = IDLE;
+  announce();
+}
+
+/**
+ * Posición y progreso al servidor (~4 Hz con el throttle de la web).
+ *
+ * Sin conexión NO se encola: la telemetría caduca en 250 ms y la
+ * siguiente lectura llevará el estado bueno igual.
+ */
+export function sendProgress(progress: {
+  landings: number;
+  x: number;
+  y: number;
+  state: FlightState;
+}): void {
+  if (stopped) return;
+
+  send({ t: "progress", ...progress });
+}
+
+/** Aterrizaje bueno visto en `moonlander:match-result`. */
+export function sendLanded(): void {
+  deliver({ t: "landed" });
+}
+
+/** Crash visto en `moonlander:match-result`: derrota directa (§2). */
+export function sendCrash(): void {
+  deliver({ t: "crash" });
+}
+
+/** Un final sí se guarda si no hay conexión: sin él el árbitro no sabe quién ganó. */
+function deliver(frame: OutFrame): void {
+  if (stopped) return;
+  if (send(frame)) return;
+
+  if (pending.length < MAX_PENDING) pending.push(frame);
+}
+
+/* ══ SUSCRIPCIÓN ══════════════════════════════════════════════ */
+
+/**
+ * Escucha el estado de la carrera. Recibe el actual al suscribirse
+ * (como `listenStatus` del chat): un menú que arranca en blanco hasta
+ * la siguiente transición es un menú roto, no uno que todavía no sabe.
+ *
+ * NO abre la conexión —eso lo hace la primera acción del jugador—.
+ */
+export function listenRace(
+  listener: (snapshot: RaceSnapshot) => void,
+): () => void {
+  listeners.add(listener);
+  listener(snapshot);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** El estado actual, para leerlo fuera de React (los listeners de Unity). */
+export function getRaceSnapshot(): RaceSnapshot {
+  return snapshot;
+}
+
+/** El estado de la carrera para pintar, con re-render en cada frame. */
+export function useRace(): RaceSnapshot {
+  const [state, setState] = useState<RaceSnapshot>(() => snapshot);
+
+  useEffect(() => listenRace(setState), []);
+
+  return state;
+}
+
