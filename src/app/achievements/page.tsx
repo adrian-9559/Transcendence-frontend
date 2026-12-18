@@ -6,9 +6,12 @@ import { PageShell } from "@/components/layout/page-shell";
 import { serverLocale, serverT } from "@/lib/i18n-server";
 import { ProfileSubpageTitle } from "@/components/profile/profile-subpage-title";
 
-export const metadata = {
-  title: "ACHIEVEMENTS — LUNAR LANDER",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("nav.page.achievements")} — LUNAR LANDER`,
+  };
+}
 
 export default async function AchievementsPage({
   searchParams,

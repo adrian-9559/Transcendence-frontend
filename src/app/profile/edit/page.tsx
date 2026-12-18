@@ -3,9 +3,12 @@ import { serverLocale, serverT } from "@/lib/i18n-server";
 import { PageShell } from "@/components/layout/page-shell";
 import { requireUser } from "@/lib/dal";
 
-export const metadata = {
-  title: "EDIT PROFILE — LUNAR LANDER",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("profile.editProfile")} — LUNAR LANDER`,
+  };
+}
 
 export default async function EditProfilePage() {
   const t = serverT(await serverLocale());

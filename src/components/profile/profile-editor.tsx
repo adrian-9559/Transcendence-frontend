@@ -11,20 +11,21 @@ import type { SessionUser } from "@/lib/session-keys";
 import { isValidEmail } from "@/lib/input-validation";
 import { themes, type ThemeId } from "@/data/themes";
 import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 
 
 /** El nombre recortado, o el motivo por el que no vale. Misma regla que
     el registro y que la ruta puente: el backend lo exige de 1 a 50 ya
     recortado. */
-function checkName(value: string): string | null {
+function checkName(value: string): DictKey | null {
   const name = value.trim();
-  if (name.length === 0) return "WRITE A NAME";
-  if (name.length > 50) return "50 CHARACTERS MAX";
+  if (name.length === 0) return "profile.writeName";
+  if (name.length > 50) return "profile.nameMax";
   return null;
 }
 
-function checkEmail(value: string): string | null {
-  if (!isValidEmail(value.trim().toLowerCase())) return "ENTER A VALID EMAIL ADDRESS";
+function checkEmail(value: string): DictKey | null {
+  if (!isValidEmail(value.trim().toLowerCase())) return "profile.validEmail";
   return null;
 }
 
@@ -53,6 +54,7 @@ function Picker<T extends string>({
   onChange,
   columns,
   mark,
+  optionLabel,
 }: {
   label: string;
   options: readonly T[];
@@ -60,6 +62,7 @@ function Picker<T extends string>({
   onChange: (value: T) => void;
   columns: string;
   mark: (option: T) => React.ReactNode;
+  optionLabel: (option: T) => string;
 }) {
   return (
     <div className="space-y-2">
@@ -76,7 +79,7 @@ function Picker<T extends string>({
             className="pick-card hud-chip flex cursor-pointer flex-col items-center gap-1.5 border px-1 py-2"
           >
             {mark(option)}
-            {option}
+            {optionLabel(option)}
           </button>
         ))}
       </div>
@@ -106,7 +109,7 @@ export function ProfileEditor({
   user: SessionUser;
   forceEditing?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const router = useRouter();
   const {
     eyeShape,
@@ -137,7 +140,7 @@ export function ProfileEditor({
   const [shownAvatar, setShownAvatar] = useState({ shape: eyeShape, eyes: eyeLook });
   const [shownTheme, setShownTheme] = useState<ThemeId>(avatarColor);
 
-  const title = shownName || user.email || "PILOT";
+  const title = shownName || user.email || t("profile.pilot");
   const hasUnsavedChanges =
     name.trim() !== (shownName ?? "") ||
     email.trim().toLowerCase() !== shownEmail ||
@@ -160,7 +163,7 @@ export function ProfileEditor({
     const invalid = checkName(name) ?? checkEmail(email);
 
     if (invalid) {
-      setStatus(invalid);
+      setStatus(t(invalid));
       setFailed(true);
       return;
     }
@@ -198,7 +201,7 @@ export function ProfileEditor({
             error?: unknown;
           } | null;
           throw new Error(
-            typeof body?.error === "string" ? body.error : "THE PROFILE COULD NOT BE SAVED",
+            typeof body?.error === "string" ? tm(body.error) : t("profile.notSaved"),
           );
         }
 
@@ -219,7 +222,7 @@ export function ProfileEditor({
       if (profileChanged) router.refresh();
     } catch (error) {
       setStatus(
-        error instanceof Error ? error.message : "THE PROFILE COULD NOT BE SAVED",
+        error instanceof Error ? error.message : t("profile.notSaved"),
       );
       setFailed(true);
     } finally {
@@ -241,18 +244,18 @@ export function ProfileEditor({
             {title}
           </h1>
           <p className="hud mt-1 text-vector-mid">
-            LEVEL {user.level != null ? String(user.level).padStart(2, "0") : "01"}
+            {t("profile.level", { n: user.level != null ? String(user.level).padStart(2, "0") : "01" })}
           </p>
         </div>
 
         {/* Los botones a la derecha del nombre y el nivel. */}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={openEditor} className={secondaryButton}>
-            EDIT PROFILE
+            {t("profile.editProfile")}
           </button>
           <form action={signOutAction}>
             <button type="submit" className={secondaryButton}>
-              SIGN OUT
+              {t("profile.signOut")}
             </button>
           </form>
         </div>
@@ -286,7 +289,7 @@ export function ProfileEditor({
                 aria-expanded="false"
                 className={secondaryButton}
               >
-                EDIT AVATAR
+                {t("profile.editAvatar")}
               </button>
             )}
             {avatarEditing && (
@@ -297,14 +300,14 @@ export function ProfileEditor({
                     onClick={() => fileInputRef.current?.click()}
                     className={`${secondaryButton} flex-1`}
                   >
-                    UPLOAD PHOTO
+                    {t("profile.uploadPhoto")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setPhotoPreview(null)}
                     className={`${secondaryButton} flex-1`}
                   >
-                    USE AVATAR
+                    {t("profile.useAvatar")}
                   </button>
                 </div>
                 <input
@@ -332,7 +335,8 @@ export function ProfileEditor({
             <>
               <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
                 <Picker
-                  label="SHAPE"
+                  label={t("profile.shape")}
+                  optionLabel={(option) => t(`eye.shape.${option}` as DictKey)}
                   options={EYE_SHAPES}
                   value={eyeShape}
                   onChange={(next) => setAvatarDraft(next as EyeShape, eyeLook, avatarColor)}
@@ -340,7 +344,8 @@ export function ProfileEditor({
                   mark={(option) => <ShapeMark shape={option} className="h-7 w-7" />}
                 />
                 <Picker
-                  label="EYES"
+                  label={t("profile.eyes")}
+                  optionLabel={(option) => t(`eye.look.${option}` as DictKey)}
                   options={EYE_LOOKS}
                   value={eyeLook}
                   onChange={(next) => setAvatarDraft(eyeShape, next as EyeLook, avatarColor)}
@@ -384,7 +389,7 @@ export function ProfileEditor({
                 <p className="mt-1 text-sm text-vector-dim">{t("profile.accountNameHint")}</p>
               </div>
               <label htmlFor="profile-name" className="sr-only">
-                Username
+                {t("profile.usernameAria")}
               </label>
               <input
                 id="profile-name"
@@ -450,7 +455,7 @@ export function ProfileEditor({
       </div>
       {failed && status && (
         <p aria-live="polite" className="hud mt-3 text-alert">
-          {status}
+          {tm(status)}
         </p>
       )}
 

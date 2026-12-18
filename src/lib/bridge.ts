@@ -14,6 +14,8 @@
  * mitad en otro: es la clase de duplicación que luego se rompe sola.
  */
 
+import { isLocale, translateMessage } from "./i18n";
+
 export type BridgeOk<T> = { ok: true; data: T };
 export type BridgeFail = { ok: false; error: string; status: number };
 export type Bridge<T> = BridgeOk<T> | BridgeFail;
@@ -84,6 +86,17 @@ export class BridgeError extends Error {
  * del proxy, un corte a medias— es un 502 y no un `null` que alguien
  * acabe pintando como si fuera una lista vacía.
  */
+/**
+ * Las rutas `/api/*` escriben sus fallos en inglés; el navegador los
+ * enseña en el idioma de la página (`<html lang>`, que mantiene el
+ * provider). Un mensaje que no está en los diccionarios pasa tal cual.
+ */
+function pageMessage(message: string): string {
+  if (typeof document === "undefined") return message;
+  const lang = document.documentElement.lang;
+  return isLocale(lang) ? translateMessage(message, lang) : message;
+}
+
 export async function ask<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
 
@@ -94,7 +107,7 @@ export async function ask<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { Accept: "application/json", ...init.headers },
     });
   } catch {
-    throw new BridgeError(503, "The site is unreachable");
+    throw new BridgeError(503, pageMessage("The site is unreachable"));
   }
 
   let body: unknown;
@@ -102,17 +115,17 @@ export async function ask<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     body = await response.json();
   } catch {
-    throw new BridgeError(502, "The site returned an unreadable response");
+    throw new BridgeError(502, pageMessage("The site returned an unreadable response"));
   }
 
   if (typeof body !== "object" || body === null || !("ok" in body)) {
-    throw new BridgeError(502, "Unexpected response shape from the site");
+    throw new BridgeError(502, pageMessage("Unexpected response shape from the site"));
   }
 
   const bridge = body as Bridge<T>;
 
   if (!bridge.ok) {
-    throw new BridgeError(bridge.status, bridge.error);
+    throw new BridgeError(bridge.status, pageMessage(bridge.error));
   }
 
   return bridge.data;

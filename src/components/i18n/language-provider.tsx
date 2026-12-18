@@ -8,8 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import {
   DICTIONARIES,
+  translateMessage,
   type DictKey,
   type Locale,
 } from "@/lib/i18n";
@@ -18,6 +20,8 @@ type LanguageContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   t: (key: DictKey, vars?: Record<string, string | number>) => string;
+  /** Traduce un mensaje en inglés de las rutas `/api/*` o de las server actions. */
+  tm: (message: string | null | undefined) => string;
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -31,6 +35,7 @@ export function LanguageProvider({
 }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
+  const router = useRouter();
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     try {
@@ -40,7 +45,11 @@ export function LanguageProvider({
     }
     document.cookie = `ll-locale=${next}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.lang = next;
-  }, []);
+    /* Lo que pinta el servidor (títulos de página, título de la
+       pestaña) se vuelve a pedir con la cookie nueva. No recarga la
+       página ni pierde el estado de los componentes de cliente. */
+    router.refresh();
+  }, [router]);
 
   const t = useCallback(
     (key: DictKey, vars?: Record<string, string | number>) => {
@@ -55,9 +64,15 @@ export function LanguageProvider({
     [locale],
   );
 
+  const tm = useCallback(
+    (message: string | null | undefined) =>
+      message ? translateMessage(message, locale) : "",
+    [locale],
+  );
+
   const value = useMemo(
-    () => ({ locale, setLocale, t }),
-    [locale, setLocale, t],
+    () => ({ locale, setLocale, t, tm }),
+    [locale, setLocale, t, tm],
   );
 
   return (

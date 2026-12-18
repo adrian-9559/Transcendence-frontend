@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Script from "next/script";
 import { googleSignInAction } from "@/app/actions/auth";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 /**
  * Botón "Sign in with Google" (Google Identity Services).
@@ -49,6 +50,7 @@ declare global {
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
 export function GoogleSignInButton({ next }: { next: string }) {
+  const { t, tm } = useLanguage();
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? "";
   const slotRef = useRef<HTMLDivElement>(null);
   const [gisReady, setGisReady] = useState(false);
@@ -146,7 +148,7 @@ export function GoogleSignInButton({ next }: { next: string }) {
   if (!clientId) {
     return (
       <p role="note" className="hud mt-3 border border-vector-line px-3 py-2.5 text-center text-vector-dim">
-        GOOGLE SIGN-IN IS NOT CONFIGURED
+        {t("auth.googleNotConfigured")}
       </p>
     );
   }
@@ -171,7 +173,7 @@ export function GoogleSignInButton({ next }: { next: string }) {
           className="hud flex w-full items-center justify-center gap-2 border border-vector-line px-3.5 py-3 text-center text-vector transition-colors group-hover:border-neon group-hover:text-neon group-focus-within:border-neon group-focus-within:text-neon"
         >
           <GoogleMark />
-          SIGN IN WITH GOOGLE
+          {t("auth.googleSignIn")}
         </div>
         <div
           ref={slotRef}
@@ -181,7 +183,7 @@ export function GoogleSignInButton({ next }: { next: string }) {
 
       {isPending && (
         <p role="status" className="hud mt-3 text-center text-vector-dim">
-          SIGNING IN WITH GOOGLE…
+          {t("auth.googleSigningIn")}
         </p>
       )}
 
@@ -190,7 +192,7 @@ export function GoogleSignInButton({ next }: { next: string }) {
           role="alert"
           className="hud mt-3 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          {error ?? "Could not load Google sign-in, try again"}
+          {error ? tm(error) : t("api.googleLoadFailed")}
         </p>
       )}
     </div>

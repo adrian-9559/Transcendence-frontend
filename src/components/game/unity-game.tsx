@@ -394,7 +394,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   const isRace = backendMode === "race";
   const race = useRace();
-  const { t, locale } = useLanguage();
+  const { t, tm, locale } = useLanguage();
 
   const raceSeed = isRace ? race.seed : null;
 
@@ -451,7 +451,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   }, [menuOpen]);
 
   const mode = modes.find((m) => m.id === modeId);
-  const title = mode?.title ?? modeId.toUpperCase();
+  const title = mode ? t(`game.mode.${mode.id}.title` as DictKey) : modeId.toUpperCase();
 
   /** `SendMessage` tolerante: si la escena aún no existe, Unity
       descarta el mensaje (y lo loguea); el hash cubre el modo. */
@@ -890,7 +890,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           message,
         )
       ) {
-        setError(message || "El runtime de Unity se detuvo.");
+        setError(message || "The Unity runtime stopped");
       }
     };
     window.addEventListener("error", onRuntimeError);
@@ -920,7 +920,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             script.async = true;
             script.onload = () => resolve();
             script.onerror = () =>
-              reject(new Error("No se pudo cargar el loader de Unity."));
+              reject(new Error("The Unity loader could not be loaded"));
             document.body.appendChild(script);
           });
 
@@ -928,7 +928,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         if (cancelled) return;
 
         if (typeof window.createUnityInstance !== "function") {
-          throw new Error("Unity no expuso createUnityInstance.");
+          throw new Error("Unity did not expose createUnityInstance");
         }
 
         const instance = await window.createUnityInstance(
@@ -998,7 +998,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               : typeof err === "string"
                 ? err
                 : JSON.stringify(err);
-          setError(detail || "No se pudo iniciar Unity.");
+          setError(detail || "Unity could not start");
         }
       }
     };
@@ -1223,7 +1223,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
             {ready ? (
               <>
-                <p className="hud blink text-neon">INITIALIZING MODULE</p>
+                <p className="hud blink text-neon">{t("game.initializing")}</p>
                 <div aria-hidden className="flex gap-2">
                   {[0, 1, 2, 3].map((i) => (
                     <span
@@ -1234,7 +1234,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   ))}
                 </div>
                 <p className="hud text-[0.6rem] tracking-widest text-vector-mid">
-                  PREPARING FLIGHT DECK
+                  {t("game.preparingDeck")}
                 </p>
               </>
             ) : (
@@ -1262,9 +1262,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-void/90 p-6 text-center">
-            <p className="hud text-red-400">MODULE FAULT</p>
+            <p className="hud text-red-400">{t("game.moduleFault")}</p>
             <p className="hud max-w-[62ch] text-[0.8rem] leading-relaxed break-words text-vector-dim">
-              {error}
+              {tm(error)}
             </p>
             <button
               type="button"
@@ -1405,11 +1405,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                         : "text-[#ff3b52]"
                   }`}
                 >
-                  {result.title}
+                  {tm(result.title)}
                 </p>
                 {result.subtitle && (
                   <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
-                    {result.subtitle}
+                    {tm(result.subtitle)}
                   </p>
                 )}
 
@@ -1432,7 +1432,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     <ul className="hud mt-2 space-y-1 text-[0.7rem] tracking-widest text-vector">
                       {unlocked.map((item) => (
                         <li key={`${item.code}-${item.tier}`}>
-                          {item.code} · TIER {item.tier}
+                          {item.code} · {t("game.tier", { n: item.tier })}
                         </li>
                       ))}
                     </ul>
@@ -1496,7 +1496,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 onClick={exitToMenu}
                 className="hud-chip cursor-pointer border border-vector-line px-2.5 py-1 text-[0.6rem] transition-colors hover:border-neon hover:text-neon"
               >
-                EXIT
+                {t("game.exit")}
               </button>
             </div>
           </div>
@@ -1512,7 +1512,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               {race.spectating ? t("race.spectatingSelected") : t("race.winnerSelected")}
             </p>
             <p className="hud glow-text text-xl text-neon sm:text-2xl">
-              {race.opponent?.name ?? "PILOT"}
+              {race.opponent?.name ?? t("profile.pilot")}
             </p>
             <p className="hud blink text-[0.7rem] tracking-widest text-vector-dim">
               {t("race.preparingTerrain")}

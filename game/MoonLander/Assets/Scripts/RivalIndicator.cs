@@ -270,7 +270,7 @@ public class RivalIndicator : MonoBehaviour
         labelRect.offsetMax = new Vector2(-14f, -4f);
 
         chipText = labelGo.AddComponent<TextMeshProUGUI>();
-        chipText.text = "RIVAL: 0 · VOLANDO";
+        chipText.text = "RIVAL: 0 · " + StateText("flying");
         chipText.fontSize = 20f;
         chipText.enableAutoSizing = true;
         chipText.fontSizeMin = 12f;
@@ -819,6 +819,22 @@ public class RivalIndicator : MonoBehaviour
         return center + delta * t;
     }
 
+    /**
+     * El estado del rival en el idioma de la web. Los mismos textos que
+     * `race.state.*` en `src/lib/i18n.ts`, para que el chip de Unity y
+     * el de la web digan lo mismo. El idioma se lee de la página en cada
+     * llamada, así que el selector de la web lo cambia en plena carrera.
+     */
+    private static string StateText(string state)
+    {
+        string lang = WebBridge.PageLanguage();
+        if (state == "crashed")
+            return lang == "en" ? "EXPLODED" : lang == "fr" ? "EXPLOSÉ" : "EXPLOTADO";
+        if (state == "landed")
+            return lang == "en" ? "LANDED" : lang == "fr" ? "ATTERRI" : "ATERRIZADO";
+        return lang == "en" ? "FLYING" : lang == "fr" ? "EN VOL" : "VOLANDO";
+    }
+
     /** Chip: "RIVAL: 2 · VOLANDO" (EXPLOTADO en rojo si explota). */
     private void RefreshChip()
     {
@@ -829,10 +845,7 @@ public class RivalIndicator : MonoBehaviour
 
         bool crashed = rival.state == "crashed";
 
-        string stateText =
-            crashed ? "EXPLOTADO" :
-            rival.state == "landed" ? "ATERRIZADO" :
-            "VOLANDO";
+        string stateText = StateText(rival.state);
 
         string colorHex = ColorUtility.ToHtmlStringRGB(
             crashed ? CrashColor : NeonColor);

@@ -30,7 +30,30 @@ public static class WebBridge
 
     [System.Runtime.InteropServices.DllImport("__Internal")]
     private static extern void MoonlanderNotifyRaceStart();
+
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern string MoonlanderPageLang();
 #endif
+
+    /**
+     * Idioma que tiene elegido la web ahora mismo: "es", "en" o "fr".
+     * Fuera de WebGL (Editor), español.
+     */
+    public static string PageLanguage()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        try
+        {
+            return MoonlanderPageLang() ?? "es";
+        }
+        catch (System.Exception)
+        {
+            return "es";
+        }
+#else
+        return "es";
+#endif
+    }
 
     /**
      * true en WebGL: la web pinta los instrumentos del HUD. false en el

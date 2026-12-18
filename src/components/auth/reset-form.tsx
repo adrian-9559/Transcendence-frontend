@@ -50,7 +50,7 @@ function RevealToggle({
 }
 
 export function ResetForm() {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   /* El enlace de Supabase aterriza con la sesión en el fragmento
      (`#access_token=…&type=recovery`). El servidor nunca ve el hash, así
      que el primer render —servidor y cliente— pinta "CHECKING LINK…" y el
@@ -161,7 +161,7 @@ export function ResetForm() {
             role="status"
             className="hud mt-5 border border-neon/50 bg-neon/10 px-3 py-2.5 text-neon-soft"
           >
-            {state.notice}
+            {tm(state.notice)}
           </p>
           <div className="mt-6 text-center">
             <Link
@@ -279,7 +279,7 @@ export function ResetForm() {
               role="alert"
               className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
             >
-              {state.error}
+              {tm(state.error)}
             </p>
           )}
 
