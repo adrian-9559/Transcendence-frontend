@@ -7,6 +7,7 @@ import { DeleteAccountButton } from "@/components/settings/delete-account-button
 import { ControlsPanel } from "@/components/game/controls-panel";
 import { useGameControls } from "@/lib/game-controls";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 function Section({
   title,
@@ -117,13 +118,17 @@ const STORAGE_LABEL: Record<SettingsSync, string> = {
 };
 
 export function SettingsPanel() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { theme, reduceMotion, reset, sync } = useSettings();
   const { status } = useAuth();
   const active = themes.find((item) => item.id === theme) ?? themes[0];
 
   return (
     <div className="space-y-6">
+      <Section title={t("language.label")} hint={t("settings.thisDevice")}>
+        <LanguageSwitcher />
+      </Section>
+
       <Section
         title={t("settings.sectionTheme")}
         hint={t("settings.accents", { n: themes.length })}
@@ -147,6 +152,10 @@ export function SettingsPanel() {
 
       <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          <div>
+            <dt className="hud hud-label">{t("language.label")}</dt>
+            <dd className="hud hud-value mt-1">{locale.toUpperCase()}</dd>
+          </div>
           <div>
             <dt className="hud hud-label">{t("settings.theme")}</dt>
             <dd className="hud glow-text mt-1">{active.label}</dd>
