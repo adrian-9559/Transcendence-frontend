@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import {
+  apiGoogleLogin,
   apiLogin,
   apiLookupAccount,
   apiRegister,
@@ -338,6 +339,70 @@ export async function registerAction(
   }
 
   redirect(next);
+}
+
+/**
+ * Traduce un fallo de Google a algo que se pueda leer en la pantalla.
+ *
+ * Se decide por `status`/`code` y no por el texto: el backend distingue
+ * token falso de token caducado solo en el mensaje ("failed" vs
+ * "expired"), pero para la UI ambos son "pide uno fresco e inténtalo de
+ * nuevo". Un 503 significa proveedor no activado en Supabase, que es
+ * configuración y no culpa de quien pincha el botón.
+ */
+function googleMessageFor(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400) {
+      return "Google sign-in failed to start, try again";
+    }
+
+    if (error.status === 401) {
+      return "Could not sign in with Google, try again";
+    }
+
+    if (error.status === 429) {
+      return "Too many attempts, wait a moment and try again";
+    }
+
+    return error.message;
+  }
+
+  return "The authentication service is unavailable";
+}
+
+/**
+ * Entra con Google: canjea el `idToken` de GIS por sesión y abre cookie.
+ *
+ * No es un `useActionState` con `FormData` como `signInAction`: el
+ * `idToken` llega por callback JS de Google, no por submit de
+ * formulario, así que esta Action recibe strings y devuelve `{ error }`
+ * en vez de redirigir. Quien llama navega a `next` solo si `error` es
+ * `null`, lo que garantiza que la cookie ya quedó puesta (viaja en la
+ * respuesta de la Action) antes de pisar una ruta privada.
+ *
+ * El `idToken` no se guarda en ningún sitio: tras el canje ya no sirve
+ * para nada y viviría ~1h en manos equivocadas.
+ */
+export async function googleSignInAction(
+  idToken: string,
+): Promise<{ error: string | null }> {
+  const token = typeof idToken === "string" ? idToken.trim() : "";
+
+  if (!token || token.length > 8000) {
+    return { error: "Could not sign in with Google, try again" };
+  }
+
+  try {
+    const { user, accessToken, refreshToken, expiresAt } =
+      await apiGoogleLogin({ idToken: token });
+
+    await createSession({ user, accessToken, refreshToken, expiresAt });
+  } catch (error) {
+    logCause("signin", error);
+    return { error: googleMessageFor(error) };
+  }
+
+  return { error: null };
 }
 
 /**

@@ -170,14 +170,7 @@ function RevealToggle({
   );
 }
 
-export function SignInForm({
-  next,
-  googleError = false,
-}: {
-  next: string;
-  /** Vuelta fallida de Google (`/signin?error=google` del callback). */
-  googleError?: boolean;
-}) {
+export function SignInForm({ next }: { next: string }) {
   const { t, tm } = useLanguage();
   const [step, setStep] = useState<Step>("identify");
   const register = step === "register";
@@ -524,15 +517,6 @@ export function SignInForm({
           <span className="hud text-vector-dim !text-[0.7rem]">{t("auth.or")}</span>
           <span className="h-px flex-1 bg-vector-line" />
         </div>
-
-        {googleError && (
-          <p
-            role="alert"
-            className="hud mt-3 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
-          >
-            {t("api.googleFailed")}
-          </p>
-        )}
 
         <GoogleSignInButton next={next} />
 
