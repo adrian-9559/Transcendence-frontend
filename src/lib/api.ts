@@ -212,34 +212,30 @@ export async function apiRegister(input: {
 }
 
 /**
- * `POST /api/auth/google` — canjea el `idToken` de Google Identity
- * Services por `{ user, session }`.
+ * `POST /api/auth/google/exchange` — canje del `code` del flujo
+ * redirect (sin popup) por `{ user, session }`.
  *
- * El backend responde con exactamente la misma forma que el login, así
- * que se reutiliza `toAuthResult`: misma normalización de caducidad,
- * mismos errores de forma. Google ya verificó el email, por eso aquí
- * nunca hay `pending` como en el registro.
- *
- * El `name` opcional solo se usa en la primera entrada; después lo
- * manda el perfil (`PATCH /api/auth/profile`).
+ * El backend pone el client secret, cambia el `code` por un `idToken`
+ * en Google y sigue el mismo camino que el login. Aquí no hay
+ * reintento a propósito: el `code` es de un solo uso y repetir la
+ * petición solo cosecharía un `invalid_grant`; si la respuesta se
+ * pierde por el camino, quien entra vuelve a pinchar el botón y
+ * Google emite un código nuevo.
  */
-export async function apiGoogleLogin(input: {
-  idToken: string;
-  name?: string;
+export async function apiGoogleExchange(input: {
+  code: string;
+  redirectUri: string;
 }): Promise<AuthResult> {
-  const body: Record<string, string> =
-    input.name && input.name.trim()
-      ? { idToken: input.idToken, name: input.name.trim() }
-      : { idToken: input.idToken };
-
   const data = await call<Record<string, unknown>>(
-    "/api/auth/google",
+    "/api/auth/google/exchange",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        code: input.code,
+        redirectUri: input.redirectUri,
+      }),
     },
-    { retries: 1 },
   );
 
   return toAuthResult(data, "login");
