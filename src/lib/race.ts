@@ -156,6 +156,7 @@ type OutFrame =
       angle?: number;
     }
   | { t: "ready" }
+  | { t: "leave" }
   | { t: "landed" }
   | { t: "crash" }
   | { t: "ping" };
@@ -857,14 +858,7 @@ function receive(frame: unknown): void {
          plaza en el servidor y el siguiente intento nace limpio. */
       if (code === "already-in-room" && entryPhase(snapshot.phase)) {
         intent = null;
-        const live = socket;
-        socket = null;
-        stopPing();
-        try {
-          live?.close();
-        } catch {
-          // Ya estaba cerrado.
-        }
+        releaseSeat();
         patch({
           phase: "idle",
           error: code,
@@ -1083,13 +1077,26 @@ export function refreshGuestIdentity(): void {
 }
 
 /**
- * Sal de la sala y cierra la conexión.
- *
- * No hay frame de «leave» en el protocolo: desconectar ES salir, y el
- * servidor libera la sala con su detección de desconexión. Es lo que
- * usan EXIT, REMATCH (volver al menú) y el desmontaje de la pantalla.
+ * Libera la plaza en el servidor y cierra el socket. El `leave`
+ * explícito importa: cerrar solo el socket no basta cuando la
+ * presencia reconecta al instante —el servidor ve otro socket del
+ * mismo jugador y nunca procesa la desconexión, y la plaza (cola o
+ * lobby) queda ocupada para siempre («ya estás en una sala»).
  */
+function releaseSeat(): void {
+  send({ t: "leave" });
+  const live = socket;
+  socket = null;
+  stopPing();
+  try {
+    live?.close();
+  } catch {
+    // Ya estaba cerrado.
+  }
+}
+
 export function leaveRace(): void {
+  releaseSeat();
   stopped = true;
   intent = null;
   pending = [];
@@ -1097,15 +1104,6 @@ export function leaveRace(): void {
   tokenFailures = 0;
 
   clearTimeout(reconnectTimer);
-  stopPing();
-
-  const live = socket;
-  socket = null;
-  try {
-    live?.close();
-  } catch {
-    // Ya estaba cerrado.
-  }
 
   snapshot = IDLE;
   announce();
