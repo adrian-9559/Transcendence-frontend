@@ -23,7 +23,6 @@ Repo independiente pero integrado como submódulo en
 | [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md) | la carrera online (RACE): invitados sin cuenta, aleatorio, protocolo WS, árbitro y logros |
 | [`docs/LOGROS.md`](docs/LOGROS.md) | catálogo de logros en la BD y recalibración de umbrales |
 | [`docs/I18N.md`](docs/I18N.md) | traducciones ES/EN/FR: cómo funciona, cómo añadir claves y archivos utilizados |
-| [`docs/BACKEND-AVATAR-PHOTO-PLAN.md`](docs/BACKEND-AVATAR-PHOTO-PLAN.md), [`docs/BACKEND-LEVEL-PLAN.md`](docs/BACKEND-LEVEL-PLAN.md), [`docs/BACKEND-PEDIDO.md`](docs/BACKEND-PEDIDO.md), [`docs/BACKEND-PROFILE-PLAN.md`](docs/BACKEND-PROFILE-PLAN.md) | planes históricos de petición al backend (ya implementados) |
 
 ---
 
