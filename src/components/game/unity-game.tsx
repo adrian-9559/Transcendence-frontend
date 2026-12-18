@@ -1569,7 +1569,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                         className="hud text-[0.7rem] leading-relaxed tracking-widest text-neon"
                       >
                         {t("race.unlockedLine", {
-                          title: u.title.toUpperCase(),
+                          title: (
+                            `ach.${u.code}.title` in DICTIONARIES[locale]
+                              ? t(`ach.${u.code}.title` as DictKey)
+                              : u.title
+                          ).toUpperCase(),
                         })}
                       </p>
                     ))}
