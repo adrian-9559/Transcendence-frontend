@@ -125,6 +125,8 @@ export type RaceSnapshot = {
   queueOnline: number;
   /**true cuando este cliente mira como espectador (sin plaza). */
   spectating: boolean;
+  /** El rival de la carrera terminada quiere revancha ahora mismo. */
+  rematchOffer: boolean;
   /** Ambos pilotos listos y carrera en marcha (handshake `go`). */
   go: boolean;
   /** Cómo autenticó ESTA conexión (una fuente para guardas guest). */
@@ -157,6 +159,7 @@ type OutFrame =
     }
   | { t: "ready" }
   | { t: "leave" }
+  | { t: "rematch" }
   | { t: "landed" }
   | { t: "crash" }
   | { t: "ping" };
@@ -174,6 +177,7 @@ const IDLE: RaceSnapshot = {
   queueWaiting: 0,
   queueOnline: 0,
   spectating: false,
+  rematchOffer: false,
   go: false,
   authKind: null,
 };
@@ -754,6 +758,7 @@ function receive(frame: unknown): void {
         result: sameRace ? snapshot.result : null,
         rival: sameRace ? snapshot.rival : null,
         go: sameRace ? snapshot.go : false,
+        rematchOffer: sameRace ? snapshot.rematchOffer : false,
       });
       intent = null;
       return;
@@ -762,6 +767,12 @@ function receive(frame: unknown): void {
     case "go":
       retries = 0;
       patch({ go: true, error: null });
+      return;
+
+    case "rematch-offer":
+      /* Solo pinta como botón en la pantalla de fin; en otro estado
+         el start que siga detrás manda. */
+      if (snapshot.phase === "ended") patch({ rematchOffer: true });
       return;
 
     case "rival": {
@@ -841,6 +852,7 @@ function receive(frame: unknown): void {
 
       patch({
         phase: "ended",
+        rematchOffer: false,
         result: {
           result,
           reason: typeof value.reason === "string" ? value.reason : "",
@@ -1132,6 +1144,12 @@ export function sendProgress(progress: {
 export function sendReady(): void {
   if (stopped || snapshot.spectating) return;
   send({ t: "ready" });
+}
+
+/** Otra con el mismo rival, ya: el servidor solo arranca si acepta él. */
+export function sendRematch(): void {
+  if (stopped || snapshot.spectating) return;
+  send({ t: "rematch" });
 }
 
 /** Aterrizaje bueno visto en `moonlander:match-result`. */

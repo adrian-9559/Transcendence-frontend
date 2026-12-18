@@ -18,6 +18,7 @@ import {
   sendLanded,
   sendProgress,
   sendReady,
+  sendRematch,
   useRace,
   type FlightState,
 } from "@/lib/race";
@@ -601,6 +602,16 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   }, [isRace, raceSeed, introSeed]);
   const showMatchIntro =
     isRace && raceSeed !== null && introSeed !== raceSeed;
+
+  /* Revancha pedida en ESTA carrera (por seed): si llega otra, el botón
+     nace limpio sin resets. El timeout de espera lo pone el click. */
+  const [rematchAskedSeed, setRematchAskedSeed] = useState<number | null>(
+    null,
+  );
+  const rematchWaiting =
+    rematchAskedSeed !== null &&
+    raceSeed !== null &&
+    rematchAskedSeed === raceSeed;
 
   /* Salir de la pantalla deja la sala y el socket: en el protocolo
      no hay frame de «leave», desconectar ES salir. */
@@ -1562,13 +1573,35 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
                 <div className="flex flex-col gap-3">
                   {!race.spectating && (
-                    <button
-                      type="button"
-                      onClick={rematch}
-                      className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
-                    >
-                      REMATCH
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={rematchWaiting}
+                        onClick={() => {
+                          sendRematch();
+                          setRematchAskedSeed(raceSeed);
+                          window.setTimeout(
+                            () => setRematchAskedSeed(null),
+                            30_000,
+                          );
+                        }}
+                        className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {rematchWaiting
+                          ? "ESPERANDO AL RIVAL…"
+                          : race.rematchOffer
+                            ? "ACEPTAR REVANCHA"
+                            : "REVANCHA"
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        onClick={rematch}
+                        className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
+                      >
+                        REMATCH (MENÚ)
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"
