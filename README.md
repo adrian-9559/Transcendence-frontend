@@ -22,6 +22,7 @@ Repo independiente pero integrado como submódulo en
 | `docs/UNITY.md` | el módulo de juego: scripts, builds, flujo de partidas, puente web |
 | `docs/MULTIPLAYER.md` | la carrera online (RACE): invitados sin cuenta, aleatorio, protocolo WS, árbitro y logros |
 | `docs/LOGROS.md` | catálogo de logros en la BD y recalibración de umbrales |
+| `docs/I18N.md` | traducciones ES/EN/FR: cómo funciona, cómo añadir claves y archivos utilizados |
 | `docs/BACKEND-*.md` | planes históricos de petición al backend (ya implementados) |
 
 ---
