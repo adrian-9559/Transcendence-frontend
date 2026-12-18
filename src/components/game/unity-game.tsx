@@ -12,6 +12,7 @@ import { ControlsPanel } from "@/components/game/controls-panel";
 import { RaceMenu } from "@/components/game/race-menu";
 import { RaceChip } from "@/components/game/race-chip";
 import {
+  connectRacePresence,
   getRaceSnapshot,
   leaveRace,
   sendCrash,
@@ -837,6 +838,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     /* La sala y el seed los suelta `leaveRace` (y con el seed,
        Unity); el recuento lo reinicia el effect de carrera nueva. */
     leaveRace();
+    /* Presencia de vuelta ya: el menú cuenta pilotos en línea nada
+       más aparecer (sin esto, ALEATORIO quedaba deshabilitado). */
+    connectRacePresence();
     /* El menú de pausa puede quedar abierto detrás del overlay. */
     setMenuOpen(false);
     setMenuView("root");

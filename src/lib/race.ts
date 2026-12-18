@@ -570,6 +570,7 @@ function open(
   }
 
   socket = live;
+  const liveAuthKind = "token" in authFrame ? "token" : "guest";
 
   live.onopen = () => {
     if (socket !== live) return;
@@ -585,7 +586,7 @@ function open(
        un acepta-y-cierra sin frames no debe reconectar cada 1 s. */
     patch({
       connecting: false,
-      authKind: "token" in authFrame ? "token" : "guest",
+      authKind: liveAuthKind,
     });
 
     /* Lo que el jugador estaba haciendo cuando se cayó la conexión:
@@ -628,8 +629,8 @@ function open(
     if (stopped) return;
 
     if (event.code === CLOSE_AUTH_REQUIRED) {
-      stopped = true;
       if (snapshot.phase === "racing") {
+        stopped = true;
         /* Carrera fantasma evitada: fin visible, no vuelo sin árbitro. */
         patch({
           connecting: false,
@@ -646,6 +647,12 @@ function open(
           queueOnline: 0,
           queueWaiting: 0,
         });
+        // Invitado fuera de carrera: el 4401 suele ser la carrera entre
+        // el socket viejo aún sin procesar y la nueva auth (duplicado
+        // rechazado). Reintentar con backoff en vez de morir aquí; con
+        // token sí es sesión fuera de verdad y se para.
+        if (liveAuthKind === "guest") schedule();
+        else stopped = true;
       }
       return;
     }
