@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { DeleteAccountButton } from "@/components/settings/delete-account-button";
 import { ControlsPanel } from "@/components/game/controls-panel";
 import { useGameControls } from "@/lib/game-controls";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 function Section({
   title,
@@ -28,12 +29,13 @@ function Section({
 }
 
 function ThemeSwatches() {
+  const { t } = useLanguage();
   const { theme, setTheme } = useSettings();
 
   return (
     <div
       role="radiogroup"
-      aria-label="Color de tema"
+      aria-label={t("settings.themeColorAria")}
       className="grid grid-cols-2 gap-2 sm:grid-cols-4"
     >
       {themes.map((item) => {
@@ -69,14 +71,15 @@ function ThemeSwatches() {
 }
 
 function MotionToggle() {
+  const { t } = useLanguage();
   const { reduceMotion, setReduceMotion } = useSettings();
 
   return (
     <label className="flex cursor-pointer items-center justify-between gap-6 px-1 py-1 transition-colors">
       <span className="min-w-0">
-        <span className="hud block text-vector">REDUCIR MOVIMIENTO</span>
+        <span className="hud block text-vector">{t("settings.reduceMotion")}</span>
         <span className="hud mt-1 block text-vector-mid">
-          DESACTIVA PARPADEO, TRANSICIONES Y DESPLAZAMIENTO SUAVE
+          {t("settings.reduceMotionHint")}
         </span>
       </span>
 
@@ -107,33 +110,37 @@ function GameControlsSection() {
  * que `sync` cuenta.
  */
 const STORAGE_LABEL: Record<SettingsSync, string> = {
-  local: "LOCAL",
-  saving: "SAVING",
-  synced: "ACCOUNT",
-  error: "NOT SAVED",
+  local: "settings.storage.local",
+  saving: "settings.storage.saving",
+  synced: "settings.storage.synced",
+  error: "settings.storage.error",
 };
 
 export function SettingsPanel() {
+  const { t } = useLanguage();
   const { theme, reduceMotion, reset, sync } = useSettings();
   const { status } = useAuth();
   const active = themes.find((item) => item.id === theme) ?? themes[0];
 
   return (
     <div className="space-y-6">
-      <Section title="COLOR DE TEMA" hint={`${themes.length} ACENTOS NEON`}>
+      <Section
+        title={t("settings.sectionTheme")}
+        hint={t("settings.accents", { n: themes.length })}
+      >
         <ThemeSwatches />
       </Section>
 
-      <Section title="MOVIMIENTO" hint="ACCESIBILIDAD">
+      <Section title={t("settings.sectionMotion")} hint={t("settings.accessibility")}>
         <MotionToggle />
       </Section>
 
-      <Section title="CONTROLS" hint="THIS DEVICE">
+      <Section title={t("game.controls")} hint={t("settings.thisDevice")}>
         <GameControlsSection />
       </Section>
 
       {status === "authenticated" && (
-        <Section title="DELETE ACCOUNT" hint="NO UNDO">
+        <Section title={t("settings.deleteAccount")} hint={t("settings.noUndo")}>
           <DeleteAccountButton />
         </Section>
       )}
@@ -141,17 +148,17 @@ export function SettingsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-4 border border-vector-line px-4 py-3">
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
           <div>
-            <dt className="hud hud-label">THEME</dt>
+            <dt className="hud hud-label">{t("settings.theme")}</dt>
             <dd className="hud glow-text mt-1">{active.label}</dd>
           </div>
           <div>
-            <dt className="hud hud-label">MOTION</dt>
+            <dt className="hud hud-label">{t("settings.motion")}</dt>
             <dd className="hud hud-value mt-1">
-              {reduceMotion ? "REDUCED" : "FULL"}
+              {reduceMotion ? t("settings.reduced") : t("settings.full")}
             </dd>
           </div>
           <div>
-            <dt className="hud hud-label">STORAGE</dt>
+            <dt className="hud hud-label">{t("settings.storage")}</dt>
             <dd
               /* `error` es el único que se pinta distinto: los otros
                  son estados normales y ponerlos en alarma cada vez que
@@ -160,7 +167,7 @@ export function SettingsPanel() {
                  color que el usuario haya elegido. */
               className={`hud hud-value mt-1 ${sync === "error" ? "text-alert" : ""}`}
             >
-              {STORAGE_LABEL[sync]}
+              {t(STORAGE_LABEL[sync] as Parameters<typeof t>[0])}
             </dd>
           </div>
         </dl>
@@ -170,7 +177,7 @@ export function SettingsPanel() {
           onClick={reset}
           className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
         >
-          RESET DEFAULTS
+          {t("settings.resetDefaults")}
         </button>
       </div>
     </div>

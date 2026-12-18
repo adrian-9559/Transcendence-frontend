@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { formatAchievementValue, type Achievement } from "@/data/achievements";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { DICTIONARIES, type DictKey } from "@/lib/i18n";
 
 type AchievementRow = Achievement & {
   value: number;
@@ -68,6 +70,11 @@ function PixelDiamond({ locked = false }: { locked?: boolean }) {
 }
 
 export function AchievementList({ rows, preview = false }: AchievementListProps) {
+  const { t, locale } = useLanguage();
+  const achText = (item: AchievementRow, field: "title" | "description") => {
+    const key = `ach.${item.code}.${field === "title" ? "title" : "desc"}` as DictKey;
+    return key in DICTIONARIES[locale] ? t(key) : item[field];
+  };
   const [filter, setFilter] = useState<"all" | "progress" | "complete">("all");
   const [sort, setSort] = useState<"progress" | "name">("progress");
   const [query, setQuery] = useState("");
@@ -139,7 +146,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
     })
     .filter((item) => {
       if (!normalizedQuery) return true;
-      return [item.title, item.description, item.code].some((field) =>
+      return [achText(item, "title"), achText(item, "description"), item.title, item.description, item.code].some((field) =>
         field
           .normalize("NFD")
           .replace(/[\u0300-\u036f]/g, "")
@@ -148,7 +155,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
       );
     })
     .sort((a, b) => {
-      if (sort === "name") return a.title.localeCompare(b.title);
+      if (sort === "name") return achText(a, "title").localeCompare(achText(b, "title"));
       return b.value / b.top - a.value / a.top;
     });
 
@@ -158,9 +165,9 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
       <>
       <div className="mb-6 grid grid-cols-3 gap-px border-y border-vector-line bg-vector-line">
         {[
-          { label: "LEVELS UNLOCKED", value: `${String(unlockedTiers).padStart(2, "0")} / ${totalTiers}` },
-          { label: "MASTERED", value: `${String(completed).padStart(2, "0")} / ${rows.length}` },
-          { label: "COMPLETION", value: `${totalTiers === 0 ? 0 : Math.round((unlockedTiers / totalTiers) * 100)}%` },
+          { label: t("ach.levelsUnlocked"), value: `${String(unlockedTiers).padStart(2, "0")} / ${totalTiers}` },
+          { label: t("ach.mastered"), value: `${String(completed).padStart(2, "0")} / ${rows.length}` },
+          { label: t("ach.completion"), value: `${totalTiers === 0 ? 0 : Math.round((unlockedTiers / totalTiers) * 100)}%` },
         ].map((stat) => (
           <div key={stat.label} className="flex min-w-0 flex-col items-center bg-void px-1.5 py-3 text-center sm:px-5 sm:py-4">
             <p className="achievement-stat-label text-vector-dim">{stat.label}</p>
@@ -176,16 +183,16 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="SEARCH ACHIEVEMENTS"
-            aria-label="Search achievements by name, code, or description"
+            placeholder={t("ach.searchPlaceholder")}
+            aria-label={t("ach.searchAria")}
             className="hud-chip min-w-0 flex-1 bg-transparent text-vector outline-none placeholder:text-vector-mid"
           />
         </label>
-        <div className="grid min-w-0 grid-cols-3 border border-vector-line" role="tablist" aria-label="Filter achievements">
+        <div className="grid min-w-0 grid-cols-3 border border-vector-line" role="tablist" aria-label={t("ach.filterAria")}>
           {([
-            ["all", "ALL"],
-            ["progress", "PROGRESS"],
-            ["complete", "MASTERED"],
+            ["all", t("ach.filter.all")],
+            ["progress", t("ach.filter.progress")],
+            ["complete", t("ach.filter.complete")],
           ] as const).map(([value, label]) => (
             <button
               key={value}
@@ -202,7 +209,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
           ))}
         </div>
         <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
-          <label className="hud-chip text-vector-dim" htmlFor="achievement-sort">SORT</label>
+          <label className="hud-chip text-vector-dim" htmlFor="achievement-sort">{t("ach.sort")}</label>
           <div className="achievement-sort-control relative min-w-0">
             <select
               id="achievement-sort"
@@ -210,8 +217,8 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
               onChange={(event) => setSort(event.target.value as "progress" | "name")}
               className="hud-chip min-h-11 w-full appearance-none border border-vector-line bg-void py-2 pl-3 pr-10 text-vector outline-none transition-colors hover:border-vector-mid focus:border-neon focus-visible:ring-1 focus-visible:ring-neon"
             >
-              <option value="progress">PROGRESS ↓</option>
-              <option value="name">NAME A–Z</option>
+              <option value="progress">{t("ach.sortProgress")}</option>
+              <option value="name">{t("ach.sortName")}</option>
             </select>
             <span aria-hidden="true" className="achievement-sort-chevron pointer-events-none absolute inset-y-0 right-3 flex items-center text-vector-mid transition-colors">⌄</span>
           </div>
@@ -228,7 +235,17 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
           const singleGoal = item.tiers.length === 1;
           const ratio = Math.min(item.value / item.top, 1);
           const nextTier = item.tiers[item.unlocked];
-          const className = complete ? "ELITE CLASS" : inProgress ? `${levelNames[item.unlocked - 1] ?? "VETERAN"} CLASS` : "LOCKED";
+          const className = complete
+            ? t("ach.eliteClass")
+            : inProgress
+              ? t("ach.classNamed", {
+                  name: t(
+                    (["ach.class.rookie", "ach.class.veteran", "ach.class.elite"][
+                      item.unlocked - 1
+                    ] ?? "ach.class.veteran") as DictKey,
+                  ),
+                })
+              : t("ach.locked");
           return (
             <li
               key={item.code}
@@ -249,7 +266,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
                   setIsClosing(false);
                   setSelected(item);
                 }}
-                aria-label={`View ${item.title} achievement details`}
+                aria-label={t("ach.viewAria", { title: achText(item, "title") })}
                 className={`achievement-tile group relative flex h-full w-full min-h-52 flex-col overflow-hidden border p-4 text-left transition duration-200 hover:-translate-y-0.5 focus-visible:border-neon ${
                   complete ? "achievement-tile-complete" : item.unlocked > 0 ? "achievement-tile-active" : ""
                 } ${preview && item.unlocked === 0 ? "achievement-tile-locked" : ""}`}
@@ -262,7 +279,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
                   <PixelDiamond locked={!inProgress && !complete} />
                   <div className="min-w-0 pt-1">
                     <h3 className="hud mt-2 line-clamp-2 text-base font-bold leading-relaxed text-vector">
-                      {item.title}
+                      {achText(item, "title")}
                     </h3>
                   </div>
                 </div>
@@ -270,17 +287,31 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
                 <div className="mt-auto pt-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className={`hud-chip ${complete ? "text-neon" : "text-vector-mid"}`}>
-                      {complete ? singleGoal ? "GOAL COMPLETE" : "ALL LEVELS" : nextTier ? singleGoal ? "GOAL" : `NEXT · ${ordinal(item.unlocked)}` : "COMPLETE"}
+                      {complete
+                        ? singleGoal
+                          ? t("ach.goalComplete")
+                          : t("ach.allLevels")
+                        : nextTier
+                          ? singleGoal
+                            ? t("ach.goal")
+                            : t("ach.nextLevel", { o: ordinal(item.unlocked) })
+                          : t("ach.completeShort")}
                     </span>
                     <span className={`hud-chip ${complete ? "text-neon" : "text-vector-mid"}`}>{item.unlocked}/{item.tiers.length}</span>
                   </div>
-                  <div className="flex gap-1.5" aria-label={`${item.unlocked} of ${item.tiers.length} levels unlocked`}>
+                  <div
+                    className="flex gap-1.5"
+                    aria-label={t("ach.levelsAria", {
+                      n: item.unlocked,
+                      total: item.tiers.length,
+                    })}
+                  >
                     {item.tiers.map((tier, index) => (
                       <span key={tier} className={`achievement-pip h-1.5 flex-1 ${index < item.unlocked ? "achievement-pip-on" : ""}`} />
                     ))}
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2 text-xs text-vector-mid">
-                    <span className="hud-chip truncate">{complete ? "Achievement complete" : nextTier ? `${formatAchievementValue(item.value)} / ${formatAchievementValue(nextTier)} ${item.unit}` : "All milestones reached"}</span>
+                    <span className="hud-chip truncate">{complete ? t("ach.achievementComplete") : nextTier ? `${formatAchievementValue(item.value)} / ${formatAchievementValue(nextTier)} ${item.unit}` : t("ach.allMilestones")}</span>
                     <span className="hud-chip shrink-0">{Math.round(ratio * 100)}%</span>
                   </div>
                 </div>
@@ -291,7 +322,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
       </ul>
       {visibleRows.length === 0 && (
         <p className="border border-vector-line py-8 text-center hud-chip text-vector-mid">
-          {normalizedQuery ? "NO MATCHING ACHIEVEMENTS" : "NO ACHIEVEMENTS IN THIS FILTER"}
+          {normalizedQuery ? t("ach.noMatching") : t("ach.noInFilter")}
         </p>
       )}
 
@@ -304,26 +335,32 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
           role="presentation"
         >
           <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="achievement-detail-title" tabIndex={-1} className="achievement-dialog wire relative my-auto">
-            <button type="button" onClick={closeDialog} aria-label="Close achievement details" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center border border-vector-line text-vector-mid transition hover:border-neon hover:text-neon"><X size={18} aria-hidden="true" /></button>
+            <button type="button" onClick={closeDialog} aria-label={t("ach.closeDetails")} className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center border border-vector-line text-vector-mid transition hover:border-neon hover:text-neon"><X size={18} aria-hidden="true" /></button>
             <div className="flex items-center justify-between gap-4 pr-12">
               <p className={`hud-chip ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector-mid"}`}>
                 {selected.unlocked === selected.tiers.length
-                  ? "ELITE CLASS"
+                  ? t("ach.eliteClass")
                   : selected.unlocked > 0
-                    ? `${levelNames[selected.unlocked - 1] ?? "VETERAN"} CLASS`
-                    : "LOCKED"}
+                    ? t("ach.classNamed", {
+                        name: t(
+                          (["ach.class.rookie", "ach.class.veteran", "ach.class.elite"][
+                            selected.unlocked - 1
+                          ] ?? "ach.class.veteran") as DictKey,
+                        ),
+                      })
+                    : t("ach.locked")}
               </p>
               <p className="hud-chip text-vector-dim">{selected.code}</p>
             </div>
             <div className="mt-6 flex items-start gap-5 sm:gap-7">
               <PixelDiamond locked={selected.unlocked === 0} />
               <div className="min-w-0 flex-1 pr-6">
-                <h3 id="achievement-detail-title" className={`hud mt-1 text-2xl leading-snug sm:text-3xl ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector"}`}>{selected.title}</h3>
-                <p className="pixel-case mt-4 max-w-[58ch] text-xs leading-[1.9] text-vector-dim sm:text-sm">{selected.description}</p>
+                <h3 id="achievement-detail-title" className={`hud mt-1 text-2xl leading-snug sm:text-3xl ${selected.unlocked === selected.tiers.length ? "text-neon" : "text-vector"}`}>{achText(selected, "title")}</h3>
+                <p className="pixel-case mt-4 max-w-[58ch] text-xs leading-[1.9] text-vector-dim sm:text-sm">{achText(selected, "description")}</p>
               </div>
             </div>
             <div className="mt-7 border-t border-vector-line pt-5">
-              <p className="hud-chip mb-4 text-vector-dim">{selected.tiers.length === 1 ? "GOAL" : "LEVELS"}</p>
+              <p className="hud-chip mb-4 text-vector-dim">{selected.tiers.length === 1 ? t("ach.goal") : t("ach.levels")}</p>
               <ol className="space-y-3">
                 {selected.tiers.map((tier, index) => {
                   const unlocked = index < selected.unlocked;
@@ -335,13 +372,16 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="hud text-sm leading-relaxed text-neon sm:text-base">
-                          {`REACH ${formatAchievementValue(tier)} ${selected.unit}`}
+                          {t("ach.reach", {
+                            v: formatAchievementValue(tier),
+                            unit: selected.unit,
+                          })}
                         </p>
                         {selected.tiers.length > 1 && (
-                          <p className="hud-chip mt-2 text-vector-mid">LEVEL {ordinal(index)}</p>
+                          <p className="hud-chip mt-2 text-vector-mid">{t("ach.level", { o: ordinal(index) })}</p>
                         )}
                       </div>
-                      <span className="achievement-level-status">{unlocked ? "UNLOCKED" : next ? `${formatAchievementValue(selected.value)} / ${formatAchievementValue(tier)}` : "LOCKED"}</span>
+                      <span className="achievement-level-status">{unlocked ? t("ach.unlocked") : next ? `${formatAchievementValue(selected.value)} / ${formatAchievementValue(tier)}` : t("ach.locked")}</span>
                     </li>
                   );
                 })}

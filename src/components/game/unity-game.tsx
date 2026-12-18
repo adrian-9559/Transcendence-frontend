@@ -23,6 +23,8 @@ import {
   useRace,
   type FlightState,
 } from "@/lib/race";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { DICTIONARIES, type DictKey } from "@/lib/i18n";
 import {
   keyLabel,
   useGameControls,
@@ -102,15 +104,6 @@ const BASE = "/unity/moonlander/Build";
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
 const GAME_BUILD_VERSION = "1.2.42";
-
-/** Motivo de fin de carrera en texto para el piloto (el frame trae el código). */
-const RACE_REASON_TEXT: Record<string, string> = {
-  "landed-well": "ATERRASTE BIEN TRAS LA CAÍDA DEL RIVAL",
-  "rival-crashed-you-landed": "EL RIVAL SE ESTRELLÓ Y TÚ YA HABÍAS ATERRIZADO",
-  "both-crashed": "LOS DOS OS HABÉIS ESTRELLADO",
-  disconnect: "ALGUIEN HA PERDIDO LA CONEXIÓN",
-  timeout: "TIEMPO AGOTADO",
-};
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -401,6 +394,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   const isRace = backendMode === "race";
   const race = useRace();
+  const { t, locale } = useLanguage();
 
   const raceSeed = isRace ? race.seed : null;
 
@@ -1132,7 +1126,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             className="hud inline-flex min-h-11 cursor-pointer items-center gap-2 pr-3 !text-[0.875rem] text-vector transition-colors hover:text-neon"
           >
             <ArrowLeft size={18} strokeWidth={2} aria-hidden />
-            MENU
+            {t("game.menu")}
           </button>
         </div>
       )}
@@ -1147,9 +1141,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             <button
               type="button"
               onClick={openMenu}
-              aria-label="Pause menu"
+              aria-label={t("game.pauseAria")}
               aria-keyshortcuts="Escape"
-              title="Pause (Esc)"
+              title={t("game.pauseHint")}
               className="grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
             >
               <Pause size={20} strokeWidth={2} aria-hidden />
@@ -1158,10 +1152,10 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           <button
             type="button"
             onClick={toggleFullscreen}
-            aria-label={isFull ? "Exit fullscreen" : "Fullscreen"}
+            aria-label={isFull ? t("game.exitFullscreenAria") : t("game.fullscreenAria")}
             aria-keyshortcuts="F"
             aria-pressed={isFull}
-            title={isFull ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+            title={isFull ? `${t("game.exitFullscreenAria")} (F)` : `${t("game.fullscreenAria")} (F)`}
             className="game-screen__full grid h-11 w-11 cursor-pointer place-items-center border border-vector-line bg-void/70 text-vector transition-colors hover:border-neon hover:text-neon"
           >
             {isFull ? (
@@ -1250,7 +1244,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(progress * 100)}
-                  aria-label="Loading"
+                  aria-label={t("game.loadingAria")}
                   className="h-2 w-56 overflow-hidden border border-vector-line"
                 >
                   <div
@@ -1320,7 +1314,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
               }}
               className="hud mt-2 cursor-pointer border-2 border-neon bg-neon px-6 py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
             >
-              RETRY — CLEAR CACHE
+              {t("game.retryCache")}
             </button>
           </div>
         )}
@@ -1333,49 +1327,49 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Game menu"
+            aria-label={t("game.menuAria")}
             className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-void/90 p-4"
           >
             <div className="wire glow-ring my-auto max-h-[90%] w-full max-w-md overflow-y-auto bg-void px-5 py-5 sm:px-6 sm:py-6">
               {menuView === "root" ? (
                 <div className="space-y-4">
-                  <p className="hud text-center text-vector">PAUSED</p>
+                  <p className="hud text-center text-vector">{t("game.paused")}</p>
                   <div className="flex flex-col gap-3">
                     <button
                       type="button"
                       onClick={closeMenu}
                       className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
                     >
-                      RESUME
+                      {t("game.resume")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setMenuView("options")}
                       className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector transition-colors hover:border-neon hover:text-neon"
                     >
-                      CONTROLS
+                      {t("game.controls")}
                     </button>
                     <button
                       type="button"
                       onClick={exitToMenu}
                       className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
                     >
-                      EXIT TO MENU
+                      {t("game.exitToMenu")}
                     </button>
                   </div>
                   {/* En un aparato táctil no hay ESC: se cierra con RESUME. */}
                   {!isTouchDevice && (
                     <p className="hud text-center text-[0.65rem] text-vector-mid">
-                      ESC TO CLOSE
+                      {t("game.escToClose")}
                     </p>
                   )}
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="text-center">
-                    <p className="hud text-vector">CONTROLS</p>
+                    <p className="hud text-vector">{t("game.controls")}</p>
                     <p className="hud mt-1 text-[0.65rem] tracking-widest text-vector-mid">
-                      {isTouchDevice ? "TOUCH & KEYBOARD" : "KEYBOARD"}
+                      {isTouchDevice ? t("game.touchKeyboard") : t("game.keyboard")}
                     </p>
                   </div>
 
@@ -1397,7 +1391,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Match result"
+            aria-label={t("game.matchResultAria")}
             className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
           >
             <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
@@ -1425,7 +1419,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   <p className="hud text-2xl font-semibold tracking-widest text-neon">
                     {result.points.toLocaleString("en-US")}
                     <span className="ml-2 text-[0.7rem] text-vector-mid">
-                      PTS
+                      {t("game.resultPoints")}
                     </span>
                   </p>
                 )}
@@ -1433,7 +1427,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 {unlocked.length > 0 && (
                   <div className="border-y border-vector-line py-3">
                     <p className="hud text-[0.65rem] tracking-widest text-neon">
-                      ACHIEVEMENTS UNLOCKED
+                      {t("game.achievementsUnlocked")}
                     </p>
                     <ul className="hud mt-2 space-y-1 text-[0.7rem] tracking-widest text-vector">
                       {unlocked.map((item) => (
@@ -1446,11 +1440,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 )}
 
                 <p className="hud text-[0.65rem] tracking-widest text-vector-mid">
-                  {sync === "saving" && "SYNCING…"}
-                  {sync === "saved" && "SYNCED ✓"}
-                  {sync === "auth" && "NOT SIGNED IN — GOING TO LOGIN…"}
-                  {sync === "guest" && "GUEST — SCORE NOT SAVED"}
-                  {sync === "error" && "NOT SAVED — NO CONNECTION"}
+                  {sync === "saving" && t("game.syncing")}
+                  {sync === "saved" && t("game.synced")}
+                  {sync === "auth" && t("game.notSignedIn")}
+                  {sync === "guest" && t("game.guestNotSaved")}
+                  {sync === "error" && t("game.notSaved")}
                 </p>
 
                 <div className="flex flex-col gap-3">
@@ -1464,7 +1458,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                       onClick={retry}
                       className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
                     >
-                      RETRY
+                      {t("game.retry")}
                     </button>
                   )}
                   {sync === "guest" && (
@@ -1473,7 +1467,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                       onClick={() => router.push("/signin?next=/game")}
                       className="hud w-full cursor-pointer border border-neon py-2.5 text-neon transition-colors hover:bg-neon hover:text-void"
                     >
-                      SIGN IN TO SAVE SCORES
+                      {t("game.signInToSave")}
                     </button>
                   )}
                   <button
@@ -1481,7 +1475,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     onClick={exitToMenu}
                     className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
                   >
-                    EXIT TO MENU
+                    {t("game.exitToMenu")}
                   </button>
                 </div>
               </div>
@@ -1495,7 +1489,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           <div className="absolute inset-x-0 bottom-16 z-[6] flex justify-center">
             <div className="flex items-center gap-3 border border-[#ff3b52]/60 bg-void/85 px-4 py-2.5">
               <p className="hud text-[0.65rem] tracking-widest text-[#ff3b52]">
-                EN ESPERA DEL RIVAL
+                {t("race.waitingRival")}
               </p>
               <button
                 type="button"
@@ -1515,13 +1509,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             className="pointer-events-none absolute inset-0 z-[6] flex flex-col items-center justify-center gap-3 bg-void/85 text-center"
           >
             <p className="hud text-[0.65rem] tracking-widest text-vector-mid">
-              {race.spectating ? "SALA SELECCIONADA" : "RIVAL SELECCIONADO"}
+              {race.spectating ? t("race.spectatingSelected") : t("race.winnerSelected")}
             </p>
             <p className="hud glow-text text-xl text-neon sm:text-2xl">
               {race.opponent?.name ?? "PILOT"}
             </p>
             <p className="hud blink text-[0.7rem] tracking-widest text-vector-dim">
-              PREPARANDO EL TERRENO…
+              {t("race.preparingTerrain")}
             </p>
           </div>
         )}
@@ -1533,7 +1527,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Race result"
+            aria-label={t("game.raceResultAria")}
             className="absolute inset-0 z-10 flex items-center justify-center bg-void/90 p-4"
           >
             <div className="wire glow-ring w-full max-w-sm bg-void px-6 py-6">
@@ -1548,17 +1542,22 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   }`}
                 >
                   {race.spectating
-                    ? "FIN DE LA CARRERA"
+                    ? t("race.raceFinished")
                     : race.result.result === "win"
-                      ? "YOU WIN"
+                      ? t("race.youWin")
                       : race.result.result === "lose"
-                        ? "RIVAL WINS"
-                        : "DRAW"}
+                        ? t("race.rivalWins")
+                        : t("race.draw")}
                 </p>
 
                 {race.result.reason && (
                   <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
-                    {RACE_REASON_TEXT[race.result.reason] ?? race.result.reason}
+                    {(() => {
+                      const rk = `race.reason.${race.result.reason}` as DictKey;
+                      return rk in DICTIONARIES[locale]
+                        ? t(rk)
+                        : race.result.reason;
+                    })()}
                   </p>
                 )}
 
@@ -1569,7 +1568,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                         key={u.code}
                         className="hud text-[0.7rem] leading-relaxed tracking-widest text-neon"
                       >
-                        LOGRO DESBLOQUEADO — {u.title.toUpperCase()}
+                        {t("race.unlockedLine", {
+                          title: u.title.toUpperCase(),
+                        })}
                       </p>
                     ))}
                   </div>
@@ -1592,18 +1593,17 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                         className="hud w-full cursor-pointer border-2 border-neon bg-neon py-2.5 font-semibold text-void transition-colors hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {rematchWaiting
-                          ? "ESPERANDO AL RIVAL…"
+                          ? t("race.rematchWaiting")
                           : race.rematchOffer
-                            ? "ACEPTAR REVANCHA"
-                            : "REVANCHA"
-                        }
+                            ? t("race.rematchAccept")
+                            : t("race.rematch")}
                       </button>
                       <button
                         type="button"
                         onClick={rematch}
                         className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
                       >
-                        REMATCH (MENÚ)
+                        {t("race.rematchMenu")}
                       </button>
                     </>
                   )}
@@ -1612,7 +1612,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     onClick={exitToMenu}
                     className="hud w-full cursor-pointer border border-vector-line py-2.5 text-vector-dim transition-colors hover:border-neon hover:text-neon"
                   >
-                    EXIT TO MENU
+                    {t("game.exitToMenu")}
                   </button>
                 </div>
               </div>
@@ -1632,11 +1632,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                seguidas (← → y A D). */
             {
               sets: bindings.left.map((code, i) => [code, bindings.right[i]]),
-              label: "ROTATE",
+              label: t("game.rotate"),
             },
-            { sets: bindings.thrust.map((code) => [code]), label: "THRUST" },
-            { sets: [["Escape"]], label: "PAUSE" },
-            { sets: [["KeyF"]], label: "FULLSCREEN" },
+            { sets: bindings.thrust.map((code) => [code]), label: t("game.thrust") },
+            { sets: [["Escape"]], label: t("game.pause") },
+            { sets: [["KeyF"]], label: t("game.fullscreen") },
           ].map(({ sets, label }) => (
             <div key={label} className="flex items-center gap-2">
               <dt className="flex items-center gap-1">

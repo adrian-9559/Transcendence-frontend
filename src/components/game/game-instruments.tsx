@@ -2,6 +2,7 @@
 
 import { ArrowDown, MoveHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 /* ══ indicadores del HUD ══════════════════════════════════════
    Cuatro cajas arriba, con el mismo marco que los botones de pausa
@@ -70,6 +71,7 @@ const LABEL =
 const VALUE = "flex items-center gap-1 text-[0.8rem] leading-none";
 
 export function GameInstruments() {
+  const { t: translate } = useLanguage();
   const [t, setT] = useState<Telemetry>(IDLE);
 
   useEffect(() => {
@@ -104,21 +106,21 @@ export function GameInstruments() {
   return (
     <div
       role="group"
-      aria-label="Flight instruments"
+      aria-label={translate("instruments.aria")}
       className="@container pointer-events-none absolute inset-x-0 top-0"
       style={{ fontFamily: "var(--font-pixel)" }}
     >
       <div className="m-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem_2.75rem] gap-2 @min-[44rem]:grid-cols-[minmax(0,11rem)_minmax(0,11rem)_1fr_minmax(0,8rem)_minmax(0,11rem)_2.75rem_2.75rem]">
         <SpeedCell
           className="col-start-1 row-start-1"
-          label="DESCENT"
+          label={translate("instruments.descent")}
           icon={<ArrowDown size={12} strokeWidth={2.5} aria-hidden />}
           value={t.vSpeed}
           limit={t.vLimit}
         />
         <SpeedCell
           className="col-start-2 row-start-1"
-          label="SIDEWAYS"
+          label={translate("instruments.sideways")}
           icon={<MoveHorizontal size={13} strokeWidth={2.5} aria-hidden />}
           value={t.hSpeed}
           limit={t.hLimit}
@@ -127,7 +129,7 @@ export function GameInstruments() {
         <div
           className={`${CELL} col-start-1 row-start-2 @min-[44rem]:col-start-4 @min-[44rem]:row-start-1`}
         >
-          <span className={LABEL}>ALTITUDE</span>
+          <span className={LABEL}>{translate("instruments.altitude")}</span>
           <span className={`${VALUE} text-vector`}>
             {Math.round(t.altitude)}
             <span className="text-[0.5rem] text-vector-dim">M</span>
@@ -136,10 +138,10 @@ export function GameInstruments() {
 
         <div
           className={`${CELL} col-span-3 col-start-2 row-start-2 @min-[44rem]:col-span-1 @min-[44rem]:col-start-5 @min-[44rem]:row-start-1`}
-          aria-label={`Fuel ${Math.round(fuelRatio * 100)} percent`}
+          aria-label={`${translate("instruments.fuel")} ${Math.round(fuelRatio * 100)}%`}
         >
           <span className={LABEL}>
-            FUEL
+            {translate("instruments.fuel")}
             <span className={fuelLow ? "text-alert" : "text-vector"}>
               {Math.round(fuelRatio * 100)}%
             </span>
@@ -182,6 +184,7 @@ function SpeedCell({
   value: number;
   limit: number;
 }) {
+  const { t: translate } = useLanguage();
   const over = value > limit;
   const fill = ratio(value, limit * 2);
   const tone = over ? "text-alert" : "text-vector";
@@ -191,7 +194,7 @@ function SpeedCell({
       <span className={LABEL}>
         {label}
         <span className="hidden text-vector-mid @min-[44rem]:inline">
-          MAX {limit.toFixed(1)}
+          {translate("instruments.max")} {limit.toFixed(1)}
         </span>
       </span>
       <span className={`${VALUE} ${tone}`}>

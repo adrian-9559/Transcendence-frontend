@@ -1,0 +1,81 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  DICTIONARIES,
+  type DictKey,
+  type Locale,
+} from "@/lib/i18n";
+
+type LanguageContextValue = {
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  t: (key: DictKey, vars?: Record<string, string | number>) => string;
+};
+
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+export function LanguageProvider({
+  initialLocale,
+  children,
+}: {
+  initialLocale: Locale;
+  children: ReactNode;
+}) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
+
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next);
+    try {
+      window.localStorage.setItem("ll-locale", next);
+    } catch {
+      // Sin almacenamiento: la cookie sigue llevando el idioma.
+    }
+    document.cookie = `ll-locale=${next}; path=/; max-age=31536000; samesite=lax`;
+    document.documentElement.lang = next;
+  }, []);
+
+  const t = useCallback(
+    (key: DictKey, vars?: Record<string, string | number>) => {
+      let text = DICTIONARIES[locale][key] ?? DICTIONARIES.es[key] ?? key;
+      if (vars) {
+        for (const [name, value] of Object.entries(vars)) {
+          text = text.replaceAll(`{${name}}`, String(value));
+        }
+      }
+      return text;
+    },
+    [locale],
+  );
+
+  const value = useMemo(
+    () => ({ locale, setLocale, t }),
+    [locale, setLocale, t],
+  );
+
+  return (
+    <LanguageContext.Provider value={value}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useLanguage(): LanguageContextValue {
+  const ctx = useContext(LanguageContext);
+  if (!ctx) {
+    throw new Error("useLanguage debe usarse dentro de <LanguageProvider>");
+  }
+  return ctx;
+}
+
+/** Atajo: solo el traductor. */
+export function useTranslation() {
+  return useLanguage().t;
+}

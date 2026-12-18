@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 import { Watcher } from "@/components/shared/eye-tracker";
 import { useSettings } from "@/components/settings/settings-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 type Item = { key: string; label: string; href: string; icon: ReactNode };
 
@@ -57,6 +58,7 @@ function touchOf(key: string, glow: number): string | undefined {
    eyes out of the settings store, which is not available at
    module level. */
 function useDockItems(): Item[] {
+  const { t } = useLanguage();
   const { eyeShape, eyeLook, avatarColor } = useSettings();
   /* `isSignedIn`, no `user`: lo que decide aquí es qué marca se dibuja,
      y para eso basta con saber si hay sesión. Además es el valor
@@ -66,11 +68,11 @@ function useDockItems(): Item[] {
   const { isSignedIn } = useAuth();
 
   return [
-    { key: "game", label: "Game", href: "/game", icon: <GamepadIcon size={20} /> },
-    { key: "leaderboard", label: "Ranking", href: "/leaderboard", icon: <TrophyIcon size={20} /> },
+    { key: "game", label: t("nav.game"), href: "/game", icon: <GamepadIcon size={20} /> },
+    { key: "leaderboard", label: t("nav.ranking"), href: "/leaderboard", icon: <TrophyIcon size={20} /> },
     {
       key: "you",
-      label: "You",
+      label: t("nav.you"),
       href: isSignedIn ? "/profile" : "/signin",
       /* Two marks for one item, and the split is the session. With
          one open the account is the eye tracker; with none, it is
@@ -111,10 +113,10 @@ function useDockItems(): Item[] {
              conversación, o la gestión de amistades desde la entrada
              fija de la lista. Un enlace a cada cosa desde el dock
              hacía falta cuando eran dos páginas; ya no lo es. */
-          { key: "social" as const, label: "Social", href: "/chat", icon: <FriendsIcon size={20} /> },
+          { key: "social" as const, label: t("nav.social"), href: "/chat", icon: <FriendsIcon size={20} /> },
         ]
       : []),
-    { key: "settings", label: "Settings", href: "/settings", icon: <SlidersIcon size={20} /> },
+    { key: "settings", label: t("nav.settings"), href: "/settings", icon: <SlidersIcon size={20} /> },
   ];
 }
 
@@ -127,6 +129,7 @@ function MobileNavigation({
   activeKey: string;
   pathname: string;
 }) {
+  const { t } = useLanguage();
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const open = openedOn === pathname;
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -203,21 +206,21 @@ function MobileNavigation({
               <div>
                 <p className="hud-chip text-neon">VECTOR ARCADE</p>
                 <h2 id="mobile-navigation-title" className="hud mt-2 text-vector">
-                  NAVIGATION
+                  {t("nav.navigation")}
                 </h2>
               </div>
               <button
                 ref={closeButton}
                 type="button"
                 onClick={(event) => close(event.detail === 0)}
-                aria-label="Close navigation menu"
+                aria-label={t("nav.closeMenu")}
                 className="flex size-11 shrink-0 items-center justify-center border border-vector-line text-vector transition-colors hover:border-neon hover:text-neon"
               >
                 <X size={19} aria-hidden="true" />
               </button>
             </div>
 
-            <nav aria-label="Main navigation" className="flex flex-col gap-2">
+            <nav aria-label={t("nav.main")} className="flex flex-col gap-2">
               {items.filter((item) => item.key !== "you").map(({ key, label, icon, href }) => {
                 const active = key === activeKey;
                 return (
@@ -245,16 +248,16 @@ function MobileNavigation({
     : null;
   const profileItem = items.find((item) => item.key === "you");
   const pageTitle: string = {
-    "/game": "GAME",
-    "/leaderboard": "RANKING",
-    "/profile": "PROFILE",
-    "/matches": "MATCHES",
-    "/signin": "SIGN IN",
-    "/chat": "SOCIAL",
-    "/settings": "SETTINGS",
-    "/achievements": "ACHIEVEMENTS",
-    "/friends": "FRIENDS",
-  }[pathname] ?? "GAME";
+    "/game": t("nav.page.game"),
+    "/leaderboard": t("nav.page.ranking"),
+    "/profile": t("nav.page.profile"),
+    "/matches": t("nav.page.matches"),
+    "/signin": t("nav.page.signin"),
+    "/chat": t("nav.page.chat"),
+    "/settings": t("nav.page.settings"),
+    "/achievements": t("nav.page.achievements"),
+    "/friends": t("nav.page.friends"),
+  }[pathname] ?? t("nav.page.game");
   return (
     <>
       <div className="mobile-nav-actions">
@@ -262,7 +265,7 @@ function MobileNavigation({
           ref={trigger}
           type="button"
           className="mobile-nav-toggle"
-          aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={open ? t("nav.closeMenu") : t("nav.openMenu")}
           aria-expanded={open}
           onClick={() => (open ? close() : setOpenedOn(pathname))}
         >
@@ -273,7 +276,7 @@ function MobileNavigation({
           <Link
             href={profileItem.href}
             className={`mobile-profile-button ${activeKey === "you" ? "mobile-profile-button-active" : ""}`}
-            aria-label={profileItem.href === "/signin" ? "Open sign in" : "Open your profile"}
+            aria-label={profileItem.href === "/signin" ? t("nav.openSignin") : t("nav.openProfile")}
             aria-current={activeKey === "you" ? "page" : undefined}
           >
             <span aria-hidden="true">{profileItem.icon}</span>

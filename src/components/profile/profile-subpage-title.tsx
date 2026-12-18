@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 
 /**
  * El título de las páginas que cuelgan del perfil (`/matches`,
@@ -15,18 +19,27 @@ import { ArrowLeft } from "lucide-react";
  * su fila y sus márgenes negativos hacen que su zona de toque (44 px)
  * no alargue la fila.
  */
-export function ProfileSubpageTitle({ children }: { children: string }) {
+export function ProfileSubpageTitle({
+  titleKey,
+  children,
+}: {
+  titleKey?: DictKey;
+  children?: string;
+}) {
+  const { t } = useLanguage();
   return (
     <div className="mb-4 flex items-center gap-4">
       <Link
         href="/profile"
-        aria-label="Back to profile"
-        title="Back to profile"
+        aria-label={t("profile.backToProfile")}
+        title={t("profile.backToProfile")}
         className="-my-3 hidden h-11 w-11 shrink-0 items-center justify-center border border-vector-line text-vector-mid transition-colors hover:border-neon/60 hover:text-neon focus-visible:border-neon focus-visible:text-neon sm:inline-flex"
       >
         <ArrowLeft size={18} aria-hidden="true" />
       </Link>
-      <h1 className="hud text-vector !text-[1.5rem] sm:!text-[1.85rem]">{children}</h1>
+      <h1 className="hud text-vector !text-[1.5rem] sm:!text-[1.85rem]">
+        {titleKey ? t(titleKey) : children}
+      </h1>
     </div>
   );
 }

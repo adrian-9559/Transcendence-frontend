@@ -1,4 +1,7 @@
+"use client";
+
 import { AchievementList } from "@/components/achievements/achievement-list";
+import { useLanguage } from "@/components/i18n/language-provider";
 import type { AchievementRow } from "@/lib/achievements";
 
 type ProfileAchievement = AchievementRow & {
@@ -44,6 +47,7 @@ export function pickProfileAchievements(rows: ProfileAchievement[]): ProfileAchi
 }
 
 export function RecentAchievements({ rows }: { rows: ProfileAchievement[] }) {
+  const { t } = useLanguage();
   const picked = pickProfileAchievements(rows);
 
   return (
@@ -51,7 +55,7 @@ export function RecentAchievements({ rows }: { rows: ProfileAchievement[] }) {
       {picked.length > 0 ? (
         <AchievementList rows={picked} preview />
       ) : (
-        <p className="hud-chip py-4 text-vector-dim">NO ACHIEVEMENTS TO SHOW YET</p>
+        <p className="hud-chip py-4 text-vector-dim">{t("ach.noShow")}</p>
       )}
     </section>
   );

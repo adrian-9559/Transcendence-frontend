@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { signOutAction } from "@/app/actions/auth";
 
 const dangerButton =
@@ -18,6 +19,7 @@ const secondaryButton =
  * existe no puede dejar una sesión puesta.
  */
 export function DeleteAccountButton() {
+  const { t } = useLanguage();
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,10 +52,10 @@ export function DeleteAccountButton() {
     return (
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="hud text-vector-dim">
-          ERASES PILOT, SCORES AND HISTORY — NO UNDO
+          {t("settings.eraseHint")}
         </p>
         <button type="button" onClick={() => setArmed(true)} className={dangerButton}>
-          DELETE ACCOUNT
+          {t("settings.deleteAccount")}
         </button>
       </div>
     );
@@ -65,7 +67,7 @@ export function DeleteAccountButton() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="hud text-alert">
-          THIS ERASES EVERYTHING TIED TO THIS ACCOUNT. THERE IS NO UNDO.
+          {t("settings.eraseConfirm")}
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -74,7 +76,7 @@ export function DeleteAccountButton() {
             disabled={busy}
             className={`${dangerButton} disabled:cursor-wait disabled:opacity-50`}
           >
-            {busy ? "DELETING" : "YES, DELETE IT"}
+            {busy ? t("settings.deleting") : t("settings.yesDelete")}
           </button>
           <button
             type="button"
@@ -84,7 +86,7 @@ export function DeleteAccountButton() {
             }}
             className={secondaryButton}
           >
-            CANCEL
+            {t("race.cancel")}
           </button>
         </div>
       </div>

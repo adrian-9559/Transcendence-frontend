@@ -9,6 +9,8 @@ import {
 } from "react";
 import type { Mode } from "@/data/modes";
 import { useSettings } from "@/components/settings/settings-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 import { Lander, Ridge, Stars, Thrust, WarpStars } from "./vector-scene";
 
 type SplitHeroProps = {
@@ -65,7 +67,10 @@ export function SplitHero({
   onSelect,
   onPlay,
 }: SplitHeroProps) {
+  const { t } = useLanguage();
   const { reduceMotion } = useSettings();
+  const modeText = (id: string, field: string) =>
+    t(`game.mode.${id}.${field}` as DictKey);
 
   /* ── the magnifier ─────────────────────────────────────────
      Not a scale: the CUT moves. Hovering a half slides the seam
@@ -266,8 +271,8 @@ export function SplitHero({
             >
               <span className="sr-only">
                 {comingSoon
-                  ? `${mode.title} mode — coming soon`
-                  : `Select ${mode.title} mode`}
+                  ? t("game.comingSoonMode", { title: modeText(mode.id, "title") })
+                  : t("game.selectMode", { title: modeText(mode.id, "title") })}
               </span>
             </button>
 
@@ -307,17 +312,17 @@ export function SplitHero({
 
             <div className="split-face">
               <div className="split-meta">
-                <span className="hud text-vector-mid">{mode.index}</span>
+                <span className="hud text-vector-mid">{modeText(mode.id, "index")}</span>
                 <span className="hud text-vector-dim">
                   {comingSoon
-                    ? "COMING SOON"
+                    ? t("game.comingSoon")
                     : isLaunched
-                      ? "MODULE PENDING"
+                      ? t("game.modulePending")
                       : state === "selected"
-                        ? "LOCKED"
+                        ? t("game.locked")
                         : state === "dimmed"
-                          ? "STANDBY"
-                          : "AVAILABLE"}
+                          ? t("game.standby")
+                          : t("game.available")}
                 </span>
               </div>
 
@@ -331,10 +336,10 @@ export function SplitHero({
                   reference sets none. It stays on the card below,
                   where there is room to read a sentence. */}
               <div className="split-title">
-                <p className="split-kicker text-neon">{mode.title}</p>
+                <p className="split-kicker text-neon">{modeText(mode.id, "title")}</p>
                 <p className="split-headline">
-                  <span>{mode.headline[0]}</span>
-                  <span>{mode.headline[1]}</span>
+                  <span>{modeText(mode.id, "headline1")}</span>
+                  <span>{modeText(mode.id, "headline2")}</span>
                 </p>
               </div>
             </div>
@@ -346,17 +351,17 @@ export function SplitHero({
                    mitad nunca se reclama (ver `track`), así que el CSS
                    la mantiene visible siempre. */
                 <span className="hud split-play-chip split-play-chip--soon">
-                  COMING SOON
+                  {t("game.comingSoon")}
                 </span>
               ) : isLaunched ? (
-                <span className="hud split-play-chip">MODULE PENDING</span>
+                <span className="hud split-play-chip">{t("game.modulePending")}</span>
               ) : (
                 <button
                   type="button"
                   onClick={() => onPlay(mode.id)}
                   className="hud split-play-btn"
                 >
-                  PLAY
+                  {t("game.play")}
                 </button>
               )}
             </div>

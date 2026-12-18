@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import {
   resetPasswordAction,
@@ -12,7 +14,6 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_PATTERN,
   PASSWORD_RULES,
-  passwordHint,
   satisfiesRule,
 } from "@/lib/password";
 
@@ -30,6 +31,7 @@ function RevealToggle({
   onToggle: () => void;
   inputId: string;
 }) {
+  const { t } = useLanguage();
   const Icon: LucideIcon = shown ? EyeOff : Eye;
 
   return (
@@ -38,16 +40,17 @@ function RevealToggle({
       onClick={onToggle}
       aria-pressed={shown}
       aria-controls={inputId}
-      title={shown ? "Hide password" : "Show password"}
+      title={shown ? t("auth.hidePassword") : t("auth.showPassword")}
       className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center text-vector-dim transition-colors hover:text-neon focus-visible:text-neon"
     >
       <Icon size={18} strokeWidth={2} aria-hidden />
-      <span className="sr-only">{shown ? "Hide password" : "Show password"}</span>
+      <span className="sr-only">{shown ? t("auth.hidePassword") : t("auth.showPassword")}</span>
     </button>
   );
 }
 
 export function ResetForm() {
+  const { t } = useLanguage();
   /* El enlace de Supabase aterriza con la sesión en el fragmento
      (`#access_token=…&type=recovery`). El servidor nunca ve el hash, así
      que el primer render —servidor y cliente— pinta "CHECKING LINK…" y el
@@ -113,10 +116,10 @@ export function ResetForm() {
     return (
       <div className="wire bg-void p-5 sm:p-8">
         <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
-          NEW PASSWORD
+          {t("auth.newPassword")}
         </h1>
         <p className="hud mt-5 w-full text-center text-vector-dim">
-          CHECKING LINK…
+          {t("auth.checkingLink")}
         </p>
       </div>
     );
@@ -126,20 +129,20 @@ export function ResetForm() {
     return (
       <div className="wire bg-void p-5 sm:p-8">
         <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
-          NEW PASSWORD
+          {t("auth.newPassword")}
         </h1>
         <p
           role="alert"
           className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          THIS LINK IS INVALID OR EXPIRED, REQUEST A NEW ONE
+          {t("auth.invalidLink")}
         </p>
         <div className="mt-6 text-center">
           <Link
             href="/forgot-password"
             className="hud cursor-pointer border-2 border-neon bg-neon px-6 py-3 font-semibold text-void transition-colors duration-300 hover:bg-void hover:text-neon"
           >
-            REQUEST NEW LINK
+            {t("auth.requestLink")}
           </Link>
         </div>
       </div>
@@ -149,7 +152,7 @@ export function ResetForm() {
   return (
     <div className="wire bg-void p-5 sm:p-8">
       <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
-        NEW PASSWORD
+        {t("auth.newPassword")}
       </h1>
 
       {done ? (
@@ -165,7 +168,7 @@ export function ResetForm() {
               href="/signin"
               className="hud cursor-pointer border-2 border-neon bg-neon px-6 py-3 font-semibold text-void transition-colors duration-300 hover:bg-void hover:text-neon"
             >
-              BACK TO SIGN IN
+              {t("auth.backToSignIn")}
             </Link>
           </div>
         </>
@@ -191,7 +194,7 @@ export function ResetForm() {
               htmlFor="newPassword"
               className="hud block text-vector-dim !text-[0.7rem]"
             >
-              NEW PASSWORD
+              {t("auth.newPassword")}
             </label>
             <div className="relative">
               <input
@@ -234,7 +237,7 @@ export function ResetForm() {
                       aria-hidden
                       className="inline-block h-1 w-1 shrink-0 bg-current"
                     />
-                    {passwordHint(rule)}
+                    {t(`auth.pw.${rule.id}` as DictKey)}
                   </li>
                 ))}
               </ul>
@@ -246,7 +249,7 @@ export function ResetForm() {
               htmlFor="confirmPassword"
               className="hud block text-vector-dim !text-[0.7rem]"
             >
-              CONFIRM NEW PASSWORD
+              {t("auth.confirmNew")}
             </label>
             <div className="relative">
               <input
@@ -285,7 +288,7 @@ export function ResetForm() {
             disabled={pending}
             className="hud mt-7 w-full cursor-pointer border-2 border-neon bg-neon py-3 font-semibold text-void shadow-[0_0_22px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-neon disabled:hover:text-void"
           >
-            {pending ? "SAVING…" : "SAVE NEW PASSWORD"}
+            {pending ? t("auth.saving") : t("auth.saveNew")}
           </button>
 
           {state.needsResend && (
@@ -294,7 +297,7 @@ export function ResetForm() {
                 href="/forgot-password"
                 className="hud text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline"
               >
-                REQUEST NEW LINK
+                {t("auth.requestLink")}
               </Link>
             </div>
           )}

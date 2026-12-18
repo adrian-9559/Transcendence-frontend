@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TouchLayout } from "@/lib/game-controls";
@@ -39,6 +40,7 @@ const BTN_SMALL = "h-18 w-18 sm:h-22 sm:w-22";
 const BTN_BIG = "h-22 w-22 sm:h-26 sm:w-26";
 
 export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
+  const { t } = useLanguage();
   /* Lo que Unity cree que está pulsado. Mandar solo cambios evita
      spamear `SendMessage` a cada frame del joystick. */
   const pressedRef = useRef<Record<TouchAction, boolean>>({
@@ -74,7 +76,7 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
 
   return (
     <div
-      aria-label="Touch controls"
+      aria-label={t("game.touchControlsAria")}
       className="game-touch pointer-events-none absolute inset-x-0 bottom-20 z-[5] flex items-end justify-between px-4 pb-2 sm:bottom-24 sm:px-6"
     >
       {layout === "stick" ? (
@@ -189,6 +191,7 @@ function Stick({
 }: {
   setPressed: (action: TouchAction, pressed: boolean) => void;
 }) {
+  const { t } = useLanguage();
   const RADIUS = 44;
   const DEAD = 0.35;
   const [knob, setKnob] = useState({ x: 0, y: 0 });
@@ -215,7 +218,7 @@ function Stick({
   return (
     <div
       role="slider"
-      aria-label="Joystick de giro"
+      aria-label={t("game.joystickAria")}
       aria-valuemin={-1}
       aria-valuemax={1}
       aria-valuenow={Math.round((knob.x / RADIUS) * 10) / 10}

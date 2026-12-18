@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Rajdhani, Silkscreen, Press_Start_2P } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Script from "next/script";
 import { getSession } from "@/lib/dal";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { SettingsProvider } from "@/components/settings/settings-provider";
+import { LanguageProvider } from "@/components/i18n/language-provider";
+import { DICTIONARIES, resolveInitialLocale } from "@/lib/i18n";
 import { ChatWidget } from "@/components/layout/chat-widget";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -76,13 +78,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   // defecto.
   const session = await getSession();
   const theme = session?.user?.theme ?? null;
+  const locale = resolveInitialLocale(
+    (await cookies()).get("ll-locale")?.value,
+    (await headers()).get("accept-language"),
+  );
 
   return (
     // `data-theme` / `data-motion` los fija el script de abajo antes de hidratar,
     // así que el servidor no puede conocerlos: se silencia el aviso de
     // desajuste de atributos en <html>.
     <html
-      lang="en"
+      lang={locale}
       data-theme={theme ?? undefined}
       className={`${vector.variable} ${pixel.variable} ${pixelCase.variable} h-full antialiased`}
       suppressHydrationWarning
@@ -105,12 +111,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           href="#main-content"
           className="skip-link"
         >
-          Skip to main content
+          {DICTIONARIES[locale]["skip.main"]}
         </a>
         {/* El orden es el inverso al que se lee: los ajustes necesitan
             saber quién es para ir a preguntar al backend qué tiene
             guardado ese piloto, y la autenticación no necesita ningún
             ajuste para decir si hay sesión. */}
+        <LanguageProvider initialLocale={locale}>
         <AuthProvider>
           <SettingsProvider>
             <SiteHeader />
@@ -127,6 +134,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <ChatWidget />
           </SettingsProvider>
         </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

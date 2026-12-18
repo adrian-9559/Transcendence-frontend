@@ -22,7 +22,7 @@ export default async function MatchesPage() {
 
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
-      <ProfileSubpageTitle>MATCHES</ProfileSubpageTitle>
+      <ProfileSubpageTitle titleKey="nav.page.matches" />
       <MatchHistorySection variant="full" initial={initial} />
     </PageShell>
   );

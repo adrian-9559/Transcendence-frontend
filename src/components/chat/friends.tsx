@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, MessageSquare, UserPlus, UserX, X } from "lucide-react";
@@ -80,6 +81,7 @@ export function Friends({
   /** El botón de volver a la lista, que solo existe en pantalla estrecha. */
   back?: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const [tab, setTab] = useState<"friends" | "requests">("friends");
   const me = user?.id ?? null;
@@ -340,7 +342,7 @@ export function Friends({
             type="search"
             value={term}
             onChange={(event) => setTerm(event.target.value)}
-            placeholder="Name or email"
+            placeholder={t("friends.searchPlaceholder")}
             autoComplete="off"
             spellCheck={false}
             maxLength={MAX_CHARS}
@@ -352,9 +354,9 @@ export function Friends({
         {showingSearch ? (
           <div aria-live="polite">
             {query.length < MIN_CHARS && <Note>TYPE AT LEAST {MIN_CHARS} CHARACTERS</Note>}
-            {searching && <Note>SEARCHING…</Note>}
+            {searching && <Note>{t("friends.searching")}</Note>}
             {!searching && result?.status === "missing" && (
-              <Note alert>THE BACKEND HAS NO SEARCH ROUTE YET</Note>
+              <Note alert>{t("friends.noRoute")}</Note>
             )}
             {!searching && result?.status === "failed" && (
               <p
@@ -372,7 +374,7 @@ export function Friends({
               </p>
             )}
             {!searching && result?.status === "ok" && listed.length === 0 && (
-              <Note>NOBODY WITH THAT NAME</Note>
+              <Note>{t("chat.nobodyName")}</Note>
             )}
             {!searching && listed.length > 0 && (
               <ul className="mt-2 divide-y divide-vector-line">
@@ -409,7 +411,7 @@ export function Friends({
           </ul>
         ) : tab === "friends" ? (
           circle.friends.length === 0 ? (
-            <Empty>Search for a pilot above. The chat opens once they accept.</Empty>
+            <Empty>{t("friends.searchHint")}</Empty>
           ) : (
             <ul className="mt-2 divide-y divide-vector-line">
               {circle.friends.map((pilot) => (
@@ -424,7 +426,7 @@ export function Friends({
             </ul>
           )
         ) : requests === 0 ? (
-          <Empty>No requests right now.</Empty>
+          <Empty>{t("friends.noRequests")}</Empty>
         ) : (
           /* Recibidas y enviadas en la misma lista: las que piden algo
              de ti van primero, y cada fila ya dice cuál es cuál. */
@@ -560,6 +562,7 @@ function ResultRow({
   onCancel?: () => void;
   onRemove?: () => void;
 }) {
+  const { t } = useLanguage();
   /* La presencia se pregunta AHORA, con la lista entera de quien tiene
      el chat abierto, y no se guarda de antes: esta fila se pinta una vez
      y se queda pintada, y si el veredicto viniera ya calculado del
@@ -622,7 +625,7 @@ function ResultRow({
               className={`${primaryButton} ${iconOnPhone}`}
             >
               <Check size={15} strokeWidth={2.5} aria-hidden />
-              <span className="max-sm:hidden">ACCEPT</span>
+              <span className="max-sm:hidden">{t("friends.accept")}</span>
             </button>
             <button
               type="button"
@@ -645,7 +648,7 @@ function ResultRow({
             className={`${quietButton} ${iconOnPhone}`}
           >
             <X size={15} strokeWidth={2} aria-hidden className="sm:hidden" />
-            <span className="max-sm:hidden">CANCEL</span>
+            <span className="max-sm:hidden">{t("race.cancel")}</span>
           </button>
         )}
 

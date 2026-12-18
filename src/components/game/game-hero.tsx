@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { leaderboard } from "@/data/leaderboard";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Stars } from "@/components/layout/vector-scene";
 
 /* ══ game hero: el mueble ═════════════════════════════════════
@@ -24,6 +25,7 @@ export function GameHero() {
   /* Con sesión, PLAY va directo al selector; sin ella, primero por
      /signin, que a la vuelta deja en /game. */
   const { isSignedIn } = useAuth();
+  const { t } = useLanguage();
   return (
     <section
       aria-label="Lunar Lander — Vector Edition"
@@ -47,17 +49,17 @@ export function GameHero() {
           {/* la tira de arriba de toda recreativa: tú, el récord y el
               crédito. Sin sesión parpadea INSERT COIN en su sitio. */}
           <div
-            aria-label={`High score ${HI_SCORE.toLocaleString("en-US")}`}
+            aria-label={t("home.hiscore", { score: HI_SCORE.toLocaleString("en-US") })}
             className="flex w-full items-baseline justify-between gap-4 border-b border-vector-line pb-3"
           >
             <p className="hud text-vector-dim">1UP</p>
             <p className="hud text-vector">
-              HI-SCORE {HI_SCORE.toLocaleString("en-US")}
+              {t("home.hiscore", { score: HI_SCORE.toLocaleString("en-US") })}
             </p>
             {isSignedIn ? (
-              <p className="hud text-vector-dim">CREDIT 01</p>
+              <p className="hud text-vector-dim">{t("home.credit")}</p>
             ) : (
-              <p className="hud blink text-vector-dim">INSERT COIN</p>
+              <p className="hud blink text-vector-dim">{t("home.insertCoin")}</p>
             )}
           </div>
 
@@ -73,12 +75,12 @@ export function GameHero() {
           </div>
 
           {/* la botonera: PLAY grande en medio, como el de una recreativa. */}
-          <nav aria-label="Main" className="mt-10 flex items-center justify-center">
+          <nav aria-label={t("home.main")} className="mt-10 flex items-center justify-center">
             <Link
               href={isSignedIn ? "/game" : "/signin?from=play"}
               className="cab-btn cab-btn-big hud"
             >
-              PLAY
+              {t("home.play")}
             </Link>
           </nav>
         </div>

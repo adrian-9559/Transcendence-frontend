@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut, Trash2, UserX } from "lucide-react";
@@ -62,6 +63,7 @@ export function GroupPanel({
       quitarlo de la lista y dejar de tenerlo abierto. */
   onGone: () => void;
 }) {
+  const { t } = useLanguage();
   const [group, setGroup] = useState<Group | null>(null);
   const [friends, setFriends] = useState<Pilot[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -132,7 +134,7 @@ export function GroupPanel({
   if (!group) {
     return (
       <Sheet title="GROUP" onClose={onClose}>
-        <p className="hud text-vector-mid">LOADING…</p>
+        <p className="hud text-vector-mid">{t("chat.loading")}</p>
       </Sheet>
     );
   }
@@ -226,7 +228,7 @@ export function GroupPanel({
         </p>
       ) : candidates.length > 0 ? (
         <div className="mt-4">
-          <p className="hud mb-2 text-[0.625rem] text-vector-mid">ADD MEMBER</p>
+          <p className="hud mb-2 text-[0.625rem] text-vector-mid">{t("chat.addMember")}</p>
           <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
             {candidates.map((pilot) => {
               const key = `add:${groupId}:${pilot.id}`;

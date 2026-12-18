@@ -16,9 +16,10 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_PATTERN,
   PASSWORD_RULES,
-  passwordHint,
   satisfiesRule,
 } from "@/lib/password";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 
 /**
  * El formulario de entrada y de alta, en la misma pantalla.
@@ -145,6 +146,7 @@ function RevealToggle({
   /** El input de confirmación queda `disabled` al entrar, y su botón también. */
   disabled?: boolean;
 }) {
+  const { t } = useLanguage();
   const Icon: LucideIcon = shown ? EyeOff : Eye;
 
   return (
@@ -159,16 +161,17 @@ function RevealToggle({
          tooltip es lo único que se lee al llegar con el ratón. */
       aria-pressed={shown}
       aria-controls={inputId}
-      title={shown ? "Hide password" : "Show password"}
+      title={shown ? t("auth.hidePassword") : t("auth.showPassword")}
       className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center text-vector-dim transition-colors hover:text-neon focus-visible:text-neon"
     >
       <Icon size={18} strokeWidth={2} aria-hidden />
-      <span className="sr-only">{shown ? "Hide password" : "Show password"}</span>
+      <span className="sr-only">{shown ? t("auth.hidePassword") : t("auth.showPassword")}</span>
     </button>
   );
 }
 
 export function SignInForm({ next }: { next: string }) {
+  const { t } = useLanguage();
   const [step, setStep] = useState<Step>("identify");
   const register = step === "register";
   const identifying = step === "identify";
@@ -297,7 +300,7 @@ export function SignInForm({ next }: { next: string }) {
 
       <label className="mt-5 block space-y-2">
         <span className="hud text-vector-dim !text-[0.7rem]">
-          {register ? "EMAIL" : "USER OR EMAIL"}
+          {register ? t("auth.email") : t("auth.userOrEmail")}
         </span>
         <input
           ref={identifierRef}
@@ -328,7 +331,7 @@ export function SignInForm({ next }: { next: string }) {
       <Slide open={register}>
         {/* El backend guarda este campo como `name`. */}
         <label className="mt-5 block space-y-2">
-          <span className="hud text-vector-dim !text-[0.7rem]">USERNAME</span>
+          <span className="hud text-vector-dim !text-[0.7rem]">{t("auth.username")}</span>
           <input
             name="name"
             type="text"
@@ -348,7 +351,7 @@ export function SignInForm({ next }: { next: string }) {
           usuario a la contraseña y no se pare antes en el enlace. */}
       <div className="mt-5 grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-2">
         <label htmlFor="password" className="hud block text-vector-dim !text-[0.7rem]">
-          PASSWORD
+          {t("auth.password")}
         </label>
         {/* El `relative` y el `pr-11` son para el ojito: el input se
             estira, el botón va encima con `absolute`, y el padding extra
@@ -400,7 +403,7 @@ export function SignInForm({ next }: { next: string }) {
             href="/forgot-password"
             className={`${linkClass} col-start-2 row-start-1 !text-[0.7rem]`}
           >
-            FORGOT?
+            {t("auth.forgot")}
           </Link>
         )}
 
@@ -409,7 +412,7 @@ export function SignInForm({ next }: { next: string }) {
             {invalidPasswordRules.map((rule) => (
               <li key={rule.id} className="flex items-center gap-2 text-[0.6875rem] uppercase tracking-[0.18em] text-alert-soft">
                 <span aria-hidden className="inline-block h-1 w-1 shrink-0 bg-current" />
-                {passwordHint(rule)}
+                {t(`auth.pw.${rule.id}` as DictKey)}
               </li>
             ))}
           </ul>
@@ -420,7 +423,7 @@ export function SignInForm({ next }: { next: string }) {
       <Slide open={register}>
         <div className="mt-5 space-y-2">
           <label htmlFor="confirmPassword" className="hud block text-vector-dim !text-[0.7rem]">
-            CONFIRM PASSWORD
+            {t("auth.confirmPassword")}
           </label>
           <div className="relative">
             <input
@@ -478,16 +481,16 @@ export function SignInForm({ next }: { next: string }) {
         className={`${primaryClass} mt-6`}
       >
         {checking
-          ? "CHECKING…"
+          ? t("auth.checking")
           : pending
             ? register
-              ? "CREATING ACCOUNT…"
-              : "SIGNING IN…"
+              ? t("auth.creating")
+              : t("auth.signingIn")
             : identifying
-              ? "CONTINUE"
+              ? t("auth.continue")
               : register
-                ? "CREATE ACCOUNT"
-                : "SIGN IN"}
+                ? t("auth.createAccount")
+                : t("auth.signIn")}
       </button>
 
       {/* Volver al correo: en el alta es la única salida, porque Google
@@ -500,7 +503,7 @@ export function SignInForm({ next }: { next: string }) {
           className={`${linkClass} mt-5 inline-flex items-center gap-2 !text-[0.7rem]`}
         >
           <ArrowLeft size={14} strokeWidth={2} aria-hidden />
-          {register ? "USE ANOTHER METHOD" : "NOT YOU?"}
+          {register ? t("auth.useAnother") : t("auth.notYou")}
         </button>
       </Slide>
       </form>
@@ -511,7 +514,7 @@ export function SignInForm({ next }: { next: string }) {
       <Slide open={!register}>
         <div className="mt-6 flex items-center gap-3">
           <span className="h-px flex-1 bg-vector-line" />
-          <span className="hud text-vector-dim !text-[0.7rem]">OR</span>
+          <span className="hud text-vector-dim !text-[0.7rem]">{t("auth.or")}</span>
           <span className="h-px flex-1 bg-vector-line" />
         </div>
 
@@ -521,7 +524,7 @@ export function SignInForm({ next }: { next: string }) {
           href="/game"
           className="hud mt-3 block w-full border border-vector-line py-3 text-center text-vector transition-colors hover:border-neon hover:text-neon"
         >
-          PLAY AS GUEST
+          {t("auth.playGuest")}
         </Link>
       </Slide>
     </div>

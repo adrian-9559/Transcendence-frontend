@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { DICTIONARIES, type DictKey } from "@/lib/i18n";
 import { PilotMark } from "@/components/profile/pilot-mark";
 import {
   connectRacePresence,
@@ -33,19 +35,17 @@ import {
    es cuadrada en móvil vertical (`game-immersive.css`), así que el
    contenido va centrado, apilado y con `overflow-y-auto` de red. */
 
-/** Errores que este cliente conoce de sobra (el 401 del token). */
-const ERROR_TEXT: Record<string, string> = {
-  UNAUTHORIZED: "SIN SESIÓN — ENTRA PARA JUGAR",
-  unauthorized: "SIN SESIÓN — ENTRA PARA JUGAR",
-  "rival-left": "EL RIVAL HA SALIDO DE LA SALA",
-  "already-in-room": "YA ESTÁS EN UNA SALA O EN COLA",
-  "invalid-code": "CÓDIGO NO VÁLIDO (6 CARACTERES)",
-  "room-not-found": "NO EXISTE ESA SALA",
-  "room-full": "ESA SALA YA ESTÁ LLENA",
-  "not-in-room": "LA SALA YA NO EXISTE — VUELVE AL MENÚ",
-  "bad-frame": "MENSAJE NO VÁLIDO",
-  "server-error": "ERROR DEL SERVIDOR — INTÉNTALO DE NUEVO",
-};
+/* Texto de error por código del servidor (vía diccionario i18n). */
+function errorText(
+  t: (key: DictKey) => string,
+  locale: string,
+  error: string,
+): string {
+  const key = `race.error.${error}` as DictKey;
+  return key in DICTIONARIES[locale as keyof typeof DICTIONARIES]
+    ? t(key)
+    : `ERROR — ${error}`;
+}
 
 const PRIMARY =
   "hud w-full cursor-pointer border-2 border-neon bg-neon px-4 py-4 text-base font-semibold tracking-widest text-void transition-colors hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-50";
@@ -57,6 +57,7 @@ const QUIET =
   "hud w-full cursor-pointer border border-vector-line py-2.5 text-[0.75rem] tracking-widest text-vector-dim transition-colors hover:border-neon hover:text-neon";
 
 export function RaceMenu() {
+  const { t, locale } = useLanguage();
   const race = useRace();
   const { user, status: authStatus } = useAuth();
 
@@ -95,14 +96,14 @@ export function RaceMenu() {
     race.phase === "queueing";
 
   const status = race.connecting
-    ? "CONECTANDO…"
+    ? t("race.connecting")
     : race.phase === "creating"
-      ? "CREANDO SALA…"
+      ? t("race.creating")
       : race.phase === "joining"
         ? race.spectating
-          ? "ESPECTANDO…"
-          : "UNIÉNDOSE…"
-        : "BUSCANDO RIVAL…";
+          ? t("race.spectatingStatus")
+          : t("race.joining")
+        : t("race.searching");
 
   const cancel = () => {
     leaveRace();
@@ -128,10 +129,10 @@ export function RaceMenu() {
     <div className="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-4 overflow-y-auto bg-void px-4 py-5 text-center">
       <div className="space-y-1">
         <p className="hud text-[0.55rem] tracking-widest text-vector-dim">
-          2 PILOTS · SAME SURFACE
+          {t("game.twoPilots")}
         </p>
         <h2 className="hud glow-text text-lg text-vector sm:text-2xl">
-          MULTIPLAYER RACE
+          {t("game.selectTitle")}
         </h2>
       </div>
 
@@ -140,7 +141,7 @@ export function RaceMenu() {
           role="alert"
           className="hud text-[0.65rem] leading-relaxed tracking-widest text-[#ff3b52]"
         >
-          {ERROR_TEXT[race.error] ?? `ERROR — ${race.error}`}
+          {errorText(t, locale, race.error)}
         </p>
       )}
 
@@ -152,7 +153,7 @@ export function RaceMenu() {
         <div className="flex w-full max-w-sm flex-col gap-3">
           <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <PlayerCard
-              label={race.spectating ? "PILOTO 1" : "TÚ"}
+              label={race.spectating ? t("race.pilot1") : t("nav.you")}
               name={
                 race.spectating
                   ? (race.opponent?.name ?? "—")
@@ -168,7 +169,7 @@ export function RaceMenu() {
             />
             {!race.spectating && race.opponent ? (
               <PlayerCard
-                label="RIVAL"
+                label={t("race.rival")}
                 name={race.opponent.name}
                 avatar={race.opponent.avatar}
                 avatarUrl={race.opponent.avatarUrl}
@@ -176,10 +177,10 @@ export function RaceMenu() {
             ) : (
               <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-vector-line px-2 py-3">
                 <p className="hud text-[0.55rem] tracking-widest text-vector-dim">
-                  {race.spectating ? "PILOTO 2" : "RIVAL"}
+                  {race.spectating ? t("race.pilot2") : t("race.rival")}
                 </p>
                 <p className="hud blink text-[0.7rem] tracking-widest text-vector-mid">
-                  ESPERANDO…
+                  {t("race.waiting")}
                 </p>
               </div>
             )}
@@ -188,7 +189,7 @@ export function RaceMenu() {
           {race.code && (
             <div className="border border-neon/50 bg-void/60 px-3 py-2.5">
               <p className="hud text-[0.55rem] tracking-widest text-vector-mid">
-                CÓDIGO DE SALA
+                {t("race.codeLabel")}
               </p>
               <div className="mt-1.5 flex items-center justify-center gap-3">
                 <span className="hud glow-text text-xl tracking-[0.35em] text-neon sm:text-2xl">
@@ -199,7 +200,7 @@ export function RaceMenu() {
                   onClick={copy}
                   className="hud-chip min-w-[4.5rem] cursor-pointer border border-vector-line px-2 py-1.5 text-[0.6rem] transition-colors hover:border-neon hover:text-neon"
                 >
-                  {copied ? "COPIADO ✓" : "COPIAR"}
+                  {copied ? t("race.copied") : t("race.copy")}
                 </button>
               </div>
             </div>
@@ -210,14 +211,14 @@ export function RaceMenu() {
             className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid"
           >
             {race.spectating
-              ? "ESPECTANDO EL LOBBY…"
+              ? t("race.spectatingLobby")
               : race.opponent
-                ? "PREPARADOS…"
-                : "COMPARTÍE EL CÓDIGO PARA EMPEZAR"}
+                ? t("race.ready")
+                : t("race.shareCode")}
           </p>
 
           <button type="button" onClick={cancel} className={QUIET}>
-            CANCELAR
+            {t("race.cancel")}
           </button>
         </div>
       ) : inEntry ? (
@@ -236,11 +237,11 @@ export function RaceMenu() {
           </div>
           <p className="hud max-w-[30ch] text-[0.6rem] leading-relaxed tracking-widest text-vector-mid">
             {race.phase === "queueing"
-              ? "EL TERRENO SE SORTEA AL EMPAREJAR"
-              : "ABRIENDO CANAL CON EL SERVIDOR"}
+              ? t("race.terrainNote")
+              : t("race.channelNote")}
           </p>
           <button type="button" onClick={cancel} className={QUIET}>
-            CANCELAR
+            {t("race.cancel")}
           </button>
         </div>
       ) : view === "root" ? (
@@ -252,7 +253,7 @@ export function RaceMenu() {
                 htmlFor="race-guest-name"
                 className="hud text-[0.6rem] tracking-widest text-vector-mid"
               >
-                TU NOMBRE DE PILOTO (SIN CUENTA)
+                {t("race.guestName")}
               </label>
               <input
                 id="race-guest-name"
@@ -276,7 +277,7 @@ export function RaceMenu() {
             onClick={() => setView("friends")}
             className={PRIMARY}
           >
-            CON AMIGOS
+            {t("race.friends")}
           </button>
           <button
             type="button"
@@ -287,17 +288,20 @@ export function RaceMenu() {
             }}
             className={SECONDARY}
           >
-            ALEATORIO
+            {t("race.random")}
           </button>
           <p className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid">
             {race.queueOnline < 1
-              ? "SIN PILOTOS EN LÍNEA — NO SE PUEDE BUSCAR PARTIDA"
+              ? t("race.noPilots")
               : race.queueOnline < 2
-                ? "SOLO TÚ EN LÍNEA — ESPERARÁS EN COLA HASTA QUE ENTRE UN RIVAL"
-                : `${race.queueOnline} EN LÍNEA · ${race.queueWaiting} EN COLA`}
+                ? t("race.onlyYou")
+                : t("race.presence", {
+                    online: race.queueOnline,
+                    waiting: race.queueWaiting,
+                  })}
           </p>
           <p className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid">
-            SAME TERRAIN · LAND CLEAN TO SCORE · ONE CRASH ENDS IT
+            {t("race.tagline")}
           </p>
         </div>
       ) : (
@@ -308,13 +312,13 @@ export function RaceMenu() {
             onClick={() => createRace()}
             className={PRIMARY}
           >
-            CREAR SALA
+            {t("race.createRoom")}
           </button>
 
           <div className="flex items-center gap-3">
             <span aria-hidden className="h-px flex-1 bg-vector-line" />
             <span className="hud text-[0.6rem] tracking-widest text-vector-dim">
-              O
+              {t("race.or")}
             </span>
             <span aria-hidden className="h-px flex-1 bg-vector-line" />
           </div>
@@ -330,7 +334,7 @@ export function RaceMenu() {
               htmlFor="race-code"
               className="hud text-[0.6rem] tracking-widest text-vector-mid"
             >
-              CÓDIGO DE SALA
+              {t("race.codeLabel")}
             </label>
             <input
               id="race-code"
@@ -355,7 +359,7 @@ export function RaceMenu() {
               disabled={joinCode.length < 6}
               className={SECONDARY}
             >
-              UNIRSE
+              {t("race.join")}
             </button>
             <button
               type="button"
@@ -363,7 +367,7 @@ export function RaceMenu() {
               onClick={() => spectateRace(joinCode)}
               className={SECONDARY}
             >
-              VER COMO ESPECTADOR
+              {t("race.spectate")}
             </button>
           </form>
 
@@ -372,7 +376,7 @@ export function RaceMenu() {
             onClick={() => setView("root")}
             className={QUIET}
           >
-            VOLVER
+            {t("game.back")}
           </button>
         </div>
       )}

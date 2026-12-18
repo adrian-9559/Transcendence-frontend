@@ -10,6 +10,7 @@ import { useSettings } from "@/components/settings/settings-provider";
 import type { SessionUser } from "@/lib/session-keys";
 import { isValidEmail } from "@/lib/input-validation";
 import { themes, type ThemeId } from "@/data/themes";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 
 /** El nombre recortado, o el motivo por el que no vale. Misma regla que
@@ -105,6 +106,7 @@ export function ProfileEditor({
   user: SessionUser;
   forceEditing?: boolean;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const {
     eyeShape,
@@ -347,10 +349,10 @@ export function ProfileEditor({
                 />
               </div>
               <div className="space-y-2">
-                <p className="hud hud-label">COLOR</p>
+                <p className="hud hud-label">{t("profile.color")}</p>
                 <div
                   role="radiogroup"
-                  aria-label="Avatar color"
+                  aria-label={t("profile.avatarColorAria")}
                   className="avatar-color-grid"
                 >
                   {themes.map((option) => (
@@ -378,8 +380,8 @@ export function ProfileEditor({
           ) : (
             <>
               <div>
-                <p className="hud text-vector">ACCOUNT NAME</p>
-                <p className="mt-1 text-sm text-vector-dim">This is how other pilots see you.</p>
+                <p className="hud text-vector">{t("profile.accountName")}</p>
+                <p className="mt-1 text-sm text-vector-dim">{t("profile.accountNameHint")}</p>
               </div>
               <label htmlFor="profile-name" className="sr-only">
                 Username
@@ -393,9 +395,9 @@ export function ProfileEditor({
                 onChange={(event) => setName(event.target.value)}
                 className="pixel-case w-full border border-vector-line bg-void px-3 py-3 text-lg tracking-[0.08em] text-vector placeholder:text-vector-off focus:border-neon/60 focus:outline-none"
               />
-              <p className="hud text-vector-mid">UP TO 50 CHARACTERS</p>
+              <p className="hud text-vector-mid">{t("profile.upTo50")}</p>
               <label htmlFor="profile-email" className="hud text-vector">
-                EMAIL ADDRESS
+                {t("auth.emailAddress")}
               </label>
               <input
                 id="profile-email"
@@ -407,7 +409,7 @@ export function ProfileEditor({
                 className="pixel-case w-full border border-vector-line bg-void px-3 py-3 text-lg tracking-[0.08em] text-vector placeholder:text-vector-off focus:border-neon/60 focus:outline-none"
               />
               <p className="text-sm leading-relaxed text-vector-dim">
-                A confirmation email may be required.
+                {t("profile.emailHint")}
               </p>
             </>
           )}
@@ -422,7 +424,11 @@ export function ProfileEditor({
             disabled={saving}
             className={`${secondaryButton} w-full text-center disabled:cursor-wait disabled:opacity-50 sm:w-auto`}
           >
-            {saving ? "SAVING" : hasUnsavedChanges ? "SAVE CHANGES" : "SAVED"}
+            {saving
+              ? t("profile.saving")
+              : hasUnsavedChanges
+                ? t("profile.saveChanges")
+                : t("profile.saved")}
           </button>
           <button
             type="button"
@@ -438,7 +444,7 @@ export function ProfileEditor({
             }}
             className={`${secondaryButton} w-full text-center sm:w-auto`}
           >
-            CANCEL
+            {t("race.cancel")}
           </button>
         </div>
       </div>
@@ -451,7 +457,7 @@ export function ProfileEditor({
       {!forceEditing && (
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => setEditing(false)} className={secondaryButton}>
-            DONE
+            {t("profile.done")}
           </button>
         </div>
       )}

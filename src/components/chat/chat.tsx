@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -87,6 +88,7 @@ const STATUS_LABEL: Record<SocketStatus, string> = {
 };
 
 export function Chat() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const me = user?.id ?? null;
 
@@ -592,12 +594,12 @@ export function Chat() {
           <span className="flex size-[34px] shrink-0 items-center justify-center border border-vector-line text-vector-dim">
             <Users size={16} strokeWidth={2} aria-hidden />
           </span>
-          <span className="pixel-case min-w-0 flex-1 text-vector">FRIENDS</span>
+          <span className="pixel-case min-w-0 flex-1 text-vector">{t("chat.friends")}</span>
           <ChevronRight size={16} strokeWidth={2} aria-hidden className="shrink-0 text-vector-dim" />
         </button>
 
         <div className="flex items-center justify-between py-1.5 pr-2 pl-4">
-          <h2 className="hud text-[0.625rem] text-vector-mid">MESSAGES</h2>
+          <h2 className="hud text-[0.625rem] text-vector-mid">{t("chat.messages")}</h2>
           <button
             type="button"
             onClick={() => setCreating(true)}
@@ -630,7 +632,7 @@ export function Chat() {
           ) : conversations.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
-              <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
+              <p className="hud text-vector-dim">{t("chat.noConversations")}</p>
               <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
                 Add a friend in Friends, then start a chat with +.
               </p>
@@ -806,7 +808,7 @@ export function Chat() {
                     `${open.members.length} ${open.members.length === 1 ? "PILOT" : "PILOTS"}`
                   ) : (
                     <>
-                      {openPresence === "online" && <span className="glow-text">ONLINE</span>}
+                      {openPresence === "online" && <span className="glow-text">{t("chat.online")}</span>}
                       {openPresence === "recently" && "LAST SEEN RECENTLY"}
                       {openPresence === "offline" && "OFFLINE"}
                     </>
@@ -843,7 +845,7 @@ export function Chat() {
               aria-busy={loading}
             >
               {loading && messages === null ? (
-                <p className="hud py-6 text-center text-vector-mid">LOADING…</p>
+                <p className="hud py-6 text-center text-vector-mid">{t("chat.loading")}</p>
               ) : messages !== null && messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 py-10 text-center">
                   <ConversationMark conversation={open} size={52} />
@@ -859,7 +861,7 @@ export function Chat() {
                       le enseñan. */}
                   {isGroup && blind.has(open.id) ? (
                     <>
-                      <p className="hud text-vector-dim">THE CHANNEL IS QUIET SO FAR</p>
+                      <p className="hud text-vector-dim">{t("chat.quiet")}</p>
                       <p className="pixel-case max-w-md font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
                         The backend has no group history yet, so only what arrives while you
                         are here can be shown. Everything said before this moment is still
@@ -1005,7 +1007,7 @@ export function Chat() {
                       send();
                     }
                   }}
-                  placeholder="Message"
+                  placeholder={t("chat.messagePlaceholder")}
                   aria-describedby={nearing ? "chat-draft-count" : undefined}
                   className={`${composerClass} block max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
                 />
@@ -1045,7 +1047,7 @@ export function Chat() {
              una cuenta nueva— y no para rellenar un hueco. */
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <MessageSquare size={30} className="text-vector-off" aria-hidden />
-            <p className="hud text-vector-dim">NO CONVERSATION OPEN</p>
+            <p className="hud text-vector-dim">{t("chat.noConversationOpen")}</p>
             {/* En el móvil este panel tapa la lista, así que necesita su
                 propia vuelta: si la conversación desaparece estando
                 abierta —otro borra el grupo, te echan—, sin esto no

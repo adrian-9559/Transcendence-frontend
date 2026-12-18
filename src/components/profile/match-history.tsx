@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ask } from "@/lib/bridge";
 import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
 import type { MatchHistory, MatchOutcome } from "@/lib/matches";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 
 /**
  * MATCHES — el historial de partidas del piloto.
@@ -26,10 +28,10 @@ import type { MatchHistory, MatchOutcome } from "@/lib/matches";
 
 const SIZE = MATCH_PAGE_SIZE;
 
-const OUTCOME_LABEL: Record<MatchOutcome, string> = {
-  landed: "LANDED",
-  hard: "HARD",
-  crash: "CRASH",
+const OUTCOME_LABEL: Record<MatchOutcome, DictKey> = {
+  landed: "profile.outcome.landed",
+  hard: "profile.outcome.hard",
+  crash: "profile.outcome.crash",
 };
 
 const points = (value: number) => Math.round(value).toLocaleString("en-US");
@@ -67,6 +69,7 @@ export function MatchHistorySection({
   /** La primera página, si el servidor ya la ha leído. */
   initial?: MatchHistory | null;
 }) {
+  const { t } = useLanguage();
   const size = SIZE[variant];
   const [page, setPage] = useState(0);
   const [state, setState] = useState<State>(
@@ -135,9 +138,9 @@ export function MatchHistorySection({
                     : "text-vector"
               }`}
             >
-              <span>{entry.outcome ? OUTCOME_LABEL[entry.outcome] : "—"}</span>
+              <span>{entry.outcome ? t(OUTCOME_LABEL[entry.outcome]) : "—"}</span>
               {isBest ? (
-                <span className="hud-chip border border-neon/60 px-1.5 py-0.5 text-neon">BEST</span>
+                <span className="hud-chip border border-neon/60 px-1.5 py-0.5 text-neon">{t("profile.best")}</span>
               ) : null}
             </span>
             <span className="hud-chip order-4 text-right text-vector-mid sm:order-none">
@@ -159,7 +162,7 @@ export function MatchHistorySection({
       </p>
     ) : !history && state.status === "error" ? (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="hud text-alert">YOUR MATCHES ARE NOT AVAILABLE RIGHT NOW</p>
+        <p className="hud text-alert">{t("profile.matchesUnavailable")}</p>
         <button
           type="button"
           onClick={() => void load(page)}
@@ -169,21 +172,21 @@ export function MatchHistorySection({
         </button>
       </div>
     ) : history && history.total === 0 ? (
-      <p className="hud text-vector-mid">NO MATCHES YET — PLAY ONE AND IT SHOWS UP HERE</p>
+      <p className="hud text-vector-mid">{t("profile.noMatches")}</p>
     ) : null;
 
   const pageError =
     history && state.status === "error" ? (
-      <p className="hud mt-3 text-alert">COULD NOT LOAD THAT PAGE — TRY AGAIN</p>
+      <p className="hud mt-3 text-alert">{t("profile.loadPageError")}</p>
     ) : null;
 
   if (variant === "full") {
     /* La barra de contadores es la misma de `/achievements`
        (`achievement-list.tsx`), con sus clases. */
     const stats = [
-      { label: "HIGH SCORE", value: history ? points(best ?? 0) : "—" },
-      { label: "PLAYED", value: history ? String(history.total).padStart(2, "0") : "—" },
-      { label: "LANDED", value: history ? String(history.landed).padStart(2, "0") : "—" },
+      { label: t("profile.statHighScore"), value: history ? points(best ?? 0) : "—" },
+      { label: t("profile.statPlayed"), value: history ? String(history.total).padStart(2, "0") : "—" },
+      { label: t("profile.statLanded"), value: history ? String(history.landed).padStart(2, "0") : "—" },
     ];
     return (
       <div aria-busy={state.status === "loading"}>
@@ -204,7 +207,7 @@ export function MatchHistorySection({
             {list}
             {pages > 1 ? (
               <nav
-                aria-label="Match history pages"
+                aria-label={t("profile.pagesAria")}
                 className="mt-4 flex items-center justify-between gap-3"
               >
                 <button
@@ -213,10 +216,10 @@ export function MatchHistorySection({
                   disabled={page === 0 || state.status === "loading"}
                   className={BUTTON}
                 >
-                  ← PREV
+                  {t("leaderboard.prev")}
                 </button>
                 <span className="hud text-vector-mid tabular-nums" aria-live="polite">
-                  PAGE {page + 1} / {pages}
+                  {t("leaderboard.pageOf", { p: page + 1, n: pages })}
                 </span>
                 <button
                   type="button"
@@ -224,7 +227,7 @@ export function MatchHistorySection({
                   disabled={page >= pages - 1 || state.status === "loading"}
                   className={BUTTON}
                 >
-                  NEXT →
+                  {t("leaderboard.next")}
                 </button>
               </nav>
             ) : null}
@@ -238,17 +241,17 @@ export function MatchHistorySection({
   return (
     <section id="matches" className="mt-4 scroll-mt-24 wire p-5 sm:p-6" aria-busy={state.status === "loading"}>
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line pb-3">
-        <h2 className="hud text-vector">MATCHES</h2>
+        <h2 className="hud text-vector">{t("nav.page.matches")}</h2>
         <div className="flex flex-wrap items-center gap-3">
           {history && history.total > 0 ? (
-            <span className="hud text-vector-mid">{history.total} PLAYED</span>
+            <span className="hud text-vector-mid">{t("profile.played", { n: history.total })}</span>
           ) : null}
           {history && history.total > size ? (
             <Link
               href="/matches"
               className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
             >
-              VIEW ALL
+              {t("profile.viewAll")}
             </Link>
           ) : null}
         </div>
@@ -257,12 +260,12 @@ export function MatchHistorySection({
       {fallback ?? (
         <>
           <div className="mb-5">
-            <p className="hud-chip text-vector-mid">HIGH SCORE</p>
+            <p className="hud-chip text-vector-mid">{t("profile.statHighScore")}</p>
             <p className="mt-1 flex items-baseline gap-3">
               <span className="hud glow-text !text-[1.5rem] tabular-nums text-vector sm:!text-[1.85rem]">
                 {points(best ?? 0)}
               </span>
-              <span className="hud-chip text-vector-mid">PTS</span>
+              <span className="hud-chip text-vector-mid">{t("game.resultPoints")}</span>
             </p>
           </div>
           {list}

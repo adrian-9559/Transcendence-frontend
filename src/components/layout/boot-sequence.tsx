@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Lander } from "./vector-scene";
 
 /* ── secuencia de arranque ────────────────────────────────────
@@ -28,6 +29,7 @@ const DURATION = 1600;
 const FADE = 480;
 
 export function BootSequence({ onDone }: { onDone: () => void }) {
+  const { t } = useLanguage();
   const [progress, setProgress] = useState(0);
   const [leaving, setLeaving] = useState(false);
 
@@ -61,7 +63,7 @@ export function BootSequence({ onDone }: { onDone: () => void }) {
   return (
     <div
       role="status"
-      aria-label="Loading Lunar Lander"
+      aria-label={t("game.loadingShip")}
       className={`fixed inset-0 z-[60] flex items-center justify-center bg-void ${leaving ? "boot-leaving" : ""}`}
     >
       <div className="flex w-full max-w-xs flex-col items-center px-6 text-center">

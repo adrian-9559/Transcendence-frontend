@@ -3,6 +3,7 @@ import { AchievementList } from "@/components/achievements/achievement-list";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
 import { PageShell } from "@/components/layout/page-shell";
+import { serverLocale, serverT } from "@/lib/i18n-server";
 import { ProfileSubpageTitle } from "@/components/profile/profile-subpage-title";
 
 export const metadata = {
@@ -18,6 +19,7 @@ export default async function AchievementsPage({
   const params = await searchParams;
   const userIdParam = params.userId;
   const userId = typeof userIdParam === "string" ? userIdParam : undefined;
+  const t = serverT(await serverLocale());
   const progress = await getAchievements(userId);
   const source =
     progress.status === "ok"
@@ -32,10 +34,12 @@ export default async function AchievementsPage({
 
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
-      <ProfileSubpageTitle>ACHIEVEMENTS</ProfileSubpageTitle>
+      <ProfileSubpageTitle titleKey="nav.page.achievements" />
       {progress.status === "ok" && progress.pilot && (
         <p className="hud mb-6 break-words text-xs leading-relaxed tracking-widest text-vector-mid">
-          LOGROS DE {(progress.pilot.name ?? "UN PILOTO").toUpperCase()}
+          {t("ach.ofPilot", {
+            name: (progress.pilot.name ?? t("ach.pilotFallback")).toUpperCase(),
+          })}
         </p>
       )}
       {progress.status !== "ok" && (
@@ -47,10 +51,10 @@ export default async function AchievementsPage({
           }`}
         >
           {progress.status === "missing"
-            ? "THE BACKEND HAS NO ACHIEVEMENTS ROUTE YET — EVERY TIER READS ZERO UNTIL IT LANDS (docs/LOGROS.md)"
+            ? t("ach.backendMissing")
             : progress.status === "no-catalog"
-              ? "THE ROUTE ANSWERED WITHOUT A CATALOG — SHOWING THE LOCAL COPY (docs/LOGROS.md §4)"
-              : `THE ACHIEVEMENTS ROUTE IS NOT ANSWERING (${progress.detail}) — SHOWING NO PROGRESS FOR NOW`}
+              ? t("ach.noCatalog")
+              : t("ach.notAnswering", { detail: progress.detail })}
         </p>
       )}
 

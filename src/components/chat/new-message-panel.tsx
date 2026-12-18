@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 import { useEffect, useState } from "react";
 import { Check, MessageSquare, Search, Users } from "lucide-react";
@@ -46,6 +47,7 @@ export function NewMessagePanel({
    */
   onOpen: (id: string, isNew: boolean) => void;
 }) {
+  const { t } = useLanguage();
   /* `null` mientras no hay respuesta: una lista vacía es «no tienes
      amigos» y esto es «todavía no lo sé». */
   const [friends, setFriends] = useState<Pilot[] | null>(null);
@@ -151,7 +153,7 @@ export function NewMessagePanel({
               type="search"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              placeholder="Find a friend"
+              placeholder={t("chat.findFriend")}
               autoComplete="off"
               spellCheck={false}
               className="pixel-case w-full border border-vector-line bg-transparent py-2.5 pr-3 pl-9 text-vector normal-case outline-none placeholder:text-vector-off focus:border-neon/60"
@@ -205,7 +207,7 @@ export function NewMessagePanel({
                   );
                 })}
             {friends !== null && shown.length === 0 && (
-              <li className="hud py-4 text-[0.625rem] text-vector-mid">NOBODY WITH THAT NAME</li>
+              <li className="hud py-4 text-[0.625rem] text-vector-mid">{t("chat.nobodyName")}</li>
             )}
           </ul>
 
@@ -221,7 +223,7 @@ export function NewMessagePanel({
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Group name (optional)"
+                placeholder={t("chat.groupNameOptional")}
                 autoComplete="off"
                 maxLength={MAX_NAME}
                 className="pixel-case mt-4 w-full border border-vector-line bg-transparent px-3 py-2.5 text-vector normal-case outline-none placeholder:text-vector-off focus:border-neon/60"

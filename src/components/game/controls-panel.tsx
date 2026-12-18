@@ -8,6 +8,8 @@ import {
   type BindingAction,
   type GameControls,
 } from "@/lib/game-controls";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 
 /* Panel de controles: táctiles (botones o joystick, solo en aparatos
    táctiles) y teclas. Sale en dos sitios con el mismo estado guardado: el menú de
@@ -15,10 +17,14 @@ import {
    le pasa el estado de `useGameControls()`; el juego, además, manda
    cada cambio a Unity. */
 
-const BINDING_ROWS: { action: BindingAction; label: string; hint: string }[] = [
-  { action: "left", label: "ROTATE LEFT", hint: "YAW COUNTER-CLOCKWISE" },
-  { action: "right", label: "ROTATE RIGHT", hint: "YAW CLOCKWISE" },
-  { action: "thrust", label: "THRUST", hint: "FIRE MAIN ENGINE" },
+const BINDING_ROWS: {
+  action: BindingAction;
+  labelKey: DictKey;
+  hintKey: DictKey;
+}[] = [
+  { action: "left", labelKey: "controls.left", hintKey: "controls.yawCCW" },
+  { action: "right", labelKey: "controls.right", hintKey: "controls.yawCW" },
+  { action: "thrust", labelKey: "game.thrust", hintKey: "controls.fireEngine" },
 ];
 
 const TOUCH_LAYOUTS = [
@@ -62,6 +68,7 @@ export function ControlsPanel({
   /** En el menú de pausa: vuelve a PAUSED. En ajustes no hay. */
   onBack?: () => void;
 }) {
+  const { t } = useLanguage();
   const {
     bindings,
     setKey,
@@ -114,23 +121,31 @@ export function ControlsPanel({
             siempre ahí (sin ellos no se podría jugar) y nunca en un
             ordenador, así que lo único que se elige es cómo son. */}
         {isTouchDevice && (
-          <Row label="TOUCH LAYOUT" hint="BUTTONS OR STICK">
-            {TOUCH_LAYOUTS.map(([value, label]) => (
+          <Row label={t("controls.touchLayout")} hint={t("controls.buttonsOrStick")}>
+            {TOUCH_LAYOUTS.map(([value]) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setTouchLayout(value)}
-                aria-label={`Touch layout ${label}`}
+                aria-label={t("controls.touchLayoutAria", {
+                  label: t(
+                    value === "buttons"
+                      ? "controls.layout.buttons"
+                      : "controls.layout.stick",
+                  ),
+                })}
                 aria-pressed={touchLayout === value}
                 className={`${CHIP} ${touchLayout === value ? CHIP_ON : CHIP_OFF}`}
               >
-                {label}
+                {value === "buttons"
+                  ? t("controls.layout.buttons")
+                  : t("controls.layout.stick")}
               </button>
             ))}
           </Row>
         )}
-        {BINDING_ROWS.map(({ action, label, hint }) => (
-          <Row key={action} label={label} hint={hint}>
+        {BINDING_ROWS.map(({ action, labelKey, hintKey }) => (
+          <Row key={action} label={t(labelKey)} hint={t(hintKey)}>
             {bindings[action].map((code, index) => {
               const isCapturing =
                 capturing?.action === action && capturing.index === index;
@@ -139,12 +154,16 @@ export function ControlsPanel({
                   key={`${action}-${index}`}
                   type="button"
                   onClick={() => setCapturing({ action, index })}
-                  aria-label={`Rebind ${label} slot ${index + 1}, currently ${keyLabel(code)}`}
+                  aria-label={t("controls.rebindAria", {
+                    label: t(labelKey),
+                    n: index + 1,
+                    key: keyLabel(code),
+                  })}
                   className={`${CHIP} ${
                     isCapturing ? `blink ${CHIP_ON}` : CHIP_OFF
                   }`}
                 >
-                  {isCapturing ? "PRESS…" : keyLabel(code) || "—"}
+                  {isCapturing ? t("controls.press") : keyLabel(code) || "—"}
                 </button>
               );
             })}
@@ -154,11 +173,11 @@ export function ControlsPanel({
 
       <p className="hud text-center text-[0.65rem] leading-relaxed tracking-widest text-vector-mid">
         {/* Tres líneas cortas: en el móvil no se parten a mitad. */}
-        CLICK A SLOT, PRESS A KEY
+        {t("controls.clickSlot")}
         <br />
-        ARROWS · SPACE · W A D
+        {t("controls.keysLine")}
         <br />
-        ESC CANCELS
+        {t("controls.escCancels")}
       </p>
 
       {/* En el móvil, uno encima del otro: al lado no cabe RESET KEYS. */}
@@ -171,7 +190,7 @@ export function ControlsPanel({
           }}
           className="hud flex-1 cursor-pointer border border-vector-line py-2 text-vector-dim transition-colors hover:border-neon hover:text-neon"
         >
-          RESET KEYS
+          {t("controls.resetKeys")}
         </button>
         {onBack && (
           <button
@@ -182,7 +201,7 @@ export function ControlsPanel({
             }}
             className="hud flex-1 cursor-pointer border-2 border-neon bg-neon py-2 font-semibold text-void transition-colors hover:bg-void hover:text-neon"
           >
-            BACK
+            {t("game.back")}
           </button>
         )}
       </div>

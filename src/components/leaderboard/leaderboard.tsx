@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { PilotMark } from "@/components/profile/pilot-mark";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 import { BridgeError, ask } from "@/lib/bridge";
 import { readPilotAvatar } from "@/data/eye";
 import {
@@ -43,22 +45,22 @@ import type {
 /** Filas por página. El backend tope `limit` en 100; 50 es su defecto. */
 const PAGE = 50;
 
-const modes: { id: LeaderboardMode; label: string }[] = [
-  { id: "all", label: "ALL" },
-  { id: "landing", label: "LANDING" },
-  { id: "race", label: "MULTIPLAYER" },
+const modes: { id: LeaderboardMode; labelKey: DictKey }[] = [
+  { id: "all", labelKey: "leaderboard.mode.all" },
+  { id: "landing", labelKey: "leaderboard.mode.landing" },
+  { id: "race", labelKey: "leaderboard.mode.race" },
 ];
 
-const periods: { id: LeaderboardPeriod; label: string }[] = [
-  { id: "all", label: "ALL TIME" },
-  { id: "day", label: "24 H" },
-  { id: "week", label: "WEEK" },
-  { id: "month", label: "MONTH" },
+const periods: { id: LeaderboardPeriod; labelKey: DictKey }[] = [
+  { id: "all", labelKey: "leaderboard.period.all" },
+  { id: "day", labelKey: "leaderboard.period.day" },
+  { id: "week", labelKey: "leaderboard.period.week" },
+  { id: "month", labelKey: "leaderboard.period.month" },
 ];
 
-const scopes: { id: LeaderboardScope; label: string }[] = [
-  { id: "all", label: "ALL PILOTS" },
-  { id: "friends", label: "FRIENDS" },
+const scopes: { id: LeaderboardScope; labelKey: DictKey }[] = [
+  { id: "all", labelKey: "leaderboard.scope.all" },
+  { id: "friends", labelKey: "leaderboard.scope.friends" },
 ];
 
 /**
@@ -72,12 +74,12 @@ const scopes: { id: LeaderboardScope; label: string }[] = [
  * combustible y tiempo de vuelo, que premian gastar más y jugar más,
  * no hacerlo mejor. El backend las sigue aceptando.
  */
-const metrics: { id: LeaderboardMetric; label: string }[] = [
-  { id: "bestScore", label: "HIGH SCORE" },
-  { id: "distance", label: "DISTANCE" },
-  { id: "maxSpeed", label: "MAX SPEED" },
-  { id: "avgSpeed", label: "AVG SPEED" },
-  { id: "matchesPlayed", label: "MATCHES" },
+const metrics: { id: LeaderboardMetric; labelKey: DictKey }[] = [
+  { id: "bestScore", labelKey: "leaderboard.metric.bestScore" },
+  { id: "distance", labelKey: "leaderboard.metric.distance" },
+  { id: "maxSpeed", labelKey: "leaderboard.metric.maxSpeed" },
+  { id: "avgSpeed", labelKey: "leaderboard.metric.avgSpeed" },
+  { id: "matchesPlayed", labelKey: "leaderboard.metric.matchesPlayed" },
 ];
 
 /**
@@ -132,8 +134,14 @@ function withGuest(
   return [...entries.slice(0, at), guestRow, ...behind(entries.slice(at))];
 }
 
-function metricLabel(metric: LeaderboardMetric): string {
-  return metrics.find((item) => item.id === metric)?.label ?? "HIGH SCORE";
+function metricLabel(
+  t: (key: DictKey) => string,
+  metric: LeaderboardMetric,
+): string {
+  return t(
+    metrics.find((item) => item.id === metric)?.labelKey ??
+      "leaderboard.metric.bestScore",
+  );
 }
 
 /** `1:04:09` — el mismo reloj que usaba el mock, horas siempre. */
@@ -155,6 +163,7 @@ function formatValue(metric: LeaderboardMetric, value: number): string {
 }
 
 export function Leaderboard() {
+  const { t } = useLanguage();
   const { user, isSignedIn } = useAuth();
 
   const [metric, setMetric] = useState<LeaderboardMetric>("bestScore");
@@ -218,7 +227,7 @@ export function Leaderboard() {
           message:
             reason instanceof BridgeError
               ? reason.message
-              : "The ranking is unavailable right now",
+              : t("leaderboard.unavailable"),
           unauthorized: reason instanceof BridgeError && reason.status === 401,
         });
       });
@@ -240,8 +249,8 @@ export function Leaderboard() {
       : !failed.unauthorized
         ? failed.message
         : guest
-          ? "Sign in to see the ranking"
-          : "Your session expired — sign in again";
+          ? t("leaderboard.signInSee")
+          : t("leaderboard.sessionExpired");
   const loading = !fresh && error === null;
 
   /* Las partidas del invitado en esta pestaña y su mejor puntuación en
@@ -289,11 +298,13 @@ export function Leaderboard() {
      valor dirían lo mismo: se pinta una. */
   const showMatches = shownMetric !== "matchesPlayed";
   const columns: { label: string; align: "left" | "right" }[] = [
-    { label: "RANK", align: "left" },
-    { label: "PILOT", align: "left" },
-    { label: "LEVEL", align: "right" },
-    ...(showMatches ? [{ label: "MATCHES", align: "right" as const }] : []),
-    { label: metricLabel(shownMetric), align: "right" },
+    { label: t("leaderboard.col.rank"), align: "left" },
+    { label: t("leaderboard.col.pilot"), align: "left" },
+    { label: t("leaderboard.col.level"), align: "right" },
+    ...(showMatches
+      ? [{ label: t("leaderboard.col.matches"), align: "right" as const }]
+      : []),
+    { label: metricLabel(t, shownMetric), align: "right" },
   ];
 
   const limit = board?.limit ?? PAGE;
@@ -307,22 +318,29 @@ export function Leaderboard() {
      cambia, que es más corto que repetir las tres etiquetas. */
   const headline =
     [
-      shownMode !== "all" ? modes.find((item) => item.id === shownMode)?.label : null,
-      period !== "all" ? periods.find((item) => item.id === period)?.label : null,
-      shownScope !== "all" ? scopes.find((item) => item.id === shownScope)?.label : null,
+      shownMode !== "all"
+        ? modes.find((item) => item.id === shownMode)?.labelKey
+        : null,
+      period !== "all"
+        ? periods.find((item) => item.id === period)?.labelKey
+        : null,
+      shownScope !== "all"
+        ? scopes.find((item) => item.id === shownScope)?.labelKey
+        : null,
     ]
       .filter(Boolean)
-      .join(" · ") || "GLOBAL";
+      .map((key) => t(key as DictKey))
+      .join(" · ") || t("leaderboard.global");
 
   return (
     <>
       <div className="mb-6 flex items-baseline justify-between">
-        <h1 className="hud text-vector !text-[1.5rem] sm:!text-[1.85rem]">RANKING</h1>
+        <h1 className="hud text-vector !text-[1.5rem] sm:!text-[1.85rem]">{t("nav.page.ranking")}</h1>
         <span className="hud text-vector-mid">{headline}</span>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Game mode">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("leaderboard.modeAria")}>
           {modes.map((item) => (
             <button
               key={item.id}
@@ -338,12 +356,12 @@ export function Leaderboard() {
                   : "border-vector-line text-vector-dim hover:text-neon"
               }`}
             >
-              {item.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </div>
         <span className="ml-auto hud text-vector-mid" aria-live="polite">
-          {String(total).padStart(2, "0")} PILOTS
+          {t("leaderboard.pilots", { n: String(total).padStart(2, "0") })}
         </span>
       </div>
 
@@ -353,7 +371,7 @@ export function Leaderboard() {
             className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2"
             htmlFor="leaderboard-metric"
           >
-            <span className="hud-chip text-vector-dim">METRIC</span>
+            <span className="hud-chip text-vector-dim">{t("leaderboard.metric")}</span>
             <span className="relative block min-w-0">
               <select
                 id="leaderboard-metric"
@@ -366,7 +384,7 @@ export function Leaderboard() {
               >
                 {metrics.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.label}
+                    {t(item.labelKey)}
                   </option>
                 ))}
               </select>
@@ -381,8 +399,8 @@ export function Leaderboard() {
         )}
 
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Period">
-            <span className="hud-chip text-vector-dim">PERIOD</span>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("leaderboard.periodAria")}>
+            <span className="hud-chip text-vector-dim">{t("leaderboard.period")}</span>
             {periods.map((item) => (
               <button
                 key={item.id}
@@ -398,14 +416,14 @@ export function Leaderboard() {
                     : "border-vector-line text-vector-dim hover:text-neon"
                 }`}
               >
-                {item.label}
+                {t(item.labelKey)}
               </button>
             ))}
           </div>
 
           {guest ? null : (
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Scope">
-              <span className="hud-chip text-vector-dim">WHO</span>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("leaderboard.scopeAria")}>
+              <span className="hud-chip text-vector-dim">{t("leaderboard.who")}</span>
               {scopes.map((item) => (
                 <button
                   key={item.id}
@@ -421,7 +439,7 @@ export function Leaderboard() {
                       : "border-vector-line text-vector-dim hover:text-neon"
                   }`}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </button>
               ))}
             </div>
@@ -478,24 +496,24 @@ export function Leaderboard() {
               onClick={() => setAttempt((value) => value + 1)}
               className="hud cursor-pointer border border-neon px-4 py-2 text-neon transition-colors hover:bg-neon hover:text-void"
             >
-              RETRY
+              {t("game.retry")}
             </button>
           )}
         </div>
       ) : !board && loading ? (
         <div className="wire p-8 text-center">
-          <p className="hud text-vector-mid">LOADING RANKING…</p>
+          <p className="hud text-vector-mid">{t("leaderboard.loading")}</p>
         </div>
       ) : rows.length === 0 ? (
         <div className="wire p-8 text-center">
-          <p className="hud text-vector-mid">NO PILOTS MATCH THESE FILTERS</p>
+          <p className="hud text-vector-mid">{t("leaderboard.noMatch")}</p>
         </div>
       ) : (
         <>
           <div
             className="wire hidden overflow-x-auto overscroll-x-contain lg:block"
             role="region"
-            aria-label="Leaderboard table. Scroll horizontally to see all columns."
+            aria-label={t("leaderboard.tableAria")}
             tabIndex={0}
           >
             <table className="w-full min-w-[640px] border-collapse">
@@ -517,7 +535,7 @@ export function Leaderboard() {
               <tbody>
                 {rows.map((row) => {
                   const isYou = row.guest === true || (user !== null && row.pilot.id === user.id);
-                  const name = row.pilot.name ?? "UNNAMED PILOT";
+                  const name = row.pilot.name ?? t("leaderboard.unnamed");
                   const mark = readPilotAvatar(row.pilot.avatar);
 
                   return (
@@ -586,7 +604,7 @@ export function Leaderboard() {
 
           <ol
             className="wire divide-y divide-vector-line lg:hidden"
-            aria-label="Pilot rankings"
+            aria-label={t("leaderboard.pilotRankingsAria")}
           >
             {rows.map((row) => {
               const isYou = row.guest === true || (user !== null && row.pilot.id === user.id);
@@ -598,7 +616,7 @@ export function Leaderboard() {
                   key={`${row.pilot.id}-${row.rank}-mobile`}
                   className={`p-3 sm:p-4 ${isYou ? "bg-neon/10" : ""}`}
                 >
-                  <article aria-label={`Rank ${row.rank}: ${name}`}>
+                  <article aria-label={t("leaderboard.rankAria", { rank: row.rank, name })}>
                     <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                       <span
                         className={`hud w-7 shrink-0 tabular-nums sm:w-8 ${
@@ -643,7 +661,7 @@ export function Leaderboard() {
                         </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="hud-chip text-vector-mid">{metricLabel(shownMetric)}</p>
+                        <p className="hud-chip text-vector-mid">{metricLabel(t, shownMetric)}</p>
                         <p className="hud glow-text tabular-nums text-vector">
                           {formatValue(shownMetric, row.value)}
                         </p>
@@ -660,7 +678,7 @@ export function Leaderboard() {
       {ready && total > limit ? (
         <nav
           className="mt-6 flex items-center justify-between gap-4"
-          aria-label="Leaderboard pages"
+          aria-label={t("leaderboard.pagesAria")}
         >
           <button
             type="button"
@@ -668,10 +686,10 @@ export function Leaderboard() {
             disabled={offset === 0}
             className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector-dim transition-colors enabled:hover:border-neon enabled:hover:text-neon disabled:cursor-not-allowed disabled:opacity-40"
           >
-            ← PREV
+            {t("leaderboard.prev")}
           </button>
           <span className="hud tabular-nums text-vector-mid">
-            PAGE {page} / {pages}
+            {t("leaderboard.pageOf", { p: page, n: pages })}
           </span>
           <button
             type="button"
@@ -679,7 +697,7 @@ export function Leaderboard() {
             disabled={offset + limit >= total}
             className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector-dim transition-colors enabled:hover:border-neon enabled:hover:text-neon disabled:cursor-not-allowed disabled:opacity-40"
           >
-            NEXT →
+            {t("leaderboard.next")}
           </button>
         </nav>
       ) : null}
