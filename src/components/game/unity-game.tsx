@@ -855,16 +855,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     /* El modo viaja al juego escrito en el hash de la URL, antes de
        arrancar Unity: así no depende de cuándo esté lista la escena.
        En carrera lleva además el seed compartido (`TerrainGenerator`
-       lo lee y salta el terreno aleatorio). `lang` es el idioma de la
-       web (`<html lang>`): `RivalIndicator` lo lee para el chip del
-       rival. Un build que no lo conoce simplemente lo ignora. */
+       lo lee y salta el terreno aleatorio). */
     const writeModeHash = () => {
       const url = new URL(window.location.href);
-      const lang = document.documentElement.lang || "es";
       url.hash =
         isRace && raceSeed !== null
-          ? `mode=race&seed=${raceSeed}&lang=${lang}`
-          : `mode=${backendMode}&lang=${lang}`;
+          ? `mode=race&seed=${raceSeed}`
+          : `mode=${backendMode}`;
       history.replaceState(null, "", url);
     };
 

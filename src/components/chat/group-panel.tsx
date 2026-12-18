@@ -63,7 +63,7 @@ export function GroupPanel({
       quitarlo de la lista y dejar de tenerlo abierto. */
   onGone: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const [group, setGroup] = useState<Group | null>(null);
   const [friends, setFriends] = useState<Pilot[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -175,7 +175,7 @@ export function GroupPanel({
           role="alert"
           className="hud mb-4 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          {problem}
+          {tm(problem)}
         </p>
       )}
 

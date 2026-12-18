@@ -47,7 +47,7 @@ export function NewMessagePanel({
    */
   onOpen: (id: string, isNew: boolean) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   /* `null` mientras no hay respuesta: una lista vacía es «no tienes
      amigos» y esto es «todavía no lo sé». */
   const [friends, setFriends] = useState<Pilot[] | null>(null);
@@ -128,7 +128,7 @@ export function NewMessagePanel({
           role="alert"
           className="hud mb-4 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          {problem}
+          {tm(problem)}
         </p>
       )}
 

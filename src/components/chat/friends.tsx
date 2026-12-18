@@ -82,7 +82,7 @@ export function Friends({
   /** El botón de volver a la lista, que solo existe en pantalla estrecha. */
   back?: React.ReactNode;
 }) {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const { user } = useAuth();
   const [tab, setTab] = useState<"friends" | "requests">("friends");
   const me = user?.id ?? null;
@@ -323,7 +323,7 @@ export function Friends({
             role="alert"
             className="hud mb-4 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
           >
-            {problem}
+            {tm(problem)}
           </p>
         )}
 
@@ -364,7 +364,7 @@ export function Friends({
                 role="alert"
                 className="hud mt-3 flex items-baseline justify-between gap-3 text-[0.625rem] text-alert"
               >
-                <span>{result.message.toUpperCase()}</span>
+                <span>{tm(result.message).toUpperCase()}</span>
                 <button
                   type="button"
                   onClick={() => setRetries((n) => n + 1)}

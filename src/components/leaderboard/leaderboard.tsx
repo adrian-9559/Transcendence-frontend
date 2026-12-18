@@ -163,7 +163,7 @@ function formatValue(metric: LeaderboardMetric, value: number): string {
 }
 
 export function Leaderboard() {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const { user, isSignedIn } = useAuth();
 
   const [metric, setMetric] = useState<LeaderboardMetric>("bestScore");
@@ -485,7 +485,7 @@ export function Leaderboard() {
 
       {error ? (
         <div className="wire flex flex-col items-center gap-4 p-8 text-center">
-          <p className="hud text-vector-mid">{error}</p>
+          <p className="hud text-vector-mid">{tm(error)}</p>
           {guestBlocked ? (
             <Link
               href="/signin?next=/leaderboard"

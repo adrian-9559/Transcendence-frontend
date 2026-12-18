@@ -1957,40 +1957,61 @@ export const DICTIONARIES: Record<Locale, Record<DictKey, string>> = {
   fr,
 };
 
-/* ── Mensajes que llegan ya escritos en inglés ──────────────────────
-   Las rutas `/api/*`, las server actions del login y el resultado que
-   manda Unity escriben su texto en inglés. Las claves `api.*` y
-   `unity.*` guardan en EN ese texto exacto (con `{var}` donde cambia),
-   así que aquí se reconoce el mensaje y se devuelve en el idioma
-   pedido. Lo que no se reconoce pasa tal cual: un mensaje nuevo nunca
-   rompe la pantalla, solo sale sin traducir. */
+/* ── Mensajes que llegan ya escritos (API, login, Unity) ─────────────
+   Las rutas `/api/*`, las server actions del login, el backend y el
+   resultado que manda Unity escriben su texto en inglés. Las claves
+   `api.*` y `unity.*` guardan en EN ese texto exacto (con `{var}` donde
+   cambia), así que aquí se reconoce el mensaje y se devuelve en el
+   idioma pedido. También se reconoce en ES y FR: un error que ya está
+   en pantalla cambia de idioma en cuanto se toca el selector. Lo que
+   no se reconoce pasa tal cual: un mensaje nuevo nunca rompe la
+   pantalla, solo sale sin traducir. */
+const MESSAGE_KEY = /^(api|unity|auth\.pw)\./;
+
+/** Avisos que la web guarda ya traducidos y que también deben cambiar. */
+const EXTRA_MESSAGE_KEYS: DictKey[] = [
+  "profile.notSaved",
+  "profile.writeName",
+  "profile.nameMax",
+  "profile.validEmail",
+  "settings.accountNotDeleted",
+  "leaderboard.unavailable",
+];
+
 type MessagePattern = { key: DictKey; pattern: RegExp; vars: string[] };
 
 let messagePatterns: MessagePattern[] | null = null;
 
-function buildMessagePatterns(): MessagePattern[] {
-  return (Object.keys(en) as DictKey[])
-    .filter((key) => /^(api|unity|auth\.pw)\./.test(key))
-    .map((key) => {
-      const vars: string[] = [];
-      const source = en[key]
-        .split(/(\{\w+\})/)
-        .map((part) => {
-          const name = /^\{(\w+)\}$/.exec(part);
-          if (name) {
-            vars.push(name[1]);
-            return "(.+?)";
-          }
-          return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        })
-        .join("");
-      return { key, pattern: new RegExp(`^${source}$`), vars };
-    });
+function patternFor(key: DictKey, template: string): MessagePattern {
+  const vars: string[] = [];
+  const source = template
+    .split(/(\{\w+\})/)
+    .map((part) => {
+      const name = /^\{(\w+)\}$/.exec(part);
+      if (name) {
+        vars.push(name[1]);
+        return "(.+?)";
+      }
+      return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    })
+    .join("");
+  return { key, pattern: new RegExp(`^${source}$`), vars };
 }
 
-/** Traduce un mensaje conocido en inglés al idioma pedido. */
+function buildMessagePatterns(): MessagePattern[] {
+  const keys = (Object.keys(en) as DictKey[]).filter(
+    (key) => MESSAGE_KEY.test(key) || EXTRA_MESSAGE_KEYS.includes(key),
+  );
+  /* Primero todas las de inglés (el idioma en el que llegan), luego
+     las de español y francés. */
+  return (["en", "es", "fr"] as const).flatMap((locale) =>
+    keys.map((key) => patternFor(key, DICTIONARIES[locale][key])),
+  );
+}
+
+/** Traduce un mensaje conocido (escrito en EN, ES o FR) al idioma pedido. */
 export function translateMessage(message: string, locale: Locale): string {
-  if (!message || locale === "en") return message;
+  if (!message) return message;
   messagePatterns ??= buildMessagePatterns();
   for (const { key, pattern, vars } of messagePatterns) {
     const hit = pattern.exec(message);

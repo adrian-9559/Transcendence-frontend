@@ -820,33 +820,14 @@ public class RivalIndicator : MonoBehaviour
     }
 
     /**
-     * Idioma de la web: la página escribe `lang=es|en|fr` en el hash
-     * de la URL junto al modo (`#mode=race&seed=…&lang=en`). Sin él,
-     * español, que es el idioma por defecto de la web.
-     */
-    private static string WebLanguage()
-    {
-        string page = Application.absoluteURL ?? "";
-        int hashIndex = page.IndexOf('#');
-        if (hashIndex >= 0)
-        {
-            foreach (string pair in page.Substring(hashIndex + 1).Split('&'))
-            {
-                if (pair.StartsWith("lang="))
-                    return pair.Substring(5);
-            }
-        }
-        return "es";
-    }
-
-    /**
      * El estado del rival en el idioma de la web. Los mismos textos que
      * `race.state.*` en `src/lib/i18n.ts`, para que el chip de Unity y
-     * el de la web digan lo mismo.
+     * el de la web digan lo mismo. El idioma se lee de la página en cada
+     * llamada, así que el selector de la web lo cambia en plena carrera.
      */
     private static string StateText(string state)
     {
-        string lang = WebLanguage();
+        string lang = WebBridge.PageLanguage();
         if (state == "crashed")
             return lang == "en" ? "EXPLODED" : lang == "fr" ? "EXPLOSÉ" : "EXPLOTADO";
         if (state == "landed")

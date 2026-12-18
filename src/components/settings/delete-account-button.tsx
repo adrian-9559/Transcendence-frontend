@@ -92,7 +92,7 @@ export function DeleteAccountButton() {
       </div>
       {error && (
         <p aria-live="polite" className="hud text-alert">
-          {error}
+          {tm(error)}
         </p>
       )}
     </div>

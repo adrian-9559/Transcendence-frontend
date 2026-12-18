@@ -32,4 +32,16 @@ mergeInto(LibraryManager.library, {
   MoonlanderNotifyRaceStart: function () {
     window.dispatchEvent(new CustomEvent("moonlander:race-start"));
   },
+
+  /* Idioma actual de la web (`<html lang>`, que cambia el selector
+     ES · EN · FR). Se lee cada vez: si se cambia en plena partida, lo
+     siguiente que pinte Unity ya sale en el idioma nuevo. */
+  MoonlanderPageLang: function () {
+    var root = document.documentElement;
+    var lang = (root && root.lang) || "es";
+    var size = lengthBytesUTF8(lang) + 1;
+    var buffer = _malloc(size);
+    stringToUTF8(lang, buffer, size);
+    return buffer;
+  },
 });

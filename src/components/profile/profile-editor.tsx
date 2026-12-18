@@ -455,7 +455,7 @@ export function ProfileEditor({
       </div>
       {failed && status && (
         <p aria-live="polite" className="hud mt-3 text-alert">
-          {status}
+          {tm(status)}
         </p>
       )}
 
