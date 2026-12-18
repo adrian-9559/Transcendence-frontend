@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /**
@@ -13,6 +14,27 @@ using UnityEngine;
  */
 public class Asteroid : MonoBehaviour
 {
+	/** Rocas ya rotas en este descenso (no reaparecen al reconstruir el trozo). */
+	private static readonly HashSet<string> DestroyedKeys = new();
+
+	/** Limpia el registro (generación nueva de terreno). */
+	public static void ClearDestroyed()
+	{
+		DestroyedKeys.Clear();
+	}
+
+	/** ¿Esta roca (nombre estable trozo_slot) ya se rompió en el descenso? */
+	public static bool IsDestroyed(string key)
+	{
+		return DestroyedKeys.Contains(key);
+	}
+
+	/** Marca esta roca como rota en lo que queda de descenso. */
+	public void MarkDestroyed()
+	{
+		DestroyedKeys.Add(gameObject.name);
+	}
+
 	/** Giro lento de la roca (solo visual). */
 	private float spinSpeed;
 

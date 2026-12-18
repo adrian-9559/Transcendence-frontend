@@ -23,6 +23,14 @@ public class RivalIndicator : MonoBehaviour
         public float y;
         public int landings;
         public string state = "flying"; // "flying" | "landed" | "crashed"
+        // Nombre visible del rival (el chip lo enseña si llega).
+        public string name;
+        // Turbo e inclinación del rival: el humano los manda tal cual;
+        // sin dato, la inclinación sale de su velocidad.
+        public bool thrust;
+        public bool hasThrust;
+        public float angle;
+        public bool hasAngle;
     }
 
     // Colores del tema del HUD: neon blanco (safeSpeedColor del
@@ -46,10 +54,40 @@ public class RivalIndicator : MonoBehaviour
     private RivalData rival;
     private bool hasRival;
 
+    private GameObject uiCanvas;
+    private bool uiBuilt;
+    private float lastRivalAt = -10f;
     private RectTransform markerRect;
     private RectTransform arrowRect;
     private RectTransform chipRect;
     private TMP_Text chipText;
+
+    // Nave rival en el mundo (sprite del lander + turbina en capas,
+    // como los FX del jugador), .
+    // Reemplaza al diamante cuando hay sprite que pintar.
+    private GameObject rivalShip;
+    private SpriteRenderer rivalShipRenderer;
+    private bool hullSpriteReady;
+    private float hullRetryAt;
+    private float hullNozzleOffset = 0.2f;
+    private SpriteRenderer flameGlow;
+    private SpriteRenderer flameOuter;
+    private SpriteRenderer flameCore;
+    private SpriteRenderer flameFlash;
+    private float ignition;
+    private float ignitionPulse;
+    private bool prevThrusting;
+    private float flickerSeed;
+    private Vector3 smoothWorldPos;
+    private bool smoothWorldReady;
+    // Última muestra recibida y su velocidad: banca, predicción de
+    // posición y turbo inferido salen de aquí (datos a 4–10 Hz).
+    private Vector3 lastSamplePos;
+    private Vector2 lastSampleVel;
+    private Vector2 sampleVel;
+    private float lastSampleTime = -10f;
+    private bool sampleReady;
+    private float shipAngle;
 
     // Posición suavizada en pantalla (no salta entre actualizaciones).
     private Vector3 smoothScreenPos;
@@ -85,15 +123,13 @@ public class RivalIndicator : MonoBehaviour
 
     private void Start()
     {
-        // Solo en modo carrera: fuera de él el objeto queda inactivo
-        // y la web no le manda nada.
-        if (APIManager.ResolveMode() != "race")
-        {
-            gameObject.SetActive(false);
-            return;
-        }
-
+        // La UI se construye siempre y el objeto nunca se desactiva:
+        // desactivarlo dejaría la carrera sin indicador para siempre
+        // si el modo se resolviera tarde. Fuera de carrera el canvas
+        // queda oculto; un `SetRival` recibido es prueba de carrera.
         BuildUi();
+        if (APIManager.ResolveMode() != "race" && uiCanvas != null)
+            uiCanvas.SetActive(false);
     }
 
     /** JSON `{ x, y, landings, state }` desde la web (SendMessage). */
@@ -115,6 +151,24 @@ public class RivalIndicator : MonoBehaviour
         if (data == null)
             return;
 
+        // Frame incompleto o de otra versión: ni al origen ni inventado.
+        if (float.IsNaN(data.x) || float.IsInfinity(data.x) ||
+            float.IsNaN(data.y) || float.IsInfinity(data.y))
+        {
+            return;
+        }
+        if (data.state != "flying" && data.state != "landed" &&
+            data.state != "crashed")
+        {
+            return;
+        }
+        data.landings = Mathf.Max(0, data.landings);
+        if (!uiBuilt)
+            BuildUi();
+        if (uiCanvas != null && !uiCanvas.activeSelf)
+            uiCanvas.SetActive(true);
+        lastRivalAt = Time.unscaledTime;
+
         if (!hasRival)
         {
             Debug.Log(
@@ -129,9 +183,40 @@ public class RivalIndicator : MonoBehaviour
         RefreshChip();
     }
 
+    /** Limpia el rival actual (nueva carrera/descenso o silencio). */
+    public static void ClearActive()
+    {
+        if (instance != null)
+            instance.ClearRival();
+    }
+
+    /** Olvida la última posición recibida y oculta todo el indicador. */
+    public void ClearRival()
+    {
+        hasRival = false;
+        rival = null;
+        smoothReady = false;
+        smoothWorldReady = false;
+        sampleReady = false;
+        sampleVel = Vector2.zero;
+        lastSampleVel = Vector2.zero;
+        shipAngle = 0f;
+        ignition = 0f;
+        ignitionPulse = 0f;
+        prevThrusting = false;
+        if (markerRect != null) markerRect.gameObject.SetActive(false);
+        if (arrowRect != null) arrowRect.gameObject.SetActive(false);
+        if (chipRect != null) chipRect.gameObject.SetActive(false);
+        if (rivalShip != null) rivalShip.SetActive(false);
+        SetFlamesEnabled(false);
+    }
+
     /** UI entera por código: canvas overlay propio, chip y marcadores. */
     private void BuildUi()
     {
+        if (uiBuilt)
+            return;
+        uiBuilt = true;
         // Canvas propio en screen-space overlay: por encima del HUD
         // de la escena (sortingOrder alto) sin tocar la escena. Va
         // colgando del indicador: así lo mueve DontDestroyOnLoad en
@@ -152,6 +237,7 @@ public class RivalIndicator : MonoBehaviour
         Canvas canvas = canvasGo.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 300;
+        uiCanvas = canvasGo;
 
         // Chip en la esquina superior derecha: fondo casi negro al
         // 90% y texto neon en mayúsculas, como los menús de la web.
@@ -165,7 +251,7 @@ public class RivalIndicator : MonoBehaviour
         chipRect.anchorMin = new Vector2(1f, 1f);
         chipRect.anchorMax = new Vector2(1f, 1f);
         chipRect.pivot = new Vector2(1f, 1f);
-        chipRect.anchoredPosition = new Vector2(-16f, -16f);
+        chipRect.anchoredPosition = new Vector2(-16f, -64f);
         chipRect.sizeDelta = new Vector2(240f, 40f);
 
         Image back = chipGo.GetComponent<Image>();
@@ -196,6 +282,7 @@ public class RivalIndicator : MonoBehaviour
         chipText.textWrappingMode = TextWrappingModes.NoWrap;
         chipRect.sizeDelta =
             new Vector2(chipText.preferredWidth + 28f, 40f);
+        chipGo.SetActive(false);
 
         // Marcador (diamante: cuadrado girado 45°) sobre el rival
         // cuando está en pantalla.
@@ -235,6 +322,160 @@ public class RivalIndicator : MonoBehaviour
         arrowImg.color = NeonColor;
         arrowImg.raycastTarget = false;
         arrowGo.SetActive(false);
+
+        BuildShip();
+    }
+
+    /**
+     * Nave rival en el mundo: casco del lander del jugador y turbina
+     * en capas (glow + llama externa + núcleo + flash de ignición),
+     * como `LanderEffects` del jugador. Los FX van en objetos del
+     * mundo y se colocan cada frame en la tobera. Sin sprite
+     * recuperable queda el diamante de siempre.
+     */
+    private void BuildShip()
+    {
+        rivalShip = new GameObject("RivalShip");
+        rivalShip.transform.SetParent(transform, false);
+        rivalShip.transform.localPosition = new Vector3(0f, -100f, -0.1f);
+        rivalShipRenderer = rivalShip.AddComponent<SpriteRenderer>();
+        rivalShipRenderer.sortingOrder = 3;
+        rivalShipRenderer.color = Color.white;
+
+        flickerSeed = UnityEngine.Random.Range(0f, 100f);
+        TryLoadHullSprite();
+        hullRetryAt = Time.time + 0.5f;
+
+        Sprite flame = FlameSprite();
+        Sprite soft = SoftSprite();
+        flameGlow = CreateFxRenderer("RivalFlameGlow", soft, 4);
+        flameOuter = CreateFxRenderer("RivalFlameOuter", flame, 5);
+        flameCore = CreateFxRenderer("RivalFlameCore", flame, 6);
+        flameFlash = CreateFxRenderer("RivalFlameFlash", soft, 7);
+        rivalShip.SetActive(false);
+    }
+
+    /**
+     * Recupera el sprite del casco del jugador (su propio renderer,
+     * o el mayor que no sea FX generado). Se reintenta en `Update`
+     * porque la auto-creación puede correr antes de que exista el
+     * lander en la escena. Sin casco se queda el diamante.
+     */
+    private void TryLoadHullSprite()
+    {
+        LanderController lander = FindAnyObjectByType<LanderController>();
+        if (lander == null || rivalShipRenderer == null)
+            return;
+
+        SpriteRenderer best = lander.GetComponent<SpriteRenderer>();
+        if (best == null || best.sprite == null)
+        {
+            best = null;
+            float bestArea = 0f;
+            foreach (SpriteRenderer r in
+                     lander.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (r.sprite == null ||
+                    r.gameObject.name.StartsWith("Generated_"))
+                {
+                    continue;
+                }
+                float area = r.sprite.bounds.size.x * r.sprite.bounds.size.y;
+                if (area > bestArea)
+                {
+                    bestArea = area;
+                    best = r;
+                }
+            }
+        }
+        if (best == null || best.sprite == null)
+            return;
+
+        rivalShipRenderer.sprite = best.sprite;
+        float scale = best.bounds.size.x > 0.01f &&
+                      best.sprite.bounds.size.x > 0.01f
+            ? best.bounds.size.x / best.sprite.bounds.size.x
+            : 1f;
+        rivalShip.transform.localScale = new Vector3(scale, scale, 1f);
+        hullNozzleOffset =
+            best.sprite.bounds.extents.y * scale - 0.01f;
+        hullSpriteReady = true;
+    }
+
+    /** Renderer FX del rival en el mundo (sin padre casco: va por frame). */
+    private SpriteRenderer CreateFxRenderer(
+        string objectName, Sprite sprite, int sortingOrder)
+    {
+        GameObject go = new GameObject(objectName);
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, -100f, 0f);
+        SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.sortingOrder = sortingOrder;
+        renderer.enabled = false;
+        return renderer;
+    }
+
+    /** Escala para que un sprite ocupe `width`×`height` de mundo. */
+    private static Vector3 ScaleFor(Sprite sprite, float width, float height)
+    {
+        Vector3 size = sprite.bounds.size;
+        return new Vector3(
+            size.x > 0.01f ? width / size.x : 1f,
+            size.y > 0.01f ? height / size.y : 1f,
+            1f);
+    }
+
+    /** Círculo suave radial (glow y flash de ignición). */
+    private static Sprite softSpriteCache;
+    private static Sprite SoftSprite()
+    {
+        if (softSpriteCache != null) return softSpriteCache;
+        const int size = 64;
+        Texture2D tex = new Texture2D(
+            size, size, TextureFormat.RGBA32, false);
+        for (int py = 0; py < size; py++)
+        {
+            for (int px = 0; px < size; px++)
+            {
+                float dx = (px + 0.5f) / size * 2f - 1f;
+                float dy = (py + 0.5f) / size * 2f - 1f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(1f - d);
+                tex.SetPixel(px, py, new Color(1f, 1f, 1f, a * a));
+            }
+        }
+        tex.Apply(false);
+        tex.filterMode = FilterMode.Bilinear;
+        softSpriteCache = Sprite.Create(
+            tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 64f);
+        return softSpriteCache;
+    }
+
+    /** Llama procedural: lágrima con degradado vertical (blanco arriba). */
+    private static Sprite flameSpriteCache;
+    private static Sprite FlameSprite()
+    {
+        if (flameSpriteCache != null) return flameSpriteCache;
+        const int w = 64, h = 128;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        for (int y = 0; y < h; y++)
+        {
+            float ny = (y + 0.5f) / h; // 0 abajo (punta) → 1 arriba (base)
+            float half = Mathf.Pow(ny, 0.65f) * 0.92f;
+            for (int x = 0; x < w; x++)
+            {
+                float nx = Mathf.Abs((x + 0.5f) / w * 2f - 1f);
+                float edge = Mathf.Clamp01(1f - Mathf.Max(0f, nx - half) * 6f);
+                float a = edge * (0.2f + 0.8f * ny);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        tex.Apply(false);
+        tex.filterMode = FilterMode.Bilinear;
+        flameSpriteCache = Sprite.Create(
+            tex, new Rect(0f, 0f, w, h), new Vector2(0.5f, 1f), 64f);
+        return flameSpriteCache;
     }
 
     /**
@@ -282,11 +523,22 @@ public class RivalIndicator : MonoBehaviour
         if (!hasRival || rival == null || markerRect == null)
             return;
 
+        // Silencio largo del rival: el marcador no se queda congelado.
+        if (Time.unscaledTime - lastRivalAt > 2.5f)
+        {
+            ClearRival();
+            return;
+        }
+
         // Explotado: el chip ya avisa en rojo y el marcador se apaga.
         if (rival.state == "crashed")
         {
             markerRect.gameObject.SetActive(false);
             arrowRect.gameObject.SetActive(false);
+            if (rivalShip != null) rivalShip.SetActive(false);
+            SetFlamesEnabled(false);
+            ignition = 0f;
+            prevThrusting = false;
             return;
         }
 
@@ -294,8 +546,10 @@ public class RivalIndicator : MonoBehaviour
         if (cam == null)
             return;
 
+        float displayY = rival.y;
+
         Vector3 screenPos = cam.WorldToScreenPoint(
-            new Vector3(rival.x, rival.y, 0f));
+            new Vector3(rival.x, displayY, 0f));
 
         bool onScreen =
             screenPos.z > 0f &&
@@ -308,7 +562,8 @@ public class RivalIndicator : MonoBehaviour
 
         // Seguimiento suave: los datos llegan a ~4 Hz y sin esto el
         // marcador saltaría de posición en cada mensaje.
-        if (!smoothReady)
+        if (!smoothReady ||
+            Vector3.Distance(target, smoothScreenPos) > Screen.width * 0.75f)
         {
             smoothScreenPos = target;
             smoothReady = true;
@@ -324,7 +579,95 @@ public class RivalIndicator : MonoBehaviour
         Vector2 center =
             new Vector2(Screen.width, Screen.height) * 0.5f;
 
-        markerRect.gameObject.SetActive(onScreen);
+        // Nave rival en el mundo: sigue la posición recibida con
+        // predicción corta (los datos llegan a 4–10 Hz), se inclina
+        // como su piloto (ángulo mandado) o por su velocidad, y
+        // despliega la turbina con encendido progresivo cuando su
+        // motor va encendido —exactamente como la del jugador—.
+        if (!hullSpriteReady && Time.time >= hullRetryAt)
+        {
+            TryLoadHullSprite();
+            hullRetryAt = Time.time + 0.5f;
+        }
+        if (rivalShip != null && rivalShipRenderer != null &&
+            rivalShipRenderer.sprite != null)
+        {
+            Vector3 targetWorld = new Vector3(rival.x, displayY, -0.1f);
+
+            // Velocidad entre muestras recibidas (no entre frames):
+            // banca, predicción y turbo inferido salen de una señal
+            // estable, sin el ruido del smoothing por frame.
+            if (!sampleReady || targetWorld != lastSamplePos)
+            {
+                float sampleDt = Time.time - lastSampleTime;
+                float dist = Vector3.Distance(targetWorld, lastSamplePos);
+                if (sampleReady && sampleDt > 0.03f && sampleDt < 1.5f &&
+                    dist < 25f)
+                {
+                    lastSampleVel = sampleVel;
+                    Vector2 rawVel =
+                        (Vector2)(targetWorld - lastSamplePos) / sampleDt;
+                    sampleVel = Vector2.Lerp(sampleVel, rawVel, 0.45f);
+                }
+                else
+                {
+                    lastSampleVel = Vector2.zero;
+                    sampleVel = Vector2.zero;
+                }
+                lastSamplePos = targetWorld;
+                lastSampleTime = Time.time;
+                sampleReady = true;
+            }
+
+            bool snapped = !smoothWorldReady ||
+                Vector3.Distance(targetWorld, smoothWorldPos) > 6f;
+            if (snapped)
+            {
+                smoothWorldPos = targetWorld;
+                smoothWorldReady = true;
+                sampleVel = Vector2.zero;
+                lastSampleVel = Vector2.zero;
+                lastSamplePos = targetWorld;
+                lastSampleTime = Time.time;
+            }
+            else
+            {
+                // Predicción corta hacia donde va: sin ella la nave
+                // rival llegaría siempre tarde respecto a su piloto.
+                float ahead = rival.state == "flying"
+                    ? Mathf.Clamp(Time.time - lastSampleTime, 0f, 0.22f)
+                    : 0f;
+                Vector3 desiredPos = targetWorld +
+                    new Vector3(sampleVel.x, sampleVel.y, 0f) * ahead;
+                smoothWorldPos = Vector3.Lerp(
+                    smoothWorldPos, desiredPos,
+                    Mathf.Clamp01(Time.deltaTime * 8f));
+            }
+
+            float targetAngle = rival.hasAngle
+                ? rival.angle
+                : Mathf.Clamp(-sampleVel.x * 7f, -38f, 38f);
+            shipAngle = Mathf.LerpAngle(
+                shipAngle, targetAngle,
+                Mathf.Clamp01(Time.deltaTime * 7f));
+
+            rivalShip.transform.position = smoothWorldPos;
+            rivalShip.transform.localRotation =
+                Quaternion.Euler(0f, 0f, shipAngle);
+            rivalShip.SetActive(onScreen);
+            rivalShipRenderer.color = Color.white;
+
+            UpdateFlame(Time.deltaTime, onScreen);
+        }
+        else
+        {
+            SetFlamesEnabled(false);
+        }
+
+        // Diamante solo de respaldo cuando no hay nave que pintar.
+        bool showMarker = onScreen &&
+            (rivalShipRenderer == null || rivalShipRenderer.sprite == null);
+        markerRect.gameObject.SetActive(showMarker);
         arrowRect.gameObject.SetActive(!onScreen);
 
         if (onScreen)
@@ -342,6 +685,109 @@ public class RivalIndicator : MonoBehaviour
             float angle =
                 Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg - 90f;
             arrowRect.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+    }
+
+    /** Enciende/apaga de golpe las capas de la turbina (crash/fuera). */
+    private void SetFlamesEnabled(bool enabled)
+    {
+        if (flameGlow != null) flameGlow.enabled = enabled;
+        if (flameOuter != null) flameOuter.enabled = enabled;
+        if (flameCore != null) flameCore.enabled = enabled;
+        if (flameFlash != null) flameFlash.enabled = enabled;
+    }
+
+    /**
+     * ¿Motor encendido? Lo manda el rival (humano: su tecla; bot: su
+     * piloto simulado). Sin ese dato (cliente viejo) se infiere de la
+     * aceleración vertical: en caída libre acelera con la gravedad
+     * lunar (−1,62), con el motor a favor acelera hacia arriba.
+     */
+    private bool IsRivalThrusting()
+    {
+        if (rival == null || rival.state != "flying")
+            return false;
+        if (rival.hasThrust)
+            return rival.thrust;
+
+        float dt = Time.time - lastSampleTime;
+        if (dt <= 0.03f || dt > 1.5f)
+            return false;
+        float accelY = (sampleVel.y - lastSampleVel.y) / dt;
+        return accelY > -0.4f && sampleVel.y > -2.6f;
+    }
+
+    /**
+     * Turbina del rival con la misma vida que la del jugador
+     * (`LanderEffects`): encendido/apagado progresivo, pulso inicial,
+     * parpadeo Perlin y capas glow/outer/core/flash en la tobera.
+     */
+    private void UpdateFlame(float dt, bool onScreen)
+    {
+        if (flameOuter == null || flameCore == null ||
+            flameGlow == null || flameFlash == null ||
+            dt <= 0f)
+        {
+            return;
+        }
+
+        bool thrusting = onScreen && IsRivalThrusting();
+        if (thrusting && !prevThrusting)
+            ignitionPulse = 1f;
+        prevThrusting = thrusting;
+
+        ignition = Mathf.MoveTowards(
+            ignition, thrusting ? 1f : 0f,
+            dt / (thrusting ? 0.16f : 0.12f));
+        ignitionPulse = Mathf.MoveTowards(ignitionPulse, 0f, dt / 0.2f);
+
+        bool visible = onScreen && ignition > 0.01f;
+        flameGlow.enabled = visible;
+        flameOuter.enabled = visible;
+        flameCore.enabled = visible;
+        flameFlash.enabled = visible && ignitionPulse > 0.02f;
+        if (!visible)
+            return;
+
+        Vector3 up = Quaternion.Euler(0f, 0f, shipAngle) * Vector3.up;
+        Vector3 nozzle = smoothWorldPos - up * hullNozzleOffset;
+
+        float noiseFast = Mathf.PerlinNoise(Time.time * 19f, flickerSeed);
+        float noiseFine = Mathf.PerlinNoise(Time.time * 47f, flickerSeed + 7f);
+        float pulse = 1f + ignitionPulse * 0.6f;
+        float wobble = 0.86f + 0.26f * noiseFast;
+        float length = 0.34f * ignition * pulse * wobble;
+        float width = 0.17f * ignition * pulse * (0.88f + 0.24f * noiseFine);
+        float alpha = Mathf.Clamp01(ignition * (0.84f + 0.16f * noiseFast));
+        Quaternion shipRot = Quaternion.Euler(0f, 0f, shipAngle);
+
+        flameOuter.transform.position = nozzle;
+        flameOuter.transform.rotation = shipRot;
+        flameOuter.transform.localScale = ScaleFor(
+            flameOuter.sprite, width, length);
+        flameOuter.color = new Color(
+            1f, Mathf.Lerp(0.28f, 0.58f, noiseFine), 0.06f, alpha * 0.95f);
+
+        flameCore.transform.position = nozzle - up * (length * 0.06f);
+        flameCore.transform.rotation = shipRot;
+        flameCore.transform.localScale = ScaleFor(
+            flameCore.sprite, width * 0.52f, length * 0.62f);
+        flameCore.color = new Color(1f, 0.82f, 0.32f, alpha);
+
+        flameGlow.transform.position = nozzle - up * (length * 0.42f);
+        flameGlow.transform.rotation = shipRot;
+        flameGlow.transform.localScale = new Vector3(
+            width * 2.8f, length * 1.05f, 1f);
+        flameGlow.color = new Color(1f, 0.44f, 0.1f, alpha * 0.24f);
+
+        if (flameFlash.enabled)
+        {
+            float flashSize = 0.16f + ignitionPulse * 0.26f;
+            flameFlash.transform.position = nozzle - up * (length * 0.12f);
+            flameFlash.transform.rotation = Quaternion.identity;
+            flameFlash.transform.localScale = Vector3.one * flashSize;
+            flameFlash.color = new Color(
+                1f, 0.92f, 0.7f, ignitionPulse * 0.85f);
         }
     }
 
@@ -379,6 +825,8 @@ public class RivalIndicator : MonoBehaviour
         if (chipText == null || chipRect == null || rival == null)
             return;
 
+        chipRect.gameObject.SetActive(true);
+
         bool crashed = rival.state == "crashed";
 
         string stateText =
@@ -389,8 +837,10 @@ public class RivalIndicator : MonoBehaviour
         string colorHex = ColorUtility.ToHtmlStringRGB(
             crashed ? CrashColor : NeonColor);
 
+        string who = !string.IsNullOrEmpty(rival.name) ? rival.name : "RIVAL";
+
         chipText.text =
-            "RIVAL: " + rival.landings +
+            who + ": " + rival.landings +
             " · <color=#" + colorHex + ">" + stateText + "</color>";
 
         // El chip se ajusta al texto: el contador crece con los

@@ -59,6 +59,9 @@ public class GameManager : MonoBehaviour
     private int currentScore;
     private bool gameEnded;
 
+    /** ¿El descenso ya terminó? (HUD deja de emitir tras el aviso final). */
+    public bool GameEnded => gameEnded;
+
     // Estadísticas de la partida, para POST /api/matches. Se muestrean
     // cada frame mientras se vuela y se congelan al terminar.
     private LanderController lander;
@@ -80,6 +83,10 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        // Nada transitorio de la partida anterior cuela en esta.
+        Time.timeScale = 1f;
+        APIManager.ResetTransientInput();
+
         currentScore = 0;
 
         lander = FindAnyObjectByType<LanderController>();
@@ -95,7 +102,10 @@ public class GameManager : MonoBehaviour
         // En carrera, cada carga de escena (la inicial y cada RETRY)
         // reanuncia el descenso: la web vuelve el estado a `flying`.
         if (APIManager.ResolveMode() == "race")
+        {
             WebBridge.NotifyRaceStart();
+            RivalIndicator.ClearActive();
+        }
 
         if (resultText != null)
             resultText.text = "";
@@ -573,6 +583,7 @@ public class GameManager : MonoBehaviour
 
     public void RestartGame()
     {
+        Time.timeScale = 1f;
         SceneManager.LoadScene(
             SceneManager.GetActiveScene().name
         );

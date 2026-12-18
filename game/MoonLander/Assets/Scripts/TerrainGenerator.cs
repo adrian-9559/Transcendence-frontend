@@ -295,6 +295,7 @@ public class TerrainGenerator : MonoBehaviour
         int seed = ResolveSeed();
 
         generationSeed = seed;
+        Asteroid.ClearDestroyed();
         random = new System.Random(seed);
 
         // Desfases estables por semilla para que cada partida sea distinta
@@ -334,6 +335,11 @@ public class TerrainGenerator : MonoBehaviour
         if (TryGetUrlSeed(Application.absoluteURL, out int urlSeed))
             return urlSeed;
 
+        // En carrera, jamás azar por cliente: los dos pilotos comparten
+        // terreno o no hay carrera comparable. Semilla común fija.
+        if (APIManager.ResolveMode() == "race")
+            return DefaultMapSeed;
+
         if (randomizeEachRun)
             return UnityEngine.Random.Range(1, 999999999);
 
@@ -364,7 +370,9 @@ public class TerrainGenerator : MonoBehaviour
             if (!pair.StartsWith("seed="))
                 continue;
 
-            return int.TryParse(pair.Substring(5), out seed);
+            if (int.TryParse(pair.Substring(5), out seed))
+                return true;
+            // Semilla inválida en este par: seguir buscando otro válido.
         }
 
         return false;
@@ -1521,7 +1529,11 @@ public class TerrainGenerator : MonoBehaviour
             float fy = ((h >> 24) & 0xFFu) / 255f;
             float y = HeightAt(x) + (2.3f + fy * 1.3f) * verticalScale;
 
-            GameObject rock = new GameObject("Asteroid_" + data.index + "_" + i);
+            string rockKey = "Asteroid_" + data.index + "_" + i;
+            if (Asteroid.IsDestroyed(rockKey))
+                continue;
+
+            GameObject rock = new GameObject(rockKey);
             rock.transform.SetParent(root.transform, false);
             rock.transform.localPosition = new Vector3(x, y, -0.05f);
             float diameter = (1.0f + fy * 0.5f) * verticalScale;

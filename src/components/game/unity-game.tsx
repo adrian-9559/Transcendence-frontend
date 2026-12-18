@@ -17,6 +17,7 @@ import {
   sendCrash,
   sendLanded,
   sendProgress,
+  sendReady,
   useRace,
   type FlightState,
 } from "@/lib/race";
@@ -98,7 +99,16 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.41";
+const GAME_BUILD_VERSION = "1.2.42";
+
+/** Motivo de fin de carrera en texto para el piloto (el frame trae el código). */
+const RACE_REASON_TEXT: Record<string, string> = {
+  "landed-well": "ATERRASTE BIEN TRAS LA CAÍDA DEL RIVAL",
+  "rival-crashed-you-landed": "EL RIVAL SE ESTRELLÓ Y TÚ YA HABÍAS ATERRIZADO",
+  "both-crashed": "LOS DOS OS HABÉIS ESTRELLADO",
+  disconnect: "ALGUIEN HA PERDIDO LA CONEXIÓN",
+  timeout: "TIEMPO AGOTADO",
+};
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -140,6 +150,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      modal lo pinta con el estilo de la app (ver comentario del tipo
      MatchResult). `sync` cuenta si el POST al backend ya llegó. */
   const [result, setResult] = useState<MatchResult | null>(null);
+  /* En carrera, estrellarse no abre modal: se espera al rival en pie
+     (el árbitro decide cuando él aterrice o se acabe el tiempo). */
+  const [raceCrashed, setRaceCrashed] = useState(false);
   const [sync, setSync] = useState<SyncState>("saving");
   const [unlocked, setUnlocked] = useState<UnlockedTier[]>([]);
 
@@ -242,22 +255,34 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           typeof parsed.title === "string"
         ) {
           const points = typeof parsed.points === "number" ? parsed.points : 0;
-          setResult({
-            outcome: parsed.outcome,
-            title: parsed.title,
-            subtitle:
-              typeof parsed.subtitle === "string" ? parsed.subtitle : "",
-            points,
-          });
+          /* La telemetría encolada del tramo anterior no debe reenviar
+             tras este resultado (el rival vería el estado viejo). */
+          if (telemetryTimerRef.current !== null) {
+            window.clearTimeout(telemetryTimerRef.current);
+            telemetryTimerRef.current = null;
+          }
+          telemetryLatestRef.current = null;
+
+          const raceSnap = getRaceSnapshot();
+          const inRace = modeId === "time-attack";
+          /* Espectador o carrera ya terminada: nada que guardar ni modal
+             que pintar — el descenso local no es una partida. */
+          const suppressLocal = inRace && (raceSnap.spectating || raceSnap.phase !== "racing");
+          if (!suppressLocal && !(inRace && parsed.outcome === "crash")) {
+            setResult({
+              outcome: parsed.outcome,
+              title: parsed.title,
+              subtitle:
+                typeof parsed.subtitle === "string" ? parsed.subtitle : "",
+              points,
+            });
+          }
 
           /* Carrera: el desenlace también va al árbitro (§4). Solo
              `success` suma aterrizaje —`hard` ya no lo emite el juego
              y se ignora—; el crash es derrota directa. El `progress`
              que va detrás lleva el recuento nuevo y la posición. */
-          if (
-            modeId === "time-attack" &&
-            getRaceSnapshot().phase === "racing"
-          ) {
+          if (inRace && raceSnap.phase === "racing" && !raceSnap.spectating) {
             if (parsed.outcome === "success") {
               landingsRef.current += 1;
               flightStateRef.current = "landed";
@@ -267,14 +292,23 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                 x: lastPosRef.current.x,
                 y: lastPosRef.current.y,
                 state: "landed",
+                thrust: false,
               });
             } else if (parsed.outcome === "crash") {
               flightStateRef.current = "crashed";
+              setRaceCrashed(true);
               sendCrash();
             }
           }
 
-          if (signedInRef.current) {
+          /* Identidad para guardar: en carrera manda la del socket
+             (`authKind`); fuera, la sesión del provider. */
+          const canSave = inRace
+            ? raceSnap.authKind !== null
+              ? raceSnap.authKind === "token"
+              : signedInRef.current
+            : signedInRef.current;
+          if (!suppressLocal && canSave) {
             pending.outcome = {
               value: parsed.outcome === "success" ? "landed" : parsed.outcome,
               at: Date.now(),
@@ -284,7 +318,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           /* El invitado no guarda en el backend: la partida se apunta
              en el navegador para que el ranking le enseñe dónde
              quedaría (ver lib/guest-matches.ts). */
-          if (!signedInRef.current) {
+          if (!suppressLocal && !canSave) {
             recordGuestMatch({
               mode: modeId,
               points,
@@ -298,7 +332,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
              o con RETRY), y Unity puede avisar del guardado (`saved`)
              ANTES que del resultado: si aquí se volviera a SYNCING, se
              quedaría así para siempre. */
-          if (!signedInRef.current) {
+          if (!suppressLocal && !canSave) {
             setSync("guest");
             setUnlocked([]);
           }
@@ -359,16 +393,38 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      resolvió — Unity aún enseña su splash "MADE WITH Unity" unos
      segundos— así que los relojes y los botones táctiles esperan a
      esta señal para no salir sobre el logo con valores a cero. */
-  const [telemetryLive, setTelemetryLive] = useState(false);
+  /* El modo que el backend registra: el id de la tarjeta no es el
+     del contrato (`time-attack` se juega como `race`). */
+  const backendMode = modeId === "time-attack" ? "race" : "landing";
+
+  const isRace = backendMode === "race";
+  const race = useRace();
+
+  const raceSeed = isRace ? race.seed : null;
+
+  /* Montar Unity espera al `start` del servidor en carrera; en los
+     demás modos (y tras REMATCH, que suelta el seed) es directo. */
+  const bootReady = !isRace || raceSeed !== null;
+
+  /* Telemetría viva por boot: la clave cambia con la carrera y lo de
+     la anterior deja de valer sin resets en efectos. */
+  const bootKey = `${backendMode}:${raceSeed ?? ""}`;
+  const [telemetryBootKey, setTelemetryBootKey] = useState<string | null>(
+    null,
+  );
+  const telemetryLive = telemetryBootKey === bootKey;
+  const [fallbackBootKey, setFallbackBootKey] = useState<string | null>(null);
+  const goFallback = fallbackBootKey !== null && fallbackBootKey === bootKey;
 
   useEffect(() => {
-    const onFirstTelemetry = () => setTelemetryLive(true);
+    if (!bootReady) return;
+    const onFirstTelemetry = () => setTelemetryBootKey(bootKey);
     window.addEventListener("moonlander:telemetry", onFirstTelemetry, {
       once: true,
     });
     return () =>
       window.removeEventListener("moonlander:telemetry", onFirstTelemetry);
-  }, []);
+  }, [bootReady, bootKey]);
 
   /* Teclas y táctil: guardados en el navegador y compartidos con la
      página de ajustes (`@/lib/game-controls`). */
@@ -400,9 +456,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
   const mode = modes.find((m) => m.id === modeId);
   const title = mode?.title ?? modeId.toUpperCase();
-  /* El modo que el backend registra: el id de la tarjeta no es el
-     del contrato (`time-attack` se juega como `race`). */
-  const backendMode = modeId === "time-attack" ? "race" : "landing";
 
   /** `SendMessage` tolerante: si la escena aún no existe, Unity
       descarta el mensaje (y lo loguea); el hash cubre el modo. */
@@ -498,8 +551,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      fija el hash (`#mode=race&seed=N`) y arranca Unity con el
      terreno que comparten los dos pilotos. */
 
-  const isRace = backendMode === "race";
-  const race = useRace();
 
   /* Recuento local: el servidor cuenta `landed` de forma
      autoritativa, pero el `progress` que relaya al rival lleva el
@@ -509,17 +560,40 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   /* Última posición leída de la telemetría (para el `progress` que
      va detrás de un aterrizaje, cuando ya no hay evento nuevo). */
   const lastPosRef = useRef({ x: 0, y: 0 });
+  const thrustRef = useRef(false);
+  const angleRef = useRef<number | undefined>(undefined);
+  /* Throttle de telemetría en refs: el resultado de un descenso puede
+     cancelarlo desde otro efecto (no reenviar estado pre-aterrizaje). */
+  const telemetryTimerRef = useRef<number | null>(null);
+  const telemetryLatestRef = useRef<{
+    landings: number;
+    x: number;
+    y: number;
+    state: FlightState;
+    thrust?: boolean;
+    angle?: number;
+  } | null>(null);
 
   /* El seed llega con `start` y solo lo borran REMATCH o salir: en
      el MISMO render en que el servidor lo pone, el boot de Unity
      queda habilitado (y sigue tras `ended`, para que el overlay
      pille el juego detrás). */
-  const raceSeed = isRace ? race.seed : null;
 
   /* Intro de emparejamiento: una breve carga («seleccionando rival»)
      mientras Unity arranca detrás, para que el arranque no sea un
      salto seco del menú al juego. */
   const [introSeed, setIntroSeed] = useState<number | null>(null);
+  /* Handshake de arranque: la nave rival y la propia nacen congeladas
+     en Unity y despeguan con el `go` del servidor (ambos listos), con
+     fallback local si el GO no llega (versiones mezcladas). */
+  const [descentSeq, setDescentSeq] = useState(0);
+  const readySentRef = useRef(false);
+  const begunDescentRef = useRef(-1);
+
+  useEffect(() => {
+    readySentRef.current = false;
+    begunDescentRef.current = -1;
+  }, [raceSeed]);
   useEffect(() => {
     if (!isRace || raceSeed === null || introSeed === raceSeed) return;
     const timer = window.setTimeout(() => setIntroSeed(raceSeed), 1400);
@@ -558,6 +632,8 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
     const onRaceStart = () => {
       flightStateRef.current = "flying";
+      setRaceCrashed(false);
+      setDescentSeq((n) => n + 1);
     };
 
     window.addEventListener("moonlander:race-start", onRaceStart);
@@ -565,51 +641,54 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       window.removeEventListener("moonlander:race-start", onRaceStart);
   }, [isRace]);
 
-  /* Telemetría → `progress`, con throttle de ~250 ms (la escena
-     emite a 12 Hz; el servidor relaya a 4). Solo en plena carrera
-     y con la última lectura de cada tramo: la posición del rival se
-     dibuja con poca frecuencia y sobra. */
   useEffect(() => {
     if (!isRace || race.phase !== "racing") return;
 
     let lastSent = 0;
-    let timer: number | null = null;
-    let latest: {
-      landings: number;
-      x: number;
-      y: number;
-      state: FlightState;
-    } | null = null;
 
     const flush = (payload: {
       landings: number;
       x: number;
       y: number;
       state: FlightState;
+      thrust?: boolean;
+      angle?: number;
     }) => {
       lastSent = Date.now();
-      latest = null;
+      telemetryLatestRef.current = null;
       sendProgress(payload);
     };
 
     const onTelemetry = (event: Event) => {
-      let parsed: { x?: unknown; y?: unknown };
+      let parsed: {
+        x?: unknown;
+        y?: unknown;
+        thrusting?: unknown;
+        angle?: unknown;
+      };
 
       try {
         parsed = JSON.parse(
           (event as CustomEvent<string>).detail,
-        ) as { x?: unknown; y?: unknown };
+        ) as typeof parsed;
       } catch {
         return; // JSON ilegible: sin posición nueva, sin frame.
       }
 
       /* `x`/`y` los añade la telemetría de Unity; si la build vieja
-         no los trae, se queda la última buena. */
+         no los trae, se queda la última buena. El motor y la
+         inclinación viajan igual: el rival los pinta en su nave. */
       if (typeof parsed.x === "number" && Number.isFinite(parsed.x)) {
         lastPosRef.current.x = parsed.x;
       }
       if (typeof parsed.y === "number" && Number.isFinite(parsed.y)) {
         lastPosRef.current.y = parsed.y;
+      }
+      if (typeof parsed.thrusting === "boolean") {
+        thrustRef.current = parsed.thrusting;
+      }
+      if (typeof parsed.angle === "number" && Number.isFinite(parsed.angle)) {
+        angleRef.current = parsed.angle;
       }
 
       const payload = {
@@ -617,14 +696,16 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         x: lastPosRef.current.x,
         y: lastPosRef.current.y,
         state: flightStateRef.current,
+        thrust: thrustRef.current,
+        angle: angleRef.current,
       };
 
       const now = Date.now();
 
       if (now - lastSent >= 250) {
-        if (timer !== null) {
-          window.clearTimeout(timer);
-          timer = null;
+        if (telemetryTimerRef.current !== null) {
+          window.clearTimeout(telemetryTimerRef.current);
+          telemetryTimerRef.current = null;
         }
         flush(payload);
         return;
@@ -633,12 +714,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       /* Cola con el último valor del tramo: si los eventos se
          cortan, el temporizador acaba mandando igual la última
          posición buena en vez de perderla. */
-      latest = payload;
-      if (timer === null) {
-        timer = window.setTimeout(
+      telemetryLatestRef.current = payload;
+      if (telemetryTimerRef.current === null) {
+        telemetryTimerRef.current = window.setTimeout(
           () => {
-            timer = null;
-            if (latest) flush(latest);
+            telemetryTimerRef.current = null;
+            if (telemetryLatestRef.current) flush(telemetryLatestRef.current);
           },
           250 - (now - lastSent),
         );
@@ -648,9 +729,61 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     window.addEventListener("moonlander:telemetry", onTelemetry);
     return () => {
       window.removeEventListener("moonlander:telemetry", onTelemetry);
-      if (timer !== null) window.clearTimeout(timer);
+      if (telemetryTimerRef.current !== null) {
+        window.clearTimeout(telemetryTimerRef.current);
+        telemetryTimerRef.current = null;
+      }
+      telemetryLatestRef.current = null;
     };
   }, [isRace, race.phase]);
+
+  /* Handshake de arranque: al primer telemetry de cada descenso se
+     avisa `ready` (pilotos, no espectadores); con el `go` del servidor
+     —o el fallback local— la nave descongela (`BeginDescent`). El
+     fallback cubre versiones mezcladas sin handshake. */
+  useEffect(() => {
+    if (!isRace || race.phase !== "racing" || !telemetryLive) return;
+
+    if (!race.spectating && !readySentRef.current) {
+      readySentRef.current = true;
+      sendReady();
+    }
+
+    if (
+      (race.go || goFallback) &&
+      begunDescentRef.current !== descentSeq
+    ) {
+      try {
+        instanceRef.current?.SendMessage("APIManager", "BeginDescent", "");
+        begunDescentRef.current = descentSeq;
+      } catch {
+        // Sin escena todavía: este efecto se repite con `ready`.
+      }
+    }
+  }, [
+    isRace,
+    race.phase,
+    race.spectating,
+    telemetryLive,
+    race.go,
+    goFallback,
+    descentSeq,
+    ready,
+  ]);
+
+  useEffect(() => {
+    if (
+      !isRace ||
+      race.phase !== "racing" ||
+      !telemetryLive ||
+      race.go
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => setFallbackBootKey(bootKey), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [isRace, race.phase, telemetryLive, race.go, descentSeq, bootKey]);
+
 
   /* El rival del servidor → la flecha de Unity (`RivalIndicator`,
      auto-creada en modo race). El wrapper ya existente no sirve
@@ -673,16 +806,18 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           y: rival.y,
           landings: rival.landings,
           state: rival.state,
+          name: race.opponent?.name ?? null,
+          thrust: rival.thrust ?? null,
+          hasThrust: typeof rival.thrust === "boolean",
+          angle: rival.angle ?? null,
+          hasAngle: typeof rival.angle === "number",
         }),
       );
     } catch {
       // Sin escena lista todavía: el siguiente frame llegará en <1 s.
     }
-  }, [isRace, race.phase, race.rival]);
+  }, [isRace, race.phase, race.rival, race.opponent, ready, telemetryLive]);
 
-  /* Montar Unity espera al `start` del servidor en carrera; en los
-     demás modos (y tras REMATCH, que suelta el seed) es directo. */
-  const bootReady = !isRace || raceSeed !== null;
 
   /* REMATCH (§5): salir y entrar de nuevo —la sala vieja se cierra
      con `leaveRace` (y con ella el seed, que desmonta Unity) y el
@@ -862,6 +997,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     boot();
 
     return () => {
+      /* Estado de boot limpio para la siguiente carrera. */
+      setReady(false);
+      setProgress(0);
+      setError(null);
+      setResult(null);
+      setRaceCrashed(false);
+      setUnlocked([]);
       cancelled = true;
       window.removeEventListener("error", onRuntimeError);
       clearModeHash();
@@ -986,7 +1128,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             por debajo de la pausa y del resultado (z-10). La pausa es
             la única puerta al menú en el móvil (allí no hay ESC). */}
         <div className="absolute right-2 top-2 z-[5] flex gap-2">
-          {ready && !error && (
+          {ready && bootReady && !error && (
             <button
               type="button"
               onClick={openMenu}
@@ -1032,7 +1174,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             que los tapan al abrirlos. Solo cuando la escena emite de
             verdad (`telemetryLive`): en la carga y sobre el splash
             "MADE WITH Unity" saldrían a cero. */}
-        {ready && telemetryLive && <GameInstruments />}
+        {bootReady && ready && telemetryLive && <GameInstruments />}
 
         {/* Marcador del rival, solo en carrera y hasta que llegue el
             overlay de resultado (también z-10). */}
@@ -1042,11 +1184,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
         {/* Controles táctiles para móvil: botones o joystick según lo
             elegido en CONTROLS. */}
-        {showTouch && (
+        {showTouch && !race.spectating && (
           <TouchControls
             layout={touchLayout}
             suspended={
-              menuOpen || result !== null || race.phase === "ended"
+              menuOpen || result !== null || race.phase === "ended" || raceCrashed
             }
             send={sendTouch}
           />
@@ -1332,6 +1474,25 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
           </div>
         )}
 
+        {/* Estrellado en carrera: sin modal, se espera al rival en pie
+            con el chip y el indicador a la vista. */}
+        {isRace && raceCrashed && race.phase === "racing" && !race.result && (
+          <div className="absolute inset-x-0 bottom-16 z-[6] flex justify-center">
+            <div className="flex items-center gap-3 border border-[#ff3b52]/60 bg-void/85 px-4 py-2.5">
+              <p className="hud text-[0.65rem] tracking-widest text-[#ff3b52]">
+                EN ESPERA DEL RIVAL
+              </p>
+              <button
+                type="button"
+                onClick={exitToMenu}
+                className="hud-chip cursor-pointer border border-vector-line px-2.5 py-1 text-[0.6rem] transition-colors hover:border-neon hover:text-neon"
+              >
+                EXIT
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Intro de emparejamiento: se ve mientras Unity carga detrás. */}
         {showMatchIntro && (
           <div
@@ -1382,7 +1543,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
                 {race.result.reason && (
                   <p className="hud text-[0.7rem] leading-relaxed tracking-widest text-vector-mid">
-                    {race.result.reason}
+                    {RACE_REASON_TEXT[race.result.reason] ?? race.result.reason}
                   </p>
                 )}
 

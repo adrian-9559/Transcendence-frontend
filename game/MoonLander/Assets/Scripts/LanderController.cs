@@ -71,6 +71,15 @@ public class LanderController : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         currentFuel = maxFuel;
 
+        // En carrera la nave nace congelada: despega con el GO del
+        // servidor (ambos pilotos listos), no al cargar cada cliente.
+        if (APIManager.ResolveMode() == "race")
+        {
+            controlsEnabled = false;
+            if (rb != null)
+                rb.simulated = false;
+        }
+
         // El FX vive en el mismo GameObject que la nave y se crea por
         // código: la escena no se toca y el reinicio lo reconstruye.
         effects = gameObject.AddComponent<LanderEffects>();
@@ -179,6 +188,16 @@ public class LanderController : MonoBehaviour
         }
     }
 
+    /** GO de la carrera: la nave despierta (física + controles). */
+    public void BeginDescent()
+    {
+        if (rb == null)
+            rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+            rb.simulated = true;
+        controlsEnabled = true;
+    }
+
     public void DisableControls()
     {
         controlsEnabled = false;
@@ -282,6 +301,7 @@ public class LanderController : MonoBehaviour
 		{
 			if (GameManager.Instance != null)
 				GameManager.Instance.RegisterAsteroidDestroyed(contactPoint);
+			rock.MarkDestroyed();
 			PlayImpactBurst(contactPoint, 0.4f);
 			Destroy(rock.gameObject);
 			return;

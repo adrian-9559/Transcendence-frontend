@@ -26,13 +26,20 @@ public class FootSensor : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (lander != null && other != null && !other.isTrigger)
+        if (lander != null && IsLandingSurface(other))
             lander.SetFootGrounded(footId, true);
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        if (lander != null && other != null && !other.isTrigger)
+        if (lander != null && IsLandingSurface(other))
             lander.SetFootGrounded(footId, false);
+    }
+
+    /** Solo cuentan terreno/plataforma: un asteroide no es suelo (tocarlo sin motor es golpe). */
+    private static bool IsLandingSurface(Collider2D other)
+    {
+        return other != null && !other.isTrigger &&
+            other.GetComponent<Asteroid>() == null;
     }
 }

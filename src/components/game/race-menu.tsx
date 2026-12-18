@@ -11,6 +11,7 @@ import {
   joinRace,
   leaveRace,
   queueRace,
+  refreshGuestIdentity,
   setRaceGuestName,
   spectateRace,
   useRace,
@@ -35,7 +36,15 @@ import {
 /** Errores que este cliente conoce de sobra (el 401 del token). */
 const ERROR_TEXT: Record<string, string> = {
   UNAUTHORIZED: "SIN SESIÓN — ENTRA PARA JUGAR",
+  unauthorized: "SIN SESIÓN — ENTRA PARA JUGAR",
   "rival-left": "EL RIVAL HA SALIDO DE LA SALA",
+  "already-in-room": "YA ESTÁS EN UNA SALA O EN COLA",
+  "invalid-code": "CÓDIGO NO VÁLIDO (6 CARACTERES)",
+  "room-not-found": "NO EXISTE ESA SALA",
+  "room-full": "ESA SALA YA ESTÁ LLENA",
+  "not-in-room": "LA SALA YA NO EXISTE — VUELVE AL MENÚ",
+  "bad-frame": "MENSAJE NO VÁLIDO",
+  "server-error": "ERROR DEL SERVIDOR — INTÉNTALO DE NUEVO",
 };
 
 const PRIMARY =
@@ -49,7 +58,7 @@ const QUIET =
 
 export function RaceMenu() {
   const race = useRace();
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
 
   /* Sub-vista propia del menú: root (los dos botones) y friends
      (crear/unirse). Vive aquí y no en el estado de la carrera porque
@@ -90,11 +99,16 @@ export function RaceMenu() {
     : race.phase === "creating"
       ? "CREANDO SALA…"
       : race.phase === "joining"
-        ? "UNIÉNDOSE…"
+        ? race.spectating
+          ? "ESPECTANDO…"
+          : "UNIÉNDOSE…"
         : "BUSCANDO RIVAL…";
 
   const cancel = () => {
     leaveRace();
+    /* Sin reabrir presencia, ALEATORIO quedaría muerto en este menú
+       (el socket de presencia se cerró con la sala). */
+    connectRacePresence();
     setView("root");
     setJoinCode("");
   };
@@ -138,15 +152,21 @@ export function RaceMenu() {
         <div className="flex w-full max-w-sm flex-col gap-3">
           <div className="grid grid-cols-2 gap-2 sm:gap-3">
             <PlayerCard
-              label="TÚ"
+              label={race.spectating ? "PILOTO 1" : "TÚ"}
               name={
-                user?.name ??
-                (guestName.trim() || race.you?.name || "PILOTO")
+                race.spectating
+                  ? (race.opponent?.name ?? "—")
+                  : (user?.name ??
+                    (guestName.trim() || race.you?.name || "PILOTO"))
               }
-              avatar={user?.avatar}
-              avatarUrl={user?.avatarUrl ?? null}
+              avatar={race.spectating ? race.opponent?.avatar : user?.avatar}
+              avatarUrl={
+                race.spectating
+                  ? (race.opponent?.avatarUrl ?? null)
+                  : (user?.avatarUrl ?? null)
+              }
             />
-            {race.opponent ? (
+            {!race.spectating && race.opponent ? (
               <PlayerCard
                 label="RIVAL"
                 name={race.opponent.name}
@@ -156,7 +176,7 @@ export function RaceMenu() {
             ) : (
               <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-vector-line px-2 py-3">
                 <p className="hud text-[0.55rem] tracking-widest text-vector-dim">
-                  RIVAL
+                  {race.spectating ? "PILOTO 2" : "RIVAL"}
                 </p>
                 <p className="hud blink text-[0.7rem] tracking-widest text-vector-mid">
                   ESPERANDO…
@@ -189,9 +209,11 @@ export function RaceMenu() {
             aria-live="polite"
             className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid"
           >
-            {race.opponent
-              ? "PREPARADOS…"
-              : "COMPARTÍE EL CÓDIGO PARA EMPEZAR"}
+            {race.spectating
+              ? "ESPECTANDO EL LOBBY…"
+              : race.opponent
+                ? "PREPARADOS…"
+                : "COMPARTÍE EL CÓDIGO PARA EMPEZAR"}
           </p>
 
           <button type="button" onClick={cancel} className={QUIET}>
@@ -224,7 +246,7 @@ export function RaceMenu() {
       ) : view === "root" ? (
         /* Los dos caminos, como botones grandes. */
         <div className="flex w-full max-w-xs flex-col gap-3">
-          {!user && (
+          {!user && authStatus === "unauthenticated" && (
             <div className="flex flex-col gap-2">
               <label
                 htmlFor="race-guest-name"
@@ -240,6 +262,7 @@ export function RaceMenu() {
                   setGuestName(value);
                   setRaceGuestName(value);
                 }}
+                onBlur={() => refreshGuestIdentity()}
                 maxLength={24}
                 autoComplete="off"
                 spellCheck={false}
@@ -270,7 +293,7 @@ export function RaceMenu() {
             {race.queueOnline < 1
               ? "SIN PILOTOS EN LÍNEA — NO SE PUEDE BUSCAR PARTIDA"
               : race.queueOnline < 2
-                ? "SOLO TÚ EN LÍNEA — SI NADIE ENTRA EN 15 S, EL SERVIDOR TE EMPAREJA CON EL BOT"
+                ? "SOLO TÚ EN LÍNEA — ESPERARÁS EN COLA HASTA QUE ENTRE UN RIVAL"
                 : `${race.queueOnline} EN LÍNEA · ${race.queueWaiting} EN COLA`}
           </p>
           <p className="hud text-[0.6rem] leading-relaxed tracking-widest text-vector-mid">
@@ -329,14 +352,14 @@ export function RaceMenu() {
             />
             <button
               type="submit"
-              disabled={joinCode.length === 0}
+              disabled={joinCode.length < 6}
               className={SECONDARY}
             >
               UNIRSE
             </button>
             <button
               type="button"
-              disabled={joinCode.length === 0}
+              disabled={joinCode.length < 6}
               onClick={() => spectateRace(joinCode)}
               className={SECONDARY}
             >

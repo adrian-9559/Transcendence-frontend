@@ -277,6 +277,37 @@ public class APIManager : MonoBehaviour
      * escena. Tras recargar la escena el objeto muere y el `== null`
      * de Unity la marca como caída, así que se vuelve a crear.
      */
+    private void Awake()
+    {
+        // Sobrevive a la recarga de escena (RETRY): un POST de partida
+        // en vuelo no muere con la escena vieja.
+        if (instance == null)
+        {
+            instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+        else if (instance != this)
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    /** Limpia la entrada táctil transitoria (arranque de cada partida). */
+    public static void ResetTransientInput()
+    {
+        TouchLeft = false;
+        TouchRight = false;
+        TouchThrust = false;
+    }
+
+    /** Descongela la nave en carrera: la web avisa el GO (ambos listos). */
+    public void BeginDescent()
+    {
+        LanderController lander = FindAnyObjectByType<LanderController>();
+        if (lander != null)
+            lander.BeginDescent();
+    }
+
     public static APIManager Ensure()
     {
         if (instance == null)
@@ -338,9 +369,18 @@ public class APIManager : MonoBehaviour
         if (SelectedMode == "landing" || SelectedMode == "race")
             return SelectedMode;
 
-        string page = Application.absoluteURL;
-        if (page != null && page.Contains("mode=race"))
-            return "race";
+        string page = Application.absoluteURL ?? "";
+        int hashIndex = page.IndexOf('#');
+        if (hashIndex >= 0)
+        {
+            foreach (string pair in page.Substring(hashIndex + 1).Split('&'))
+            {
+                if (pair == "mode=race")
+                    return "race";
+                if (pair == "mode=landing")
+                    return "landing";
+            }
+        }
 
         return "landing";
     }

@@ -90,6 +90,12 @@ export type RivalInfo = {
   x: number;
   y: number;
   state: FlightState;
+  /** Motor encendido ahora: la turbina rival se despliega. */
+  thrust?: boolean;
+  /** Inclinación del rival humano en grados. */
+  angle?: number;
+  /** Piloto emisor (el espectador recibe a los dos). */
+  playerId?: string;
 };
 
 /** `ended`: quién ganó y por qué. */
@@ -119,6 +125,10 @@ export type RaceSnapshot = {
   queueOnline: number;
   /**true cuando este cliente mira como espectador (sin plaza). */
   spectating: boolean;
+  /** Ambos pilotos listos y carrera en marcha (handshake `go`). */
+  go: boolean;
+  /** Cómo autenticó ESTA conexión (una fuente para guardas guest). */
+  authKind: "token" | "guest" | null;
 };
 
 /* ── Frames ────────────────────────────────────────────────── */
@@ -142,7 +152,10 @@ type OutFrame =
       x: number;
       y: number;
       state: FlightState;
+      thrust?: boolean;
+      angle?: number;
     }
+  | { t: "ready" }
   | { t: "landed" }
   | { t: "crash" }
   | { t: "ping" };
@@ -160,11 +173,13 @@ const IDLE: RaceSnapshot = {
   queueWaiting: 0,
   queueOnline: 0,
   spectating: false,
+  go: false,
+  authKind: null,
 };
 
 /* ── Reglas de la conexión ─────────────────────────────────── */
 
-const PING_MS = 25_000;
+const PING_MS = 5_000;
 const FIRST_BACKOFF = 1_000;
 const MAX_BACKOFF = 30_000;
 /** El cierre con el que el gateway avisa de que el token ya no vale. */
@@ -187,6 +202,10 @@ let pingTimer: ReturnType<typeof setInterval> | undefined;
 let intent: EntryFrame | null = null;
 /** Finales de carrera que aún no han podido salir. */
 let pending: OutFrame[] = [];
+/** Hay un `fetchToken` en vuelo (dos `connect` no deben solaparse). */
+let connectingFlight = false;
+/** Fallos de token consecutivos (superficie tras varios intentos). */
+let tokenFailures = 0;
 
 function announce(): void {
   for (const listener of listeners) listener(snapshot);
@@ -349,11 +368,13 @@ export function getGuestRaceStats(): GuestRaceStats {
   }
 }
 
-function saveGuestRaceStats(stats: GuestRaceStats): void {
+function saveGuestRaceStats(stats: GuestRaceStats): boolean {
   try {
     window.localStorage.setItem(GUEST_STATS_KEY, JSON.stringify(stats));
+    return true;
   } catch {
-    // Sin almacenamiento: los logros locales quedan en esta pestaña.
+    // Sin almacenamiento: no se anuncian logros que no han persistido.
+    return false;
   }
 }
 
@@ -375,7 +396,7 @@ function applyGuestRaceResult(result: "win" | "lose" | "draw"): {
     cleanLandings: before.cleanLandings + cleanLandingsThisRace,
   };
   cleanLandingsThisRace = 0;
-  saveGuestRaceStats(after);
+  if (!saveGuestRaceStats(after)) return [];
 
   const byMetric: Record<string, number> = {
     racePlayed: after.played,
@@ -478,18 +499,22 @@ function connect(): void {
   )
     return;
 
-  if (socket !== null) return;
+  if (socket !== null || connectingFlight) return;
 
+  connectingFlight = true;
   patch({ connecting: true });
 
   void fetchToken().then(
     ({ frame, url }) => {
+      connectingFlight = false;
       /* Entre el `await` y aquí la sala puede haberse cerrado. */
       if (stopped || socket !== null) return;
 
+      tokenFailures = 0;
       open(frame, url);
     },
     (error: unknown) => {
+      connectingFlight = false;
       if (stopped) return;
 
       if (error instanceof TokenError && error.status === 401) {
@@ -501,6 +526,21 @@ function connect(): void {
           error: "UNAUTHORIZED",
           ...(entryPhase(snapshot.phase)
             ? { phase: "idle" as RacePhase }
+            : {}),
+        });
+        return;
+      }
+
+      // Backend caído/rechazando: tras varios intentos se surfacea el
+      // error en vez de girar en "CONECTANDO…" para siempre.
+      tokenFailures += 1;
+      if (tokenFailures >= 5) {
+        stopped = true;
+        patch({
+          connecting: false,
+          error: "server-error",
+          ...(entryPhase(snapshot.phase)
+            ? { phase: "idle" as RacePhase, spectating: false }
             : {}),
         });
         return;
@@ -527,6 +567,7 @@ function open(
   socket = live;
 
   live.onopen = () => {
+    if (socket !== live) return;
     /* El auth es el PRIMER frame, igual que en el chat: sin él el
        gateway cierra a los pocos segundos con 4401. */
     try {
@@ -535,8 +576,12 @@ function open(
       // El `onclose` de abajo se encarga.
     }
 
-    retries = 0;
-    patch({ connecting: false });
+    /* El backoff solo se resetea con frames útiles (ver `receive`):
+       un acepta-y-cierra sin frames no debe reconectar cada 1 s. */
+    patch({
+      connecting: false,
+      authKind: "token" in authFrame ? "token" : "guest",
+    });
 
     /* Lo que el jugador estaba haciendo cuando se cayó la conexión:
        la acción de entrada se reenvía, la telemetría no (llega sola
@@ -545,12 +590,15 @@ function open(
 
     const queued = pending;
     pending = [];
-    for (const frame of queued) send(frame);
+    for (const frame of queued) {
+      if (!send(frame)) pending.push(frame);
+    }
 
     startPing();
   };
 
   live.onmessage = (event) => {
+    if (socket !== live) return;
     if (typeof event.data !== "string") return;
 
     let frame: unknown;
@@ -566,7 +614,9 @@ function open(
   };
 
   live.onclose = (event) => {
-    if (socket === live) socket = null;
+    /* Un cierre viejo no apaga al socket nuevo (ping ni reconexión). */
+    if (socket !== live) return;
+    socket = null;
 
     stopPing();
 
@@ -574,7 +624,24 @@ function open(
 
     if (event.code === CLOSE_AUTH_REQUIRED) {
       stopped = true;
-      patch({ connecting: false, error: "UNAUTHORIZED" });
+      if (snapshot.phase === "racing") {
+        /* Carrera fantasma evitada: fin visible, no vuelo sin árbitro. */
+        patch({
+          connecting: false,
+          error: "UNAUTHORIZED",
+          queueOnline: 0,
+          queueWaiting: 0,
+          phase: "ended",
+          result: { result: "draw", reason: "disconnect", unlocked: [] },
+        });
+      } else {
+        patch({
+          connecting: false,
+          error: "UNAUTHORIZED",
+          queueOnline: 0,
+          queueWaiting: 0,
+        });
+      }
       return;
     }
 
@@ -627,7 +694,15 @@ function receive(frame: unknown): void {
       const code = typeof value.code === "string" ? value.code : null;
       if (!code) return;
 
-      patch({ phase: "lobby", code, error: null });
+      retries = 0;
+      patch({
+        phase: "lobby",
+        code,
+        error: null,
+        seed: null,
+        rival: null,
+        result: null,
+      });
       return;
     }
 
@@ -638,16 +713,21 @@ function receive(frame: unknown): void {
       const code = typeof value.code === "string" ? value.code : null;
       const opponent = toPlayer(value.opponent);
 
+      retries = 0;
       patch({
         phase: "lobby",
         ...(code !== null ? { code } : {}),
         ...(opponent !== null ? { opponent } : {}),
         error: null,
+        seed: null,
+        rival: null,
+        result: null,
       });
       return;
     }
 
     case "queued":
+      retries = 0;
       patch({ phase: "queueing", error: null });
       return;
 
@@ -655,28 +735,73 @@ function receive(frame: unknown): void {
       const seed = toSeed(value.seed);
       if (seed === null) return;
 
-      cleanLandingsThisRace = 0;
+      retries = 0;
+      // Idempotente ante un segundo `start` de la misma carrera (otro
+      // socket solapado): no resetea contadores ni progreso rival.
+      const sameRace = snapshot.phase === "racing" && snapshot.seed === seed;
+      if (!sameRace) cleanLandingsThisRace = 0;
       patch({
         phase: "racing",
         seed,
+        code:
+          typeof value.code === "string" && value.code
+            ? value.code
+            : snapshot.code,
         you: toPlayer(value.you) ?? snapshot.you,
         opponent: toPlayer(value.opponent) ?? snapshot.opponent,
         error: null,
+        result: sameRace ? snapshot.result : null,
+        rival: sameRace ? snapshot.rival : null,
+        go: sameRace ? snapshot.go : false,
       });
       intent = null;
       return;
     }
 
-    case "rival":
+    case "go":
+      retries = 0;
+      patch({ go: true, error: null });
+      return;
+
+    case "rival": {
+      if (
+        typeof value.x !== "number" ||
+        !Number.isFinite(value.x) ||
+        typeof value.y !== "number" ||
+        !Number.isFinite(value.y)
+      ) {
+        return;
+      }
+      const playerId =
+        typeof value.playerId === "string" ? value.playerId : undefined;
+      // Espectador: se queda con el primer piloto recibido; el otro
+      // no pisa su chip alternando piloto en cada frame.
+      if (
+        snapshot.spectating &&
+        snapshot.rival?.playerId &&
+        playerId &&
+        playerId !== snapshot.rival.playerId
+      ) {
+        return;
+      }
+      retries = 0;
       patch({
         rival: {
           landings: int(value.landings, 0),
-          x: num(value.x, 0),
-          y: num(value.y, 0),
+          x: value.x,
+          y: value.y,
           state: toFlight(value.state),
+          thrust:
+            typeof value.thrust === "boolean" ? value.thrust : undefined,
+          angle:
+            typeof value.angle === "number" && Number.isFinite(value.angle)
+              ? value.angle
+              : undefined,
+          playerId,
         },
       });
       return;
+    }
 
     case "ended": {
       const result =
@@ -684,11 +809,19 @@ function receive(frame: unknown): void {
           ? value.result
           : null;
       if (result === null) return;
+      // Duplicado (otro socket solapado): solo la transición racing→ended
+      // aplica stats/logros locales.
+      if (snapshot.phase !== "racing") return;
 
+      retries = 0;
+      const isGuest =
+        snapshot.authKind !== null
+          ? snapshot.authKind === "guest"
+          : authKind === "guest";
       /* Invitado: el servidor no apunta nada; los logros de esta
          carrera se calculan y guardan en local (feedback en el overlay). */
       const localUnlocked =
-        authKind === "guest" && !snapshot.spectating
+        isGuest && !snapshot.spectating
           ? applyGuestRaceResult(result)
           : [];
       const serverUnlocked = (Array.isArray(value.unlocked) ? value.unlocked : [])
@@ -718,19 +851,95 @@ function receive(frame: unknown): void {
     }
 
     case "error": {
-      /* Un error de sala devuelve al menú (con el código para
-         enseñarlo); en plena carrera solo se anota: el árbitro es el
-       que decide, y su `ended` llegará detrás. */
       const code = typeof value.code === "string" ? value.code : "INTERNAL_ERROR";
+
+      /* Replay contra un asiento ya creado: cerrar el socket libera la
+         plaza en el servidor y el siguiente intento nace limpio. */
+      if (code === "already-in-room" && entryPhase(snapshot.phase)) {
+        intent = null;
+        const live = socket;
+        socket = null;
+        stopPing();
+        try {
+          live?.close();
+        } catch {
+          // Ya estaba cerrado.
+        }
+        patch({
+          phase: "idle",
+          error: code,
+          connecting: false,
+          spectating: false,
+          code: null,
+          seed: null,
+          you: null,
+          opponent: null,
+          rival: null,
+          result: null,
+          go: false,
+          authKind: null,
+        });
+        return;
+      }
+
+      /* Sin asiento en plena carrera (desconexión/reinicio del
+         servidor): fin visible en vez de carrera fantasma. */
+      if (
+        snapshot.phase === "racing" &&
+        (code === "not-in-room" || code === "rival-left")
+      ) {
+        intent = null;
+        patch({
+          phase: "ended",
+          error: code,
+          result: { result: "draw", reason: "disconnect", unlocked: [] },
+        });
+        return;
+      }
+
+      if (snapshot.spectating && code === "rival-left") {
+        intent = null;
+        patch({
+          phase: "idle",
+          error: code,
+          connecting: false,
+          spectating: false,
+          code: null,
+          seed: null,
+          you: null,
+          opponent: null,
+          rival: null,
+          result: null,
+          go: false,
+        });
+        return;
+      }
+
       const back = entryPhase(snapshot.phase);
 
       if (back) intent = null;
 
-      patch({ error: code, ...(back ? { phase: "idle" as RacePhase } : {}) });
+      patch({
+        error: code,
+        ...(back
+          ? {
+              phase: "idle" as RacePhase,
+              spectating: false,
+              code: null,
+              seed: null,
+              you: null,
+              opponent: null,
+              rival: null,
+              result: null,
+              go: false,
+            }
+          : {}),
+      });
       return;
     }
 
     case "queue-status":
+      retries = 0;
       patch({
         queueWaiting: int(value.waiting, snapshot.queueWaiting),
         queueOnline: int(value.online, snapshot.queueOnline),
@@ -747,12 +956,6 @@ function receive(frame: unknown): void {
 }
 
 /* ── Normalización: lo que llega de fuera se comprueba aquí ── */
-
-function num(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : fallback;
-}
 
 function int(value: unknown, fallback: number): number {
   return Number.isInteger(value) ? (value as number) : fallback;
@@ -814,6 +1017,7 @@ function startEntry(frame: EntryFrame): void {
     rival: null,
     result: null,
     error: null,
+    go: false,
   });
 
   /* Si el socket ya está abierto, la acción sale ya; si no, sale
@@ -856,6 +1060,25 @@ export function connectRacePresence(): void {
   if (socket !== null || intent !== null) return;
   stopped = false;
   retries = 0;
+  tokenFailures = 0;
+  connect();
+}
+
+/**
+ * Reautentica la presencia con la identidad guardada (nombre guest
+ * tecleado después de abrir el socket). Solo en idle y sin intent:
+ * en plena acción el asiento lo manda la conexión actual.
+ */
+export function refreshGuestIdentity(): void {
+  if (stopped || intent !== null || snapshot.phase !== "idle") return;
+  if (snapshot.authKind !== "guest") return;
+  const live = socket;
+  socket = null;
+  try {
+    live?.close();
+  } catch {
+    // Ya estaba cerrado.
+  }
   connect();
 }
 
@@ -871,6 +1094,7 @@ export function leaveRace(): void {
   intent = null;
   pending = [];
   retries = 0;
+  tokenFailures = 0;
 
   clearTimeout(reconnectTimer);
   stopPing();
@@ -898,10 +1122,18 @@ export function sendProgress(progress: {
   x: number;
   y: number;
   state: FlightState;
+  thrust?: boolean;
+  angle?: number;
 }): void {
   if (stopped || snapshot.spectating) return;
 
   send({ t: "progress", ...progress });
+}
+
+/** Unity cargó y vuela: el servidor espera al otro piloto para el GO. */
+export function sendReady(): void {
+  if (stopped || snapshot.spectating) return;
+  send({ t: "ready" });
 }
 
 /** Aterrizaje bueno visto en `moonlander:match-result`. */
@@ -922,7 +1154,14 @@ function deliver(frame: OutFrame): void {
   if (stopped) return;
   if (send(frame)) return;
 
-  if (pending.length < MAX_PENDING) pending.push(frame);
+  if (pending.length >= MAX_PENDING) {
+    if (!("t" in frame) || frame.t !== "crash") return;
+    // El crash manda: desplaza al landed más viejo (o al primero).
+    const idx = pending.findIndex((f) => "t" in f && f.t === "landed");
+    if (idx >= 0) pending.splice(idx, 1);
+    else pending.shift();
+  }
+  pending.push(frame);
 }
 
 /* ══ SUSCRIPCIÓN ══════════════════════════════════════════════ */

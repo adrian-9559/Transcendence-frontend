@@ -9,9 +9,11 @@ piezas añadidas (semilla por URL, posición en la telemetría e indicador
 del rival) y un árbitro en el backend que decide quién gana.
 
 **Sin cuenta también se puede**: dos navegadores sin registrarse se
-emparejan en aleatorio (o por código) y juegan enteros; lo único que no
-reciben los invitados es logro y guardado de partida, porque no hay
-cuenta a la que apuntarlos.
+emparejan en aleatorio (o por código) y juegan enteros. En el servidor
+no se les guarda nada (sin cuenta a la que apuntar); en el navegador,
+sus logros de carrera se calculan en local y se enseñan en el overlay
+de fin (§8). **No hay rivales sintéticos**: toda carrera es contra
+otro humano.
 
 ---
 
@@ -30,10 +32,12 @@ una sala aplica este árbol, en este orden:
    - rival con 0 → P queda `crashed` y la carrera **sigue**: si el rival
      aterriza limpio ≥1 → gana el rival; si el rival también explota →
      **empate** (`both-crashed`).
-2. **Desconexión o inactividad >10 s** de P (sin frames válidos): mismo
-   árbol que el crash, pero si el rival lleva 0 aterrizajes es empate
-   directo (`disconnect`) — no hay vuelta atrás: la sala se cierra.
-3. **5 minutos sin fin**: gana quien tenga más aterrizajes limpios;
+2. **Desconexión o inactividad >10 s** de P (sin frames válidos): quien
+   se va estrellado pierde siempre; si no, mismo árbol que el crash
+   (rival a 0 → empate directo, `disconnect`). Si **los dos** van
+   inactivos, deciden los aterrizajes. La sala se cierra.
+3. **5 minutos sin fin** (desde el `go`, §4): gana quien tenga más
+   aterrizajes limpios — un estrellado no gana por fallback —;
    igual → empate (`timeout`).
 
 El progreso ("ir más lejos" / más aterrizajes) **solo** decide el
@@ -54,7 +58,7 @@ En `/game`, la mitad derecha (**RACE**) abre el menú de la carrera
 |---|---|
 | **CON AMIGOS → CREAR SALA** | El servidor crea una sala con código de 6 caracteres. El lobby lo enseña con botón COPIAR; al entrar el segundo, la carrera arranca sola. |
 | **CON AMIGOS → UNIRSE** | Campo para el código de 6. Si no existe → `room-not-found`; si ya hay 2 → `room-full`. |
-| **ALEATORIO** | Entra en la cola del servidor ("BUSCANDO RIVAL…"). Al emparejarse con otra persona, el servidor crea la sesión con su semilla y arranca. |
+| **ALEATORIO** | Entra en la cola del servidor ("BUSCANDO RIVAL…") y espera a otra persona (sin rival, la cola expira a los 2 min). Al emparejarse, el servidor crea la sesión con su semilla y arranca. El menú enseña la presencia en vivo y bloquea la búsqueda sin ningún piloto en línea. |
 
 El lobby muestra a los dos pilotos (avatar y nombre si hay cuenta;
 nombre visible si es invitado) y arranca **automático** en cuanto hay
@@ -91,9 +95,9 @@ ni guardan la partida (el modal de resultado lo dice como en ENDLESS).
 |---|---|---|
 | Entrar (amigos/aleatorio) | ✅ | ✅ |
 | Nombre en el lobby | nombre del perfil | el escrito en el menú |
-| Logros de carrera (§8) | ✅ | ❌ (sin cuenta) |
+| Logros de carrera (§8) | ✅ en servidor | locales en el overlay (sin persistir en servidor) |
 | Partida en el historial/ranking | ✅ (vía Unity) | ❌ (queda local) |
-| Re-entrar a la misma sala al reconectar | mismo id | mismo id en la pestaña |
+| Reconectar tras una caída | mismo id: si el servidor ya cerró la sala, la carrera termina en visible (fin por desconexión); no se reanuda | mismo id en la pestaña; idem |
 
 ## 4. Protocolo WebSocket `/api/race`
 
@@ -110,22 +114,25 @@ Cliente → servidor:
 | `{t:"create"}` | CREAR SALA | — |
 | `{t:"join", code}` | UNIRSE | código de 6 |
 | `{t:"queue"}` | ALEATORIO | — |
-| `{t:"progress", landings, x, y, state}` | Telemetría ~4 Hz | `state`: `flying\|landed\|crashed` |
+| `{t:"progress", landings, x, y, state, thrust?, angle?}` | Telemetría ~4 Hz | `state`: `flying\|landed\|crashed`; turbo e inclinación del piloto |
 | `{t:"landed"}` | Aterrizaje limpio (lo manda la web al ver `match-result` success) | — |
 | `{t:"crash"}` | Crash (idem, outcome crash) | — |
-| `{t:"ping"}` | Latido del cliente (25 s) | — |
+| `{t:"ready"}` | Unity cargó y vuela (con telemetría) | — |
+| `{t:"spectate", code}` | Ver una sala sin plaza | código de 6 |
+| `{t:"ping"}` | Latido del cliente (5 s) | — |
 
 Servidor → cliente:
 
 | Frame | Campos |
 |---|---|
 | `{t:"created", code}` | sala en lobby, esperando rival |
-| `{t:"joined", code, opponent:{id,name,guest}}` | llegó el rival (a los dos) |
+| `{t:"joined", code, opponent:{id,name,guest,avatarUrl}}` | llegó el rival (a los dos) |
 | `{t:"queued"}` | en cola aleatoria |
-| `{t:"start", seed, you:{...}, opponent:{...}}` | arranca: mismo terreno para ambos |
-| `{t:"rival", landings, x, y, state}` | progreso del rival (relay con throttle 250 ms) |
-| `{t:"ended", result, reason, unlocked:[{code,tier,title}]}` | fin, relativo a quien lo recibe |
-| `{t:"error", code}` | `bad-frame\|unauthorized\|invalid-code\|room-not-found\|room-full\|already-in-room\|not-in-room` |
+| `{t:"start", code, seed, you:{...}, opponent:{...}}` | sala lista: mismo terreno para ambos (nave aún congelada) |
+| `{t:"go"}` | los dos pilotos están listos: a volar (reloj e inactividad desde aquí) |
+| `{t:"rival", landings, x, y, state, playerId, thrust?, angle?}` | progreso del rival (relay con throttle 250 ms; aterrizajes autoritativos) |
+| `{t:"ended", result, reason, unlocked:[{code,tier,title}]}` | fin, relativo a quien lo recibe (espectador: neutro) |
+| `{t:"error", code}` | `bad-frame\|unauthorized\|invalid-code\|room-not-found\|room-full\|already-in-room\|not-in-room\|rival-left\|server-error` |
 | `{t:"queue-status",waiting,online}` (presencia para el menú) · `{t:"pong"}` | respuesta al ping |
 
 Detalles que importan:
@@ -144,8 +151,9 @@ Detalles que importan:
   test de regresión de coexistencia).
 - **La sala es del proceso**: instancia única en memoria (como el
   chat). Un reinicio del backend pierde salas y cola a media carrera:
-  el cliente lo trata como desconexión y el árbitro cierra con empate
-  o victoria según §1 al barrer la inactividad.
+  al reconectar, el primer `progress` recibe `not-in-room` y el
+  cliente cierra la carrera en visible (fin por desconexión) en vez de
+  seguir volando sin árbitro.
 
 ## 5. El servidor crea la sesión (aleatorio)
 
@@ -175,8 +183,9 @@ por código.
 ## 6. La web (frontend)
 
 - **`src/lib/race.ts`** — el módulo del socket: estado
-  (`idle→creating/joining/queueing→lobby→racing→ended`), conexión en
-  demanda (solo al pulsar CREAR/UNIRSE/ALEATORIO), ping de 25 s,
+  (`idle→creating/joining/queueing→lobby→racing→ended`), conexión de
+  presencia al montar el menú (conteo) y de partida al pulsar
+  CREAR/UNIRSE/ALEATORIO, ping de 5 s,
   backoff 1 s→30 s con reenvío de la acción de entrada, y la identidad
   invitada (§3). Se consume con `useRace()` / `getRaceSnapshot()`.
 - **`src/components/game/race-menu.tsx`** — el menú de la §2 (dentro de
@@ -206,15 +215,21 @@ por código.
   `#mode=race&seed=N` los dos clientes —y cada RETRY, que relee la URL—
   generan **el mismo terreno**. Sin el parámetro, el comportamiento es
   el de siempre (semilla aleatoria por partida).
-- **Telemetría con posición**: `HUDController` añade `x`/`y` al payload
-  (además de fuel/velocidades/altitud), para el indicador del rival.
+- **Telemetría con posición y motor**: `HUDController` añade `x`/`y` y
+  `thrusting` al payload (además de fuel/velocidades/altitud), para la
+  nave del rival y su turbina.
 - **`RivalIndicator.cs`** (nuevo, UI por código, sin tocar la escena):
-  solo activo en `mode=race`. Chip `RIVAL: N · VOLANDO/ATERRIZADO/
-  EXPLOTADO` (rojo al explotar), marcador sobre el rival si está en
-  pantalla y flecha en el borde apuntando hacia él si no. Se crea solo
-  (`Ensure()`) y recibe el estado con `SendMessage("RivalIndicator",
-  "SetRival", json)` a ~4 Hz. Sobrevive al RETRY (canvas colgado del
-  propio indicador con `DontDestroyOnLoad`).
+  solo activo en `mode=race`. El rival es **una nave**: casco del
+  lander con la turbina desplegada cuando su motor va encendido (capas
+  glow/llama/núcleo/flash con encendido progresivo, como los FX del
+  jugador), inclinada como su piloto (ángulo mandado) o por su
+  velocidad, y chip `NOMBRE: N · VOLANDO/ATERRIZADO/EXPLOTADO` (oculto
+  hasta el primer frame). Sin sprite recuperable queda el diamante,
+  y fuera de pantalla, la flecha del borde. Se crea solo (`Ensure()`)
+  y recibe el estado con `SendMessage("RivalIndicator","SetRival", json)`
+  a ~4–10 Hz. La nave (propia y rival) nace congelada y despega con el
+  `go` (§4). Sobrevive al RETRY (`DontDestroyOnLoad`), con el estado
+  del rival limpiado en cada descenso.
 - **`moonlander:race-start`**: `GameManager.Start` avisa en cada carga
   de escena en modo carrera; la web vuelve el estado del vuelo a
   `flying` (sin esto, tras un aterrizaje bueno el rival se quedaba
@@ -245,9 +260,10 @@ esa carrera (jugada siempre; victoria/empate según resultado;
 aterrizajes limpios acumulados en la sala), y lo recién desbloqueado
 viaja en el frame `ended` (con título) para que el overlay lo enseñe.
 Un fallo al registrar se anota y la carrera se anuncia igual. El
-invitado no tiene cuenta: para él `unlocked` viene vacío, a
-propósito. El progreso se ve en `/achievements` como el resto del
-catálogo (manda el backend).
+invitado no tiene cuenta: el `unlocked` **del servidor** viene vacío
+para él, pero el cliente calcula sus logros locales de la carrera y
+los mezcla en el overlay de fin (sin persistirlos en el servidor).
+El progreso de cuenta se ve en `/achievements` (manda el backend).
 
 ## 9. Probarlo en local
 
@@ -278,7 +294,7 @@ Requiere backend y frontend en marcha (raíz del padre: Docker, o los
 | `400` al abrir el WebSocket de carrera **y** "Invalid frame header" en el chat | Dos `WebSocketServer` con `{server}` en el mismo servidor HTTP (ver §4). Ambos gateways van con `noServer` + guardia. |
 | `room-full` / `room-not-found` | Código mal tecleado o sala ya cerrada al terminar la carrera anterior (REMATCH crea una nueva). |
 | El rival no se mueve / no llega nunca | La telemetría solo se relaya en `racing` y con throttle de 250 ms; si el rival está en el menú, no hay `start` todavía. |
-| El invitado no desbloquea nada | Correcto por diseño (§3): sin cuenta no hay progreso que guardar. |
+| El invitado no desbloquea nada **en el servidor** | Correcto por diseño (§3): sin cuenta no hay progreso que guardar allí; en local sí se le calculan y enseñan en el overlay. |
 
 ## 11. Límites conocidos
 
@@ -286,9 +302,9 @@ Requiere backend y frontend en marcha (raíz del padre: Docker, o los
   (igual que el chat). Escalar a varias instancias exigiría llevar la
   cola y el árbitro a algo compartido (hoy fuera de alcance).
 - **Dos plazas por sala** (más espectadores sin plaza, §4). El
-  emparejamiento de aleatorio es FIFO estricto, sin niveles; si nadie
-  entra en 15 s, el servidor empareja con un **bot** (progreso
-  sintético relayado como cualquier rival).
+  emparejamiento de aleatorio es FIFO estricto y **sin rivales
+  sintéticos**: sin segundo humano, la cola espera y expira a los
+  2 min.
 - **Invitados**: sin persistencia en el servidor (nada se guarda en
   BD). Sus logros de carrera sí se calculan y guardan **en local**
   (`ll.guest.raceStats`) y se enseñan en el overlay al terminar,

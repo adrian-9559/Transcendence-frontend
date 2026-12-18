@@ -22,6 +22,8 @@ public class HUDController : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float warningStart = 0.65f;
 
+    private bool finalTelemetryEmitted;
+
     /** Frecuencia de la telemetría hacia los relojes de la web. */
     private const float TelemetryInterval = 1f / 12f;
     private float telemetryClock;
@@ -100,7 +102,13 @@ public class HUDController : MonoBehaviour
         if (telemetryClock >= TelemetryInterval)
         {
             telemetryClock = 0f;
-            EmitTelemetry(horizontalSpeed, verticalSpeed, altitude, rules);
+            bool ended = rules != null && rules.GameEnded;
+            if (!ended || !finalTelemetryEmitted)
+            {
+                EmitTelemetry(horizontalSpeed, verticalSpeed, altitude, rules);
+                if (ended)
+                    finalTelemetryEmitted = true;
+            }
         }
     }
 
@@ -124,6 +132,9 @@ public class HUDController : MonoBehaviour
             // `progress` y el rival la dibuja con RivalIndicator.
             x = lander.transform.position.x,
             y = lander.transform.position.y,
+            // Motor encendido AHORA: el rival despliega su turbina
+            // exactamente cuando su piloto empuja el acelerador.
+            thrusting = lander.IsThrusting,
         };
 
         WebBridge.NotifyTelemetry(JsonUtility.ToJson(payload));
@@ -143,6 +154,7 @@ public class HUDController : MonoBehaviour
         public float hLimit;
         public float x;
         public float y;
+        public bool thrusting;
     }
 
     private Color LimitColor(float value, float limit)
