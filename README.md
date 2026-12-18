@@ -9,7 +9,7 @@ usuario.
 **Stack**: Next.js 16 (App Router, Server Actions, `proxy.ts`) + React
 19 + Tailwind CSS 4. El backend vive en el repo `Transcendence-backend`
 (submódulo `backend` del padre); la única fuente de verdad de logros y
-niveles es su base de datos (ver `docs/LOGROS.md`).
+niveles es su base de datos (ver [`docs/LOGROS.md`](docs/LOGROS.md)).
 
 Repo independiente pero integrado como submódulo en
 [`Transcendence`](https://github.com/adrian-9559/Transcendence) (padre).
@@ -18,12 +18,12 @@ Repo independiente pero integrado como submódulo en
 
 | Guía | Qué cubre |
 | --- | --- |
-| `docs/USO.md` | arrancar en local, fallos de login, ramas y commits |
-| `docs/UNITY.md` | el módulo de juego: scripts, builds, flujo de partidas, puente web |
-| `docs/MULTIPLAYER.md` | la carrera online (RACE): invitados sin cuenta, aleatorio, protocolo WS, árbitro y logros |
-| `docs/LOGROS.md` | catálogo de logros en la BD y recalibración de umbrales |
-| `docs/I18N.md` | traducciones ES/EN/FR: cómo funciona, cómo añadir claves y archivos utilizados |
-| `docs/BACKEND-*.md` | planes históricos de petición al backend (ya implementados) |
+| [`docs/USO.md`](docs/USO.md) | arrancar en local, fallos de login, ramas y commits |
+| [`docs/UNITY.md`](docs/UNITY.md) | el módulo de juego: scripts, builds, flujo de partidas, puente web |
+| [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md) | la carrera online (RACE): invitados sin cuenta, aleatorio, protocolo WS, árbitro y logros |
+| [`docs/LOGROS.md`](docs/LOGROS.md) | catálogo de logros en la BD y recalibración de umbrales |
+| [`docs/I18N.md`](docs/I18N.md) | traducciones ES/EN/FR: cómo funciona, cómo añadir claves y archivos utilizados |
+| [`docs/BACKEND-AVATAR-PHOTO-PLAN.md`](docs/BACKEND-AVATAR-PHOTO-PLAN.md), [`docs/BACKEND-LEVEL-PLAN.md`](docs/BACKEND-LEVEL-PLAN.md), [`docs/BACKEND-PEDIDO.md`](docs/BACKEND-PEDIDO.md), [`docs/BACKEND-PROFILE-PLAN.md`](docs/BACKEND-PROFILE-PLAN.md) | planes históricos de petición al backend (ya implementados) |
 
 ---
 
@@ -59,7 +59,7 @@ primer paso. Tras un error no se borra lo escrito. El `?next=` guarda a dónde v
 > los 15 min sin tráfico), el primer intento lo despierta y tarda hasta
 > ~1 min. El login reintenta solo una vez con backoff de 20 s y, si aun
 > así no hay respuesta, enseña `THE SERVER IS WAKING UP — WAIT A FEW
-> SECONDS AND TRY AGAIN`. Detalle en `docs/USO.md` §2.
+> SECONDS AND TRY AGAIN`. Detalle en [`docs/USO.md`](docs/USO.md) §2.
 
 ### Modos (`/game`)
 
@@ -145,7 +145,7 @@ estilo y el color de tema del usuario: titular por desenlace (neón en
 estado `SYNCING…` / `SYNCED ✓`, logros recién desbloqueados, y
 botones `RETRY` (recarga la escena) y `EXIT TO MENU`. Si la sesión cayó
 a mitad de partida (401), redirige al login en vez de enseñar el error
-crudo. Todo el detalle en `docs/UNITY.md` §5.2, §6.4–6.5 y §7–8.
+crudo. Todo el detalle en [`docs/UNITY.md`](docs/UNITY.md) §5.2, §6.4–6.5 y §7–8.
 
 ### Logros (`/achievements`)
 
@@ -155,7 +155,7 @@ Rejilla con buscador, filtros y orden: cada tarjeta enseña niveles
 I/II/III, barra de progreso y valor actual. **Manda el backend** (`GET
 /api/achievements`): la lista local es solo respaldo si la ruta no
 contesta. Umbrales recalibrados a la escala real del juego el
-16/12/2026 (ver `docs/LOGROS.md`). Los de carrera (ACH-010…013: jugar,
+16/12/2026 (ver [`docs/LOGROS.md`](docs/LOGROS.md)). Los de carrera (ACH-010…013: jugar,
 ganar, aterrizar limpio y empatar en multijugador) los alimenta el
 árbitro de la carrera, no el payload de la partida.
 
@@ -293,7 +293,7 @@ devuelve a `?next=`.
 
 ---
 
-## 4. El juego (resumen; el detalle en `docs/UNITY.md`)
+## 4. El juego (resumen; el detalle en [`docs/UNITY.md`](docs/UNITY.md))
 
 - Proyecto Unity 6000.6 (URP, Input System) en `game/MoonLander/`,
   escena única procedural: terreno infinito por trozos, plataformas con
