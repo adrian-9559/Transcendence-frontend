@@ -4,7 +4,6 @@ import {
   encodeGoogleState,
   GOOGLE_STATE_COOKIE,
   googleClientId,
-  googlePublicOrigin,
   googleRedirectUri,
   newGoogleState,
   safeInternalPath,
@@ -29,10 +28,7 @@ export async function GET(request: Request): Promise<Response> {
   const clientId = googleClientId();
 
   if (!clientId) {
-    // Ojo: nunca `request.url` como base — tras el proxy nginx es el
-    // puerto interno (5500) y el navegador iría a un puerto cerrado.
-    const base = googlePublicOrigin(request) || request.url;
-    return NextResponse.redirect(new URL("/signin?error=google", base));
+    return NextResponse.redirect(new URL("/signin?error=google", request.url));
   }
 
   const next = safeInternalPath(new URL(request.url).searchParams.get("next"));

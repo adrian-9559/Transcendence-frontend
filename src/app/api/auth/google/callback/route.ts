@@ -3,7 +3,6 @@ import { apiGoogleExchange } from "@/lib/api";
 import {
   decodeGoogleState,
   GOOGLE_STATE_COOKIE,
-  googlePublicOrigin,
   googleRedirectUri,
 } from "@/lib/google-oauth";
 import { createSession } from "@/lib/session";
@@ -38,12 +37,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     return response;
   };
 
-  // Ojo: nunca `request.url` como base — tras el proxy nginx es el
-  // puerto interno (5500) y el navegador iría a un puerto cerrado.
-  const base = googlePublicOrigin(request) || request.url;
-
   const fail = (): Response =>
-    clearState(NextResponse.redirect(new URL("/signin?error=google", base)));
+    clearState(
+      NextResponse.redirect(new URL("/signin?error=google", request.url)),
+    );
 
   const params = request.nextUrl.searchParams;
   const payload = decodeGoogleState(
@@ -73,5 +70,5 @@ export async function GET(request: NextRequest): Promise<Response> {
     return fail();
   }
 
-  return clearState(NextResponse.redirect(new URL(payload.next, base)));
+  return clearState(NextResponse.redirect(new URL(payload.next, request.url)));
 }
