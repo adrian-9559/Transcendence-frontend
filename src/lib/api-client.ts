@@ -112,7 +112,8 @@ function isEnvelope(value: unknown): value is Envelope<unknown> {
  * servidor, el segundo ya lo pilla caliente. El backoff de 20 s cubre
  * el arranque (~10-20 s en Render); el timeout de 45 s cubre el caso
  * en que el primer intento se queda colgado esperando al despertar.
- * Solo se reintenta sin respuesta o con 5xx —nunca con 4xx, donde
+ * Solo se reintenta sin respuesta, con 5xx o con una respuesta que no
+ * es JSON (la página de despertar de Render) —nunca con 4xx, donde
  * repetir el mismo body no cambia nada— y el reintento se pide
  * explícito (`retries: 1`) porque no todo POST es idempotente (una
  * partida reenviada contaría dos veces): lo usan el login, el
@@ -160,6 +161,15 @@ export async function call<T>(
     try {
       body = await response.json();
     } catch {
+      // No-JSON: típico de Render despertando (página HTML/503 vacío del
+      // proxy), no del backend. Mismo reintento que ante un 5xx: al
+      // segundo intento el servicio ya suele estar arriba y responder
+      // el sobre JSON de verdad.
+      if (attempt < retries) {
+        attempt++;
+        await sleep(20_000);
+        continue;
+      }
       throw new ApiError(
         502,
         "API_BAD_RESPONSE",
