@@ -4,6 +4,7 @@ import { getMatchHistory } from "@/lib/matches";
 import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
 import { PageShell } from "@/components/layout/page-shell";
 import { ProfileSubpageTitle } from "@/components/profile/profile-subpage-title";
+import { serverLocale, serverT } from "@/lib/i18n-server";
 
 /**
  * Todas tus partidas, con la misma forma que `/achievements`: título,
@@ -12,9 +13,12 @@ import { ProfileSubpageTitle } from "@/components/profile/profile-subpage-title"
  * como los logros (`proxy.ts` y `auth-provider.tsx`).
  */
 
-export const metadata = {
-  title: "MATCHES — LUNAR LANDER",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("nav.page.matches")} — LUNAR LANDER`,
+  };
+}
 
 export default async function MatchesPage() {
   await requireUser();

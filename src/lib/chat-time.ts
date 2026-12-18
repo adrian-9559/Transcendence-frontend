@@ -14,15 +14,35 @@
  * aquí la columna de horas es exactamente el sitio donde se nota.
  */
 
-const clock = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-});
+import { DICTIONARIES, type Locale } from "./i18n";
 
-const day = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit",
-  month: "short",
-});
+/* Un formateador por idioma, construido la primera vez que se pide. */
+const clocks = new Map<Locale, Intl.DateTimeFormat>();
+const days = new Map<Locale, Intl.DateTimeFormat>();
+
+function clockFor(locale: Locale): Intl.DateTimeFormat {
+  let format = clocks.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    clocks.set(locale, format);
+  }
+  return format;
+}
+
+function dayFor(locale: Locale): Intl.DateTimeFormat {
+  let format = days.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+      day: "2-digit",
+      month: "short",
+    });
+    days.set(locale, format);
+  }
+  return format;
+}
 
 /** Medianoche de hoy, en milisegundos. El origen de «¿es de hoy?». */
 export function today(): number {
@@ -30,21 +50,21 @@ export function today(): number {
 }
 
 /** `hh:mm`. En la lista, el día en vez de la hora si ya no es de hoy. */
-export function stamp(at: number, brief = false): string {
+export function stamp(at: number, brief = false, locale: Locale = "es"): string {
   if (!at) return "";
 
   return at >= today() || !brief
-    ? clock.format(at)
-    : day.format(at).toUpperCase();
+    ? clockFor(locale).format(at)
+    : dayFor(locale).format(at).toUpperCase();
 }
 
 /** La línea que separa un día de otro dentro del hilo. */
-export function dayLine(at: number): string {
+export function dayLine(at: number, locale: Locale = "es"): string {
   const start = new Date(at).setHours(0, 0, 0, 0);
   const diff = Math.round((today() - start) / 86_400_000);
 
-  if (diff <= 0) return "HOY";
-  if (diff === 1) return "AYER";
+  if (diff <= 0) return DICTIONARIES[locale]["chat.today"];
+  if (diff === 1) return DICTIONARIES[locale]["chat.yesterday"];
 
-  return day.format(at).toUpperCase();
+  return dayFor(locale).format(at).toUpperCase();
 }

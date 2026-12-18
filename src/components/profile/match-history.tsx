@@ -42,12 +42,13 @@ function flightTime(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-/** `16 DEC · 18:04` en la hora del navegador. */
-function when(iso: string): string {
+/** `16 DEC · 18:04` en la hora del navegador, con el mes en el idioma de la web. */
+function when(iso: string, locale: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   const day = date
-    .toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+    .toLocaleDateString(locale === "en" ? "en-GB" : locale, { day: "2-digit", month: "short" })
+    .replace(".", "")
     .toUpperCase();
   const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return `${day} · ${time}`;
@@ -69,7 +70,7 @@ export function MatchHistorySection({
   /** La primera página, si el servidor ya la ha leído. */
   initial?: MatchHistory | null;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const size = SIZE[variant];
   const [page, setPage] = useState(0);
   const [state, setState] = useState<State>(
@@ -128,7 +129,7 @@ export function MatchHistorySection({
               isBest ? "ring-1 ring-inset ring-vector/25" : ""
             }`}
           >
-            <span className="hud-chip text-vector-mid">{when(entry.recordedAt)}</span>
+            <span className="hud-chip text-vector-mid">{when(entry.recordedAt, locale)}</span>
             <span
               className={`hud order-3 flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap sm:order-none ${
                 entry.outcome === "crash"
@@ -147,7 +148,7 @@ export function MatchHistorySection({
               {flightTime(entry.timeMs)}
             </span>
             <span className="hud order-2 text-right tabular-nums text-vector sm:order-none">
-              {points(entry.score)} PTS
+              {points(entry.score)} {t("game.resultPoints")}
             </span>
           </li>
         );
@@ -158,7 +159,7 @@ export function MatchHistorySection({
   const fallback =
     !history && state.status === "loading" ? (
       <p className="hud text-vector-mid" aria-live="polite">
-        LOADING MATCHES…
+        {t("profile.loadingMatches")}
       </p>
     ) : !history && state.status === "error" ? (
       <div className="flex flex-wrap items-center gap-3">
@@ -168,7 +169,7 @@ export function MatchHistorySection({
           onClick={() => void load(page)}
           className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
         >
-          RETRY
+          {t("game.retry")}
         </button>
       </div>
     ) : history && history.total === 0 ? (

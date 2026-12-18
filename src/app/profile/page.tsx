@@ -36,9 +36,12 @@ import { PagePanel, PageShell } from "@/components/layout/page-shell";
  * `docs/LOGROS.md`.
  */
 
-export const metadata = {
-  title: "PROFILE — LUNAR LANDER",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("nav.page.profile")} — LUNAR LANDER`,
+  };
+}
 
 export default async function ProfilePage() {
   const t = serverT(await serverLocale());
@@ -97,7 +100,7 @@ export default async function ProfilePage() {
 
             <div className="min-w-0 flex-1 space-y-2">
               <h1 className="pixel-case truncate text-base leading-relaxed text-vector sm:text-lg">
-                {user.name || user.email || "PILOT"}
+                {user.name || user.email || t("profile.pilot")}
               </h1>
               <p className="hud mt-1 text-vector-mid">
                 {t("profile.level", {

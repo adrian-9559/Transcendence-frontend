@@ -85,19 +85,19 @@ export function TouchControls({ layout, suspended, send }: TouchControlsProps) {
         <div className="flex gap-3">
           <HoldButton
             label={<TurnArrow />}
-            aria="Girar a la izquierda"
+            aria={t("game.turnLeftAria")}
             onChange={(pressed) => setPressed("left", pressed)}
           />
           <HoldButton
             label={<TurnArrow mirrored />}
-            aria="Girar a la derecha"
+            aria={t("game.turnRightAria")}
             onChange={(pressed) => setPressed("right", pressed)}
           />
         </div>
       )}
       <HoldButton
         label={<ThrustArrow />}
-        aria="Empujar motor"
+        aria={t("game.thrustAria")}
         big
         onChange={(pressed) => setPressed("thrust", pressed)}
       />

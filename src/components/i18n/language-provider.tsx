@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   DICTIONARIES,
+  translateMessage,
   type DictKey,
   type Locale,
 } from "@/lib/i18n";
@@ -18,6 +19,8 @@ type LanguageContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   t: (key: DictKey, vars?: Record<string, string | number>) => string;
+  /** Traduce un mensaje en inglés de las rutas `/api/*` o de las server actions. */
+  tm: (message: string | null | undefined) => string;
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -55,9 +58,15 @@ export function LanguageProvider({
     [locale],
   );
 
+  const tm = useCallback(
+    (message: string | null | undefined) =>
+      message ? translateMessage(message, locale) : "",
+    [locale],
+  );
+
   const value = useMemo(
-    () => ({ locale, setLocale, t }),
-    [locale, setLocale, t],
+    () => ({ locale, setLocale, t, tm }),
+    [locale, setLocale, t, tm],
   );
 
   return (

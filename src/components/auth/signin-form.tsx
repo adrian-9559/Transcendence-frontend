@@ -171,7 +171,7 @@ function RevealToggle({
 }
 
 export function SignInForm({ next }: { next: string }) {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const [step, setStep] = useState<Step>("identify");
   const register = step === "register";
   const identifying = step === "identify";
@@ -453,7 +453,7 @@ export function SignInForm({ next }: { next: string }) {
           role="alert"
           className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          {lookupError}
+          {tm(lookupError)}
         </p>
       )}
 
@@ -462,7 +462,7 @@ export function SignInForm({ next }: { next: string }) {
           role="alert"
           className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          {state.error}
+          {tm(state.error)}
         </p>
       )}
 
@@ -471,7 +471,7 @@ export function SignInForm({ next }: { next: string }) {
           role="status"
           className="hud mt-5 border border-neon/50 bg-neon/10 px-3 py-2.5 text-neon-soft"
         >
-          {state.notice}
+          {tm(state.notice)}
         </p>
       )}
 

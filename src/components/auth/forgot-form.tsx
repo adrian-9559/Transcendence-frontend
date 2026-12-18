@@ -17,7 +17,7 @@ const inputClass =
 const IDLE: RecoveryState = { error: null, notice: null };
 
 export function ForgotForm() {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const [state, formAction, pending] = useActionState(
     requestRecoveryAction,
     IDLE,
@@ -56,7 +56,7 @@ export function ForgotForm() {
             role="alert"
             className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
           >
-            {state.error}
+            {tm(state.error)}
           </p>
         )}
 
@@ -65,7 +65,7 @@ export function ForgotForm() {
             role="status"
             className="hud mt-5 border border-neon/50 bg-neon/10 px-3 py-2.5 text-neon-soft"
           >
-            {state.notice}
+            {tm(state.notice)}
           </p>
         )}
 

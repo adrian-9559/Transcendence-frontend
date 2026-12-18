@@ -107,7 +107,7 @@ export function NewMessagePanel({
       /* Un `null` es «el backend no confirmó el grupo»: no se abre nada
          y se deja la selección hecha para reintentar. */
       if (!group) {
-        setProblem("The group could not be created");
+        setProblem(t("api.groupNotCreated"));
         setBusy(false);
         return;
       }
@@ -115,14 +115,14 @@ export function NewMessagePanel({
       onOpen(group.id, true);
     } catch (error) {
       setProblem(
-        error instanceof Error && error.message ? error.message : "Something went wrong",
+        error instanceof Error && error.message ? error.message : t("api.somethingWrong"),
       );
       setBusy(false);
     }
   };
 
   return (
-    <Sheet title="NEW MESSAGE" onClose={onClose}>
+    <Sheet title={t("chat.newMessageTitle")} onClose={onClose}>
       {problem && (
         <p
           role="alert"
@@ -134,12 +134,12 @@ export function NewMessagePanel({
 
       {friends !== null && friends.length === 0 ? (
         <p className="pixel-case py-6 text-center font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-          Add a friend first, in Friends.
+          {t("chat.addFriendFirst")}
         </p>
       ) : (
         <>
           <label className="sr-only" htmlFor="new-message-filter">
-            Find a friend
+            {t("chat.findFriend")}
           </label>
           <div className="relative">
             <Search
@@ -216,7 +216,7 @@ export function NewMessagePanel({
           {isGroup && (
             <>
               <label className="sr-only" htmlFor="new-group-name">
-                Group name
+                {t("chat.groupName")}
               </label>
               <input
                 id="new-group-name"
@@ -240,12 +240,12 @@ export function NewMessagePanel({
             {isGroup ? (
               <>
                 <Users size={14} strokeWidth={2} aria-hidden />
-                {busy ? "CREATING…" : `CREATE GROUP · ${chosen.length + 1}`}
+                {busy ? t("chat.creating") : t("chat.createGroup", { n: chosen.length + 1 })}
               </>
             ) : (
               <>
                 <MessageSquare size={14} strokeWidth={2} aria-hidden />
-                OPEN CHAT
+                {t("chat.openChat")}
               </>
             )}
           </button>

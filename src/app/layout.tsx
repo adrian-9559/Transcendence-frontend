@@ -7,6 +7,7 @@ import { AuthProvider } from "@/components/auth/auth-provider";
 import { SettingsProvider } from "@/components/settings/settings-provider";
 import { LanguageProvider } from "@/components/i18n/language-provider";
 import { DICTIONARIES, resolveInitialLocale } from "@/lib/i18n";
+import { serverLocale, serverT } from "@/lib/i18n-server";
 import { ChatWidget } from "@/components/layout/chat-widget";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -40,18 +41,19 @@ const pixelCase = Press_Start_2P({
 
 
 
-export const metadata: Metadata = {
-  title: "LUNAR LANDER — VECTOR EDITION",
-  description:
-    "Part of the Lunar Trails art project. A vector-arcade landing simulator: throttle down, set your descent angle, and touch down on flat ground.",
-  keywords: ["lunar lander", "arcade", "vector game", "landing simulator"],
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = serverT(await serverLocale());
+  return {
     title: "LUNAR LANDER — VECTOR EDITION",
-    description:
-      "Part of the Lunar Trails art project. A vector-arcade landing simulator.",
-    type: "website",
-  },
-};
+    description: t("meta.site.description"),
+    keywords: ["lunar lander", "arcade", "vector game", "landing simulator"],
+    openGraph: {
+      title: "LUNAR LANDER — VECTOR EDITION",
+      description: t("meta.site.ogDescription"),
+      type: "website",
+    },
+  };
+}
 
 /* Safari del iPhone acerca la pantalla al tocar un campo cuya letra
    mide menos de 16 px, y la letra pixel de los campos mide 13. Con

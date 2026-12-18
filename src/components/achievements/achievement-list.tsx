@@ -4,7 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { formatAchievementValue, type Achievement } from "@/data/achievements";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { DICTIONARIES, type DictKey } from "@/lib/i18n";
+import { DICTIONARIES, type DictKey, type Locale } from "@/lib/i18n";
+
+/** La unidad de un logro (viene del catálogo en inglés) en el idioma de la web. */
+function unitLabel(unit: string, locale: Locale): string {
+  const key = `ach.unit.${unit}`;
+  return key in DICTIONARIES[locale] ? DICTIONARIES[locale][key as DictKey] : unit;
+}
 
 type AchievementRow = Achievement & {
   value: number;
@@ -311,7 +317,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
                     ))}
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2 text-xs text-vector-mid">
-                    <span className="hud-chip truncate">{complete ? t("ach.achievementComplete") : nextTier ? `${formatAchievementValue(item.value)} / ${formatAchievementValue(nextTier)} ${item.unit}` : t("ach.allMilestones")}</span>
+                    <span className="hud-chip truncate">{complete ? t("ach.achievementComplete") : nextTier ? `${formatAchievementValue(item.value)} / ${formatAchievementValue(nextTier)} ${unitLabel(item.unit, locale)}` : t("ach.allMilestones")}</span>
                     <span className="hud-chip shrink-0">{Math.round(ratio * 100)}%</span>
                   </div>
                 </div>
@@ -374,7 +380,7 @@ export function AchievementList({ rows, preview = false }: AchievementListProps)
                         <p className="hud text-sm leading-relaxed text-neon sm:text-base">
                           {t("ach.reach", {
                             v: formatAchievementValue(tier),
-                            unit: selected.unit,
+                            unit: unitLabel(selected.unit, locale),
                           })}
                         </p>
                         {selected.tiers.length > 1 && (

@@ -44,7 +44,7 @@ function errorText(
   const key = `race.error.${error}` as DictKey;
   return key in DICTIONARIES[locale as keyof typeof DICTIONARIES]
     ? t(key)
-    : `ERROR — ${error}`;
+    : `${t("race.errorPrefix")} — ${error}`;
 }
 
 const PRIMARY =
@@ -158,7 +158,7 @@ export function RaceMenu() {
                 race.spectating
                   ? (race.opponent?.name ?? "—")
                   : (user?.name ??
-                    (guestName.trim() || race.you?.name || "PILOTO"))
+                    (guestName.trim() || race.you?.name || t("profile.pilot")))
               }
               avatar={race.spectating ? race.opponent?.avatar : user?.avatar}
               avatarUrl={
@@ -267,7 +267,7 @@ export function RaceMenu() {
                 maxLength={24}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="PILOTO"
+                placeholder={t("profile.pilot")}
                 className="hud w-full border border-vector-line bg-void px-3 py-2.5 text-center text-base tracking-widest text-neon outline-none placeholder:text-vector-dim focus:border-neon"
               />
             </div>

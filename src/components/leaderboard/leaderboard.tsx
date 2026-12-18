@@ -452,13 +452,16 @@ export function Leaderboard() {
           <div className="min-w-0">
             <p className="hud glow-text text-vector">
               {guestRow
-                ? `AS A GUEST YOU'D BE #${guestRow.rankLabel ?? guestRow.rank} · ${formatValue("score", guestRow.value)} PTS`
+                ? t("leaderboard.guestWouldBe", {
+                    rank: guestRow.rankLabel ?? guestRow.rank,
+                    points: formatValue("score", guestRow.value),
+                  })
                 : guestRun
-                  ? `YOUR GUEST HIGH SCORE · ${formatValue("score", guestRun.value)} PTS`
-                  : "PLAY A RUN AND SEE WHERE YOU'D RANK"}
+                  ? t("leaderboard.guestBest", { points: formatValue("score", guestRun.value) })
+                  : t("leaderboard.guestPlay")}
             </p>
             <p className="hud-chip mt-1 text-vector-mid">
-              GUEST RUNS AREN&apos;T SAVED — SIGN IN AND YOUR RUNS COUNT
+              {t("leaderboard.guestNotSaved")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -467,14 +470,14 @@ export function Leaderboard() {
                 href="/game"
                 className="hud cursor-pointer border border-vector-line px-4 py-2 text-vector-dim transition-colors hover:border-neon hover:text-neon"
               >
-                PLAY
+                {t("game.play")}
               </Link>
             )}
             <Link
               href="/signin?next=/leaderboard"
               className="hud cursor-pointer border border-neon bg-neon px-4 py-2 text-void transition-colors hover:bg-transparent hover:text-neon"
             >
-              SIGN IN
+              {t("auth.signIn")}
             </Link>
           </div>
         </div>
@@ -488,7 +491,7 @@ export function Leaderboard() {
               href="/signin?next=/leaderboard"
               className="hud cursor-pointer border border-neon px-4 py-2 text-neon transition-colors hover:bg-neon hover:text-void"
             >
-              SIGN IN
+              {t("auth.signIn")}
             </Link>
           ) : (
             <button
@@ -535,7 +538,7 @@ export function Leaderboard() {
               <tbody>
                 {rows.map((row) => {
                   const isYou = row.guest === true || (user !== null && row.pilot.id === user.id);
-                  const name = row.pilot.name ?? t("leaderboard.unnamed");
+                  const name = row.guest ? t("leaderboard.guest") : (row.pilot.name ?? t("leaderboard.unnamed"));
                   const mark = readPilotAvatar(row.pilot.avatar);
 
                   return (
@@ -566,7 +569,7 @@ export function Leaderboard() {
                               style={{ fontFamily: "var(--font-pixel-case)" }}
                             >
                               {name}
-                              {isYou ? " (YOU)" : ""}
+                              {isYou ? ` (${t("chat.you")})` : ""}
                             </span>
                           ) : (
                             <Link
@@ -579,7 +582,7 @@ export function Leaderboard() {
                               style={{ fontFamily: "var(--font-pixel-case)" }}
                             >
                               {name}
-                              {isYou ? " (YOU)" : ""}
+                              {isYou ? ` (${t("chat.you")})` : ""}
                             </Link>
                           )}
                         </span>
@@ -608,7 +611,7 @@ export function Leaderboard() {
           >
             {rows.map((row) => {
               const isYou = row.guest === true || (user !== null && row.pilot.id === user.id);
-              const name = row.pilot.name ?? "UNNAMED PILOT";
+              const name = row.guest ? t("leaderboard.guest") : (row.pilot.name ?? t("leaderboard.unnamed"));
               const mark = readPilotAvatar(row.pilot.avatar);
 
               return (
@@ -641,7 +644,7 @@ export function Leaderboard() {
                             style={{ fontFamily: "var(--font-pixel-case)" }}
                           >
                             {name}
-                            {isYou ? " (YOU)" : ""}
+                            {isYou ? ` (${t("chat.you")})` : ""}
                           </p>
                         ) : (
                           <Link
@@ -652,12 +655,12 @@ export function Leaderboard() {
                             style={{ fontFamily: "var(--font-pixel-case)" }}
                           >
                             {name}
-                            {isYou ? " (YOU)" : ""}
+                            {isYou ? ` (${t("chat.you")})` : ""}
                           </Link>
                         )}
                         <p className="hud-chip mt-1 truncate text-vector-mid">
-                          {row.guest ? "NOT SAVED" : `LV ${row.pilot.level}`}
-                          {showMatches ? ` · ${row.matchesPlayed} MATCHES` : ""}
+                          {row.guest ? t("leaderboard.notSaved") : t("leaderboard.lv", { n: row.pilot.level })}
+                          {showMatches ? ` · ${t("leaderboard.matchesCount", { n: row.matchesPlayed })}` : ""}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">

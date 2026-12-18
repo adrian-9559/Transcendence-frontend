@@ -19,7 +19,7 @@ const secondaryButton =
  * existe no puede dejar una sesión puesta.
  */
 export function DeleteAccountButton() {
-  const { t } = useLanguage();
+  const { t, tm } = useLanguage();
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +36,8 @@ export function DeleteAccountButton() {
       } | null;
       setError(
         typeof body?.error === "string"
-          ? body.error
-          : "THE ACCOUNT COULD NOT BE DELETED",
+          ? tm(body.error)
+          : t("settings.accountNotDeleted"),
       );
       setBusy(false);
       return;

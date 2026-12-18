@@ -1,5 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { DICTIONARIES, translateMessage, type DictKey } from "@/lib/i18n";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, MessageSquare, UserPlus, UserX, X } from "lucide-react";
@@ -140,7 +141,7 @@ export function Friends({
         if (!live) return;
 
         setCircle(EMPTY);
-        setProblem("Friends could not be loaded. Reload to try again.");
+        setProblem(translateMessage("Friends could not be loaded. Reload to try again.", currentLocale()));
       },
     );
 
@@ -299,17 +300,17 @@ export function Friends({
           pestañas con su cuenta. */}
       <header className="flex items-stretch gap-1 border-b border-vector-line px-4 sm:px-5">
         {back}
-        <div role="tablist" aria-label="Friends" className="flex items-stretch gap-5">
+        <div role="tablist" aria-label={t("chat.friendsAria")} className="flex items-stretch gap-5">
           <Tab
             active={tab === "friends"}
             onClick={() => setTab("friends")}
-            label="FRIENDS"
+            label={t("chat.friends")}
             count={circle?.friends.length ?? null}
           />
           <Tab
             active={tab === "requests"}
             onClick={() => setTab("requests")}
-            label="REQUESTS"
+            label={t("friends.requests")}
             count={circle ? requests : null}
             hot={(circle?.incoming.length ?? 0) > 0}
           />
@@ -328,7 +329,7 @@ export function Friends({
 
         {/* ── el buscador: siempre arriba, sin rótulo encima ──── */}
         <label className="sr-only" htmlFor="friend-search">
-          Add a pilot by name or email
+          {t("friends.addByNameAria")}
         </label>
         <div className="relative">
           <UserPlus
@@ -353,7 +354,7 @@ export function Friends({
 
         {showingSearch ? (
           <div aria-live="polite">
-            {query.length < MIN_CHARS && <Note>TYPE AT LEAST {MIN_CHARS} CHARACTERS</Note>}
+            {query.length < MIN_CHARS && <Note>{t("api.typeAtLeast", { n: MIN_CHARS }).toUpperCase()}</Note>}
             {searching && <Note>{t("friends.searching")}</Note>}
             {!searching && result?.status === "missing" && (
               <Note alert>{t("friends.noRoute")}</Note>
@@ -369,7 +370,7 @@ export function Friends({
                   onClick={() => setRetries((n) => n + 1)}
                   className="shrink-0 underline underline-offset-2 hover:text-vector"
                 >
-                  RETRY
+                  {t("game.retry")}
                 </button>
               </p>
             )}
@@ -514,11 +515,11 @@ function Empty({ children }: { children: React.ReactNode }) {
 type Relation = "none" | "incoming" | "outgoing" | "friend";
 
 /** El rótulo de cada estado. Los vacíos no se pintan. */
-const RELATION_LABEL: Record<Relation, string> = {
-  none: "",
-  incoming: "WANTS TO BE FRIENDS",
-  outgoing: "REQUEST SENT",
-  friend: "",
+const RELATION_LABEL: Record<Relation, DictKey | null> = {
+  none: null,
+  incoming: "friends.wantsToBeFriends",
+  outgoing: "friends.requestSent",
+  friend: null,
 };
 
 /* Todos los botones de una fila miden lo mismo de alto (36 px), lleven
@@ -579,7 +580,8 @@ function ResultRow({
      es si el piloto está por aquí, que es lo que se ha venido a mirar.
      Y sin relación que poner —una fila de búsqueda— no queda ningún
      separador colgado: dice «ONLINE», no «· ONLINE». */
-  const labels = [PRESENCE_LABEL[presence], RELATION_LABEL[relation]]
+  const relationLabel = RELATION_LABEL[relation];
+  const labels = [t(PRESENCE_LABEL[presence]), relationLabel ? t(relationLabel) : ""]
     .filter((label) => label.length > 0)
     .join(" · ");
 
@@ -609,7 +611,7 @@ function ResultRow({
             className={primaryButton}
           >
             <UserPlus size={15} strokeWidth={2} aria-hidden />
-            ADD
+            {t("friends.add")}
           </button>
         )}
 
@@ -621,7 +623,7 @@ function ResultRow({
               type="button"
               onClick={onAccept}
               disabled={busy}
-              aria-label={`Accept ${pilot.name}`}
+              aria-label={t("friends.acceptAria", { name: pilot.name })}
               className={`${primaryButton} ${iconOnPhone}`}
             >
               <Check size={15} strokeWidth={2.5} aria-hidden />
@@ -632,7 +634,7 @@ function ResultRow({
               onClick={onDecline}
               disabled={busy}
               className={quietIcon}
-              aria-label={`Decline the request from ${pilot.name}`}
+              aria-label={t("friends.declineAria", { name: pilot.name })}
             >
               <X size={15} strokeWidth={2} aria-hidden />
             </button>
@@ -644,7 +646,7 @@ function ResultRow({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            aria-label={`Cancel the request to ${pilot.name}`}
+            aria-label={t("friends.cancelAria", { name: pilot.name })}
             className={`${quietButton} ${iconOnPhone}`}
           >
             <X size={15} strokeWidth={2} aria-hidden className="sm:hidden" />
@@ -661,8 +663,8 @@ function ResultRow({
                 es lo que se espera de un enlace a otra pantalla. */}
             <a
               href={`/chat?with=${encodeURIComponent(pilot.id)}`}
-              aria-label={`Chat with ${pilot.name}`}
-              title="Chat"
+              aria-label={t("friends.chatWithAria", { name: pilot.name })}
+              title={t("friends.chat")}
               className="hud inline-flex size-9 shrink-0 items-center justify-center border border-vector-line text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
             >
               <MessageSquare size={15} strokeWidth={2} aria-hidden />
@@ -672,7 +674,7 @@ function ResultRow({
               onClick={onRemove}
               disabled={busy}
               className={quietIcon}
-              aria-label={`Remove ${pilot.name} from your friends`}
+              aria-label={t("friends.removeAria", { name: pilot.name })}
             >
               <UserX size={15} strokeWidth={2} aria-hidden />
             </button>
@@ -690,5 +692,13 @@ function ResultRow({
  * el único sitio donde se podía hacer bien.
  */
 function messageOf(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "Something went wrong";
+  return error instanceof Error && error.message
+    ? error.message
+    : translateMessage("Something went wrong", currentLocale());
+}
+
+/** El idioma que lleva ahora la página (el provider lo mantiene en `<html lang>`). */
+function currentLocale() {
+  const lang = typeof document !== "undefined" ? document.documentElement.lang : "";
+  return lang in DICTIONARIES ? (lang as keyof typeof DICTIONARIES) : "es";
 }

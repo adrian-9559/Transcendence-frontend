@@ -1,8 +1,12 @@
 import { ModeSelectScreen } from "@/components/game/mode-select-screen";
+import { serverLocale, serverT } from "@/lib/i18n-server";
 
-export const metadata = {
-  title: "GAME MODES — LUNAR LANDER",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("meta.gameModes")} — LUNAR LANDER`,
+  };
+}
 
 export default function GamePage() {
   return (

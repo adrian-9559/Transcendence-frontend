@@ -226,7 +226,7 @@ export function SplitHero({
   return (
     <section
       className="split-hero"
-      aria-label="Game modes"
+      aria-label={t("game.modesAria")}
       ref={hero}
       style={cut}
       onPointerMove={track}

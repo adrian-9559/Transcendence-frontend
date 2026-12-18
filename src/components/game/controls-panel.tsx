@@ -157,13 +157,13 @@ export function ControlsPanel({
                   aria-label={t("controls.rebindAria", {
                     label: t(labelKey),
                     n: index + 1,
-                    key: keyLabel(code),
+                    key: code === "Space" ? t("controls.space") : keyLabel(code),
                   })}
                   className={`${CHIP} ${
                     isCapturing ? `blink ${CHIP_ON}` : CHIP_OFF
                   }`}
                 >
-                  {isCapturing ? t("controls.press") : keyLabel(code) || "—"}
+                  {isCapturing ? t("controls.press") : (code === "Space" ? t("controls.space") : keyLabel(code)) || "—"}
                 </button>
               );
             })}
