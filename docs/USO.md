@@ -160,3 +160,27 @@ e imperativo ("add", no "added").
 
 `main` protegida (solo vía PR). Ramas de trabajo: `feat/*`, `fix/*`.
 Borra la rama tras el merge para mantener el repo limpio.
+
+## 7. Verificación (no hay test runner)
+
+Este repo **no tiene tests unitarios** (`package.json` no define
+script `test`). La verificación de un cambio es, en orden:
+
+```bash
+npx tsc --noEmit        # tipos
+npx eslint src          # lint (warnings preexistentes tolerados)
+npm run build           # build de producción completo
+```
+
+Y para lo que toca backend/Unity, el stack Docker de la raíz
+(`make` en el padre) con prueba manual en el navegador: dos ventanas
+de incógnito como invitado sirven para la carrera completa (cola →
+partida → fin → revancha), y el widget de chat para social. Los
+scripts de e2e ad-hoc que se han usado en desarrollo viven fuera del
+repo (`/tmp/*.py` con Playwright) a propósito: no son una suite, son
+recetas de reproducción — si un bug necesita red, se escribe primero
+en backend (`backend/docs/TESTS.md`) y aquí se deja la receta manual.
+
+Las variables de entorno están en la tabla del
+[README](../README.md#5-variables-de-entorno) y el sistema de
+traducciones en [I18N.md](I18N.md).
