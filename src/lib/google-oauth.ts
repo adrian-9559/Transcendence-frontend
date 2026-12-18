@@ -40,7 +40,7 @@ export function googleClientId(): string {
   return (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "").trim();
 }
 
-function publicOrigin(request: Request): string {
+export function googlePublicOrigin(request: Request): string {
   const configured = (
     process.env.NEXT_PUBLIC_SITE_URL ||
     process.env.FRONTEND_URL ||
@@ -68,7 +68,7 @@ function publicOrigin(request: Request): string {
 
 /** El `redirect_uri` exacto: origen público + ruta de callback. */
 export function googleRedirectUri(request: Request): string {
-  return `${publicOrigin(request)}${GOOGLE_CALLBACK_PATH}`;
+  return `${googlePublicOrigin(request)}${GOOGLE_CALLBACK_PATH}`;
 }
 
 /** Estado antifrude: 32 bytes aleatorios en hex, de un solo uso. */
