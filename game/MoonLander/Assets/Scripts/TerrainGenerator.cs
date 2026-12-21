@@ -1636,6 +1636,19 @@ public class TerrainGenerator : MonoBehaviour
             volume += profile * data.dx;
         }
 
+        // Si el cráter toca una plataforma —aunque sea solo el borde
+        // lateral—, la explosión la rompe: se retira de los pads del
+        // trozo y al reconstruirlo esa zona sale como roca normal
+        // (sin línea blanca, luces, etiqueta ni LandingPad), en vez
+        // de quedar una plataforma abollada que sigue pareciendo
+        // multiplicador válido.
+        for (int i = data.pads.Count - 1; i >= 0; i--)
+        {
+            PadData pad = data.pads[i];
+            if (pad.x1 > localPoint.x - radius && pad.x0 < localPoint.x + radius)
+                data.pads.RemoveAt(i);
+        }
+
         // Reconstruir el trozo si está en pantalla: colliders, línea y
         // textura salen de los mismos puntos ya bajados. La textura
         // del trozo viejo se libera con su registro.
