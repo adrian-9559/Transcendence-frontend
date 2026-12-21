@@ -68,10 +68,18 @@ public class CameraFollow : MonoBehaviour
             cameraOffset
         );
 
+        // Suavizado independiente del frame rate: con
+        // `smoothSpeed * dt` el tirón de la cámara crecía justo
+        // cuando bajaban los fps. La forma exponencial da el mismo
+        // tacto a 60 fps y no salta a 30.
+        float t = 1f - Mathf.Exp(
+            -Mathf.Max(0f, smoothSpeed) *
+            Mathf.Min(Time.unscaledDeltaTime, 0.1f)
+        );
         transform.position = Vector3.Lerp(
             transform.position,
             destination,
-            smoothSpeed * Time.deltaTime
+            t
         );
 
         // Mover estrellas con la cámara (parallax nulo, cielo infinito).

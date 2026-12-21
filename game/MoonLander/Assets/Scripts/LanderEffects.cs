@@ -25,8 +25,12 @@ public class LanderEffects : MonoBehaviour
     [SerializeField] private float dustStartAltitude = 2.6f;
     [Tooltip("Altura a la que el polvo está a plena intensidad.")]
     [SerializeField] private float dustFullAltitude = 0.35f;
-    [SerializeField] private float dustRate = 46f;
-    [SerializeField] private int maxDust = 110;
+    // Tasas contenidas a propósito: cada polvo vivo es un
+    // SpriteRenderer transparente (un draw call y overdraw). Con
+    // 110 activos el acercamiento al suelo bajaba los fps de golpe
+    // en WebGL; 64 polvos a 32/s se lee igual y cuesta la mitad.
+    [SerializeField] private float dustRate = 32f;
+    [SerializeField] private int maxDust = 64;
     [SerializeField] private Color dustColor =
         new Color(0.83f, 0.8f, 0.72f, 0.55f);
 
@@ -66,6 +70,13 @@ public class LanderEffects : MonoBehaviour
     private FX[] debris;
     private float dustAccumulator;
     private float sparkAccumulator;
+    // Cursor round-robin por pool: sin él, cada spawn escaneaba el
+    // pool desde el principio (y reutilizaba siempre las mismas
+    // ranuras, con lo que el barrido era más largo justo cuando el
+    // pool estaba lleno, al tocar suelo).
+    private int dustCursor;
+    private int sparkCursor;
+    private int debrisCursor;
     private bool landed;
     private bool initialized;
 
@@ -323,7 +334,7 @@ public class LanderEffects : MonoBehaviour
 
     private void SpawnSpark(Vector3 origin, float energy)
     {
-        FX spark = GetFree(sparks);
+        FX spark = GetFree(sparks, ref sparkCursor);
 
         if (spark == null)
             return;
@@ -398,7 +409,7 @@ public class LanderEffects : MonoBehaviour
 
         int emitted = 0;
 
-        while (dustAccumulator >= 1f && emitted < 8)
+        while (dustAccumulator >= 1f && emitted < 5)
         {
             dustAccumulator -= 1f;
 
@@ -419,7 +430,7 @@ public class LanderEffects : MonoBehaviour
         float energy,
         float sizeScale)
     {
-        FX puff = GetFree(dust);
+        FX puff = GetFree(dust, ref dustCursor);
 
         if (puff == null)
             return;
@@ -483,7 +494,7 @@ public class LanderEffects : MonoBehaviour
 
         for (int i = 0; i < puffs; i++)
         {
-            FX puff = GetFree(dust);
+            FX puff = GetFree(dust, ref dustCursor);
 
             if (puff == null)
                 break;
@@ -549,7 +560,7 @@ public class LanderEffects : MonoBehaviour
 
         for (int i = 0; i < sparkCount; i++)
         {
-            FX spark = GetFree(sparks);
+            FX spark = GetFree(sparks, ref sparkCursor);
 
             if (spark == null)
                 break;
@@ -617,7 +628,7 @@ public class LanderEffects : MonoBehaviour
         int firePuffs = 30;
         for (int i = 0; i < firePuffs; i++)
         {
-            FX puff = GetFree(dust);
+            FX puff = GetFree(dust, ref dustCursor);
             if (puff == null)
                 break;
 
@@ -654,7 +665,7 @@ public class LanderEffects : MonoBehaviour
         // Chispas: rápidas y con gravedad, salen en abanico.
         for (int i = 0; i < 22; i++)
         {
-            FX spark = GetFree(sparks);
+            FX spark = GetFree(sparks, ref sparkCursor);
             if (spark == null)
                 break;
 
@@ -687,7 +698,7 @@ public class LanderEffects : MonoBehaviour
 
         for (int i = 0; i < MaxDebris; i++)
         {
-            FX chunk = GetFree(debris);
+            FX chunk = GetFree(debris, ref debrisCursor);
             if (chunk == null)
                 break;
 
@@ -893,12 +904,16 @@ public class LanderEffects : MonoBehaviour
         }
     }
 
-    private FX GetFree(FX[] pool)
+    private FX GetFree(FX[] pool, ref int cursor)
     {
-        for (int i = 0; i < pool.Length; i++)
+        for (int n = 0; n < pool.Length; n++)
         {
+            int i = (cursor + n) % pool.Length;
             if (!pool[i].active)
+            {
+                cursor = i + 1;
                 return pool[i];
+            }
         }
 
         return null;

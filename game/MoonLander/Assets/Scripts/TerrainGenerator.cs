@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -213,6 +214,59 @@ public class TerrainGenerator : MonoBehaviour
     private readonly Dictionary<int, ChunkData> chunkCache = new Dictionary<int, ChunkData>();
     private readonly Dictionary<int, GameObject> chunkRoots = new Dictionary<int, GameObject>();
 
+    // Un tramo de colisión de un trozo: `edge.points` son los índices
+    // [start, start+count) de `ChunkData.points`. Guardar la referencia
+    // permite parchear solo el tramo tocado por un cráter de explosión
+    // en vez de reconstruir el trozo entero. Los tramos de roca se
+    // parten en trozos cortos (ver MaxColliderPoints): un EdgeCollider2D
+    // de ~1500 puntos obligaba al solver a probar la cadena entera
+    // contra todo lo que pasaba cerca, y eso se notaba al volar bajo.
+    private sealed class ChunkSegment
+    {
+        public EdgeCollider2D edge;
+        public int start;
+        public int count;
+        public LineRenderer padLine; // null en tramos de roca
+    }
+
+    private const int MaxColliderPoints = 128;
+
+    // Objetos vivos de un trozo + su textura horneada. La textura se
+    // crea al terminar el horneado (puede ir diferido) y se libera al
+    // descargar el trozo: antes las texturas quedaban vivas para
+    // siempre y la memoria de GPU crecía con cada trozo volado.
+    private sealed class ChunkObjects
+    {
+        public int index;
+        public GameObject root;
+        public readonly List<ChunkSegment> segments = new List<ChunkSegment>();
+
+        public Texture2D surfaceTexture;
+        public Sprite surfaceSprite;
+        public int bakeWidth;
+        public int bakeHeight;
+        public float bakeYTop;
+        public float bakeYBottom;
+        public float bakeRowH;
+
+        public bool bakeQueued;
+
+        // Región pendiente de re-hordear tras excavar un cráter
+        // (rectángulo en mundo; se parchea por bandas en PatchRoutine).
+        public bool patchQueued;
+        public bool patchDirty;
+        public float patchX0;
+        public float patchX1;
+        public float patchY0;
+        public float patchY1;
+    }
+
+    private readonly Dictionary<int, ChunkObjects> chunkObjects = new Dictionary<int, ChunkObjects>();
+    private readonly List<ChunkObjects> bakeQueue = new List<ChunkObjects>();
+    private bool bakeWorkerRunning;
+    private int lastStreamCenter = int.MinValue;
+    private Material generatedEdgeMaterial;
+
     private struct CraterInfo
     {
         public bool exists;
@@ -240,8 +294,6 @@ public class TerrainGenerator : MonoBehaviour
     private int generationSeed;
     private Material generatedSurfaceMaterial;
     private static Sprite asteroidSprite;
-    private readonly List<Texture2D> generatedChunkTextures = new List<Texture2D>();
-    private readonly List<Sprite> generatedChunkSprites = new List<Sprite>();
     private LanderController cachedLander;
 
     // Desfases globales del ruido: continuos en x, iguales en trozos vecinos.
@@ -1064,68 +1116,106 @@ public class TerrainGenerator : MonoBehaviour
     }
 
     // Crea o recupera los objetos de los trozos cercanos y suelta los
-    // lejanos (los datos se conservan: volver atras es identico).
+    // lejanos (los datos se conservan: volver atras es identico, y se
+    // regeneran igual si se desalojan de la caché).
+    //
+    // Solo trabaja cuando cambia el trozo central: antes creaba un
+    // HashSet y una lista por frame. Y el horneado del trozo nuevo
+    // (textura de ~1920 px: el coste gordo) va diferido al worker
+    // por bandas salvo en el trozo del jugador, que nace ya horneado:
+    // el trozo nuevo está a 2 trozos (120 u) de distancia, muy fuera
+    // de pantalla, así que su textura puede llegar unos frames tarde
+    // sin que se note; sus colisiones sí nacen al instante.
     private void EnsureChunks(float focusX)
     {
         int center = ChunkIndexAt(focusX);
-        HashSet<int> want = new HashSet<int>();
-        for (int i = center - streamRadius; i <= center + streamRadius; i++)
-            want.Add(i);
+        if (center == lastStreamCenter && chunkObjects.Count > 0)
+            return;
+        lastStreamCenter = center;
 
-        List<int> alive = new List<int>(chunkRoots.Keys);
-        foreach (int idx in alive)
+        // Soltar los trozos fuera del radio (y liberar su textura).
+        List<int> evict = null;
+        foreach (int idx in chunkObjects.Keys)
         {
-            if (want.Contains(idx)) continue;
-            GameObject root;
-            if (chunkRoots.TryGetValue(idx, out root) && root != null)
-                Destroy(root);
-            chunkRoots.Remove(idx);
+            if (idx < center - streamRadius || idx > center + streamRadius)
+            {
+                if (evict == null) evict = new List<int>();
+                evict.Add(idx);
+            }
+        }
+        if (evict != null)
+        {
+            foreach (int idx in evict)
+            {
+                ChunkObjects rec = chunkObjects[idx];
+                chunkObjects.Remove(idx);
+                chunkRoots.Remove(idx);
+                if (rec.root != null)
+                    Destroy(rec.root);
+                DestroyChunkSurface(rec);
+            }
         }
 
-        foreach (int idx in want)
+        // Construir los que faltan, primero el del jugador. En la
+        // carga inicial (sin ningún trozo vivo) los vecinos inmediatos
+        // también se hornean al instante: son los que se ven a los
+        // lados al nacer, y diferirlos dejaba ver el suelo aparecer a
+        // tirones en el primer segundo. En vuelo ya existen, así que
+        // el trozo nuevo (siempre a distancia 2) va diferido.
+        bool firstStreaming = chunkObjects.Count == 0;
+        TryBuildChunk(center, true);
+        for (int d = 1; d <= streamRadius; d++)
         {
-            if (chunkRoots.ContainsKey(idx)) continue;
-            ChunkData data = GetOrCreateData(idx);
-            chunkRoots.Add(idx, BuildChunkObjects(data));
+            bool bakeNow = firstStreaming && d == 1;
+            TryBuildChunk(center - d, bakeNow);
+            TryBuildChunk(center + d, bakeNow);
         }
+
+        // Acotar la caché de datos: son deterministas por semilla, así
+        // que soltar los lejanos no cambia el mundo al volver (solo se
+        // regenera). Sin esto, volar lejos dejaba todos los perfiles
+        // en memoria para siempre.
+        List<int> dataEvict = null;
+        foreach (int idx in chunkCache.Keys)
+        {
+            if (!chunkRoots.ContainsKey(idx) &&
+                Mathf.Abs(idx - center) > streamRadius + 3)
+            {
+                if (dataEvict == null) dataEvict = new List<int>();
+                dataEvict.Add(idx);
+            }
+        }
+        if (dataEvict != null)
+            foreach (int idx in dataEvict)
+                chunkCache.Remove(idx);
     }
 
-    private GameObject BuildChunkObjects(ChunkData data)
+    private void TryBuildChunk(int index, bool bakeNow)
+    {
+        if (chunkRoots.ContainsKey(index))
+            return;
+
+        ChunkData data = GetOrCreateData(index);
+        ChunkObjects rec = new ChunkObjects();
+        rec.index = index;
+        chunkObjects[index] = rec;
+        chunkRoots[index] = BuildChunkObjects(data, rec, bakeNow);
+    }
+
+    private GameObject BuildChunkObjects(ChunkData data, ChunkObjects rec, bool bakeNow)
     {
         GameObject root = new GameObject("Generated_Chunk_" + data.index);
         root.transform.SetParent(transform, false);
-        LineRenderer line = root.AddComponent<LineRenderer>();
-        line.useWorldSpace = false;
-        line.loop = false;
-        line.positionCount = data.points.Length;
-        line.startWidth = lineWidth * verticalScale;
-        line.endWidth = lineWidth * verticalScale;
-        line.startColor = terrainColor;
-        line.endColor = terrainColor;
-        // Esquinas/redondeos para que el borde se lea nítido, no dentado.
-        line.numCornerVertices = 4;
-        line.numCapVertices = 2;
-        line.sortingOrder = 2;
-        if (terrainMaterial != null)
-            line.sharedMaterial = terrainMaterial;
-        else
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            if (shader != null) line.material = new Material(shader);
-        }
-        Vector3[] positions = new Vector3[data.points.Length];
-        for (int i = 0; i < data.points.Length; i++)
-            positions[i] = new Vector3(data.points[i].x, data.points[i].y, 0f);
-        line.SetPositions(positions);
+        rec.root = root;
 
-        // Material compartido por la silueta y las líneas de las cuevas:
-        // sin él, una LineRenderer nueva se pinta de magenta en URP.
-        Material edgeMaterial = line.sharedMaterial;
+        // La silueta la define la textura horneada, así que la antigua
+        // LineRenderer principal (1501 puntos) se construía, se subía a
+        // GPU y se apagaba al final de este mismo método: trabajo
+        // tirado en cada trozo. Solo hace falta su material compartido
+        // para las líneas de plataforma y de cueva: se crea una vez.
+        Material edgeMaterial = EdgeMaterial();
 
-        // Colisionadores: roca y plataformas.
-        List<int> cuts = new List<int>();
-        cuts.Add(0);
+        // Colisionadores: roca partida en tramos cortos y plataformas.
         List<PadData> sorted = new List<PadData>(data.pads);
         sorted.Sort((a, b) => a.x0.CompareTo(b.x0));
 
@@ -1136,12 +1226,12 @@ public class TerrainGenerator : MonoBehaviour
             int start = IndexOfX(data, pad.x0);
             int end = IndexOfX(data, pad.x1);
             if (start > cursor)
-                CreateEdgeCollider(root, "Generated_Rock_" + data.index + "_" + terrainId++, data.points, cursor, start, null);
-            CreateEdgeCollider(root, "Generated_Pad_" + data.index + "_" + terrainId++, data.points, start, end, pad);
+                CreateRockSegments(root, rec, data, cursor, start, ref terrainId);
+            CreateEdgeCollider(root, rec, "Generated_Pad_" + data.index + "_" + terrainId++, data.points, start, end, pad);
             cursor = end;
         }
         if (cursor < data.points.Length - 1)
-            CreateEdgeCollider(root, "Generated_Rock_" + data.index + "_" + terrainId, data.points, cursor, data.points.Length - 1, null);
+            CreateRockSegments(root, rec, data, cursor, data.points.Length - 1, ref terrainId);
 
         // Etiquetas de multiplicador.
         for (int i = 0; i < sorted.Count; i++)
@@ -1162,8 +1252,12 @@ public class TerrainGenerator : MonoBehaviour
             if (mesh != null) mesh.sortingOrder = 5;
         }
 
-        // Suelo lunar del trozo.
-        BakeChunk(data, root);
+        // Suelo lunar del trozo: en el jugador se hornea al instante;
+        // en los demás va al worker por bandas (ver EnsureChunks).
+        if (bakeNow)
+            BakeChunkNow(data, rec);
+        else
+            QueueBake(rec);
 
         // Asteroides a la deriva (deterministas por semilla): se rompen
         // tocándolos con el motor encendido (ver Asteroid/LanderController).
@@ -1277,10 +1371,6 @@ public class TerrainGenerator : MonoBehaviour
             }
         }
 
-        // La silueta la define la textura (borde subpíxel) que sigue
-        // exactamente la misma altura que la hitbox física: sin dientes.
-        line.enabled = false;
-
         return root;
     }
 
@@ -1302,7 +1392,43 @@ public class TerrainGenerator : MonoBehaviour
         return Mathf.CeilToInt(units / spacing);
     }
 
-    private void CreateEdgeCollider(GameObject root, string objectName, Vector2[] points, int start, int end, PadData? pad)
+    // Material único para las líneas del terreno (plataformas y
+    // cuevas). Antes se creaba uno nuevo por trozo construido.
+    private Material EdgeMaterial()
+    {
+        if (terrainMaterial != null)
+            return terrainMaterial;
+        if (generatedEdgeMaterial != null)
+            return generatedEdgeMaterial;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return null;
+
+        generatedEdgeMaterial = new Material(shader);
+        generatedEdgeMaterial.name = "Generated_TerrainEdgeMaterial";
+        return generatedEdgeMaterial;
+    }
+
+    // Roca entre [start, end] partida en colisionadores de
+    // MaxColliderPoints como máximo (compartiendo el punto de corte):
+    // mismo dibujo y misma colisión, pero cada pieza tiene una caja
+    // de broadphase pequeña y el solver solo prueba contra la nave
+    // los segmentos cercanos, no la cadena entera de 60 u.
+    private void CreateRockSegments(GameObject root, ChunkObjects rec, ChunkData data, int start, int end, ref int terrainId)
+    {
+        int s = start;
+        while (s < end)
+        {
+            int e = Mathf.Min(end, s + MaxColliderPoints - 1);
+            CreateEdgeCollider(root, rec,
+                "Generated_Rock_" + data.index + "_" + terrainId++,
+                data.points, s, e, null);
+            s = e;
+        }
+    }
+
+    private void CreateEdgeCollider(GameObject root, ChunkObjects rec, string objectName, Vector2[] points, int start, int end, PadData? pad)
     {
         int count = end - start + 1;
         if (count < 2) return;
@@ -1313,6 +1439,12 @@ public class TerrainGenerator : MonoBehaviour
         Vector2[] path = new Vector2[count];
         Array.Copy(points, start, path, 0, count);
         edge.points = path;
+
+        ChunkSegment info = new ChunkSegment();
+        info.edge = edge;
+        info.start = start;
+        info.count = count;
+        rec.segments.Add(info);
 
         if (pad.HasValue)
         {
@@ -1327,13 +1459,12 @@ public class TerrainGenerator : MonoBehaviour
             for (int i = 0; i < count; i++)
                 padPositions[i] = new Vector3(path[i].x, path[i].y, -0.01f);
             padLine.SetPositions(padPositions);
+            info.padLine = padLine;
 
-            LineRenderer mainLine = root.GetComponent<LineRenderer>();
-            if (mainLine != null)
-            {
-                padLine.sharedMaterial = mainLine.sharedMaterial;
-                padLine.sortingOrder = mainLine.sortingOrder + 1;
-            }
+            Material edgeMaterial = EdgeMaterial();
+            if (edgeMaterial != null)
+                padLine.sharedMaterial = edgeMaterial;
+            padLine.sortingOrder = 3;
             // Un poco más gruesa y nítida para que la base se lea bien.
             padLine.numCornerVertices = 2;
             padLine.numCapVertices = 2;
@@ -1463,18 +1594,44 @@ public class TerrainGenerator : MonoBehaviour
         if (chunkCache.Count == 0)
             return transform.position.y;
 
+        // El generador vive en el origen sin rotación ni escala
+        // (MainScene): el camino general invertía y aplicaba la
+        // matriz del transform en cada llamada, y esto se llama cada
+        // frame desde el HUD y el polvo al acercarse al suelo.
+        if (IsIdentityTransform())
+            return HeightAt(worldX);
+
         float localX = transform.InverseTransformPoint(new Vector3(worldX, transform.position.y, transform.position.z)).x;
         float h = HeightAt(localX);
         return transform.TransformPoint(new Vector3(localX, h, 0f)).y;
     }
 
+    private bool IsIdentityTransform()
+    {
+        Vector3 p = transform.position;
+        if (p.x != 0f || p.y != 0f || p.z != 0f)
+            return false;
+        Vector3 s = transform.lossyScale;
+        if (s.x != 1f || s.y != 1f || s.z != 1f)
+            return false;
+        Quaternion r = transform.rotation;
+        return Mathf.Abs(r.x) < 1e-6f &&
+               Mathf.Abs(r.y) < 1e-6f &&
+               Mathf.Abs(r.z) < 1e-6f;
+    }
+
     /**
      * Excava un cráter donde explota la nave y devuelve las toneladas
      * arrancadas (volumen del cuenco × densidad de juego). Baja los
-     * puntos del trozo en un perfil suave y reconstruye sus objetos
-     * (línea, colliders y textura), así el suelo queda modificado
-     * mientras el trozo siga cargado. Lo llama `GameManager` en el
-     * crash; en carrera la sala ya ha terminado para entonces.
+     * puntos del trozo en un perfil suave y parchea solo lo tocado:
+     * los tramos de colisión afectados reciben sus puntos nuevos y la
+     * textura se re-hornea únicamente en el rectángulo del cráter,
+     * repartido en varios frames (PatchRoutine) mientras el fogonazo
+     * de la explosión lo tapa. Antes esto destruía el trozo entero y
+     * lo reconstruía síncrono en el frame del crash (colisionadores,
+     * etiquetas, luces y una textura de ~1920 px), que era el tirón
+     * grande al estrellarse. Lo llama `GameManager` en el crash; en
+     * carrera la sala ya ha terminado para entonces.
      * @param worldPoint EN: Explosion point in world space. / ES: Punto de la explosión en mundo.
      * @returns EN: Terrain tons destroyed. / ES: Toneladas de terreno destruidas.
      */
@@ -1487,27 +1644,143 @@ public class TerrainGenerator : MonoBehaviour
         float depth = 0.55f * verticalScale;
         float volume = 0f;
 
-        for (int i = 0; i < data.points.Length; i++)
+        int i0 = IndexOfX(data, localPoint.x - radius);
+        int i1 = IndexOfX(data, localPoint.x + radius);
+        float oldMaxY = float.MinValue;
+        float newMinY = float.MaxValue;
+
+        for (int i = i0; i <= i1; i++)
         {
             float d = Mathf.Abs(data.points[i].x - localPoint.x);
             if (d >= radius) continue;
+            if (data.points[i].y > oldMaxY) oldMaxY = data.points[i].y;
             float profile = depth * (0.5f + 0.5f * Mathf.Cos(Mathf.PI * d / radius));
             data.points[i].y -= profile;
+            if (data.points[i].y < newMinY) newMinY = data.points[i].y;
             volume += profile * data.dx;
         }
 
-        // Reconstruir el trozo si está en pantalla: colliders, línea y
-        // textura salen de los mismos puntos ya bajados.
-        GameObject oldRoot;
-        if (chunkRoots.TryGetValue(data.index, out oldRoot) && oldRoot != null)
+        ChunkObjects rec;
+        if (chunkObjects.TryGetValue(data.index, out rec) && rec.root != null)
         {
-            Destroy(oldRoot);
-            chunkRoots[data.index] = BuildChunkObjects(data);
+            // Parchear los tramos de colisión tocados por el cráter.
+            foreach (ChunkSegment seg in rec.segments)
+            {
+                int segEnd = seg.start + seg.count - 1;
+                if (segEnd < i0 || seg.start > i1)
+                    continue;
+
+                Vector2[] path = new Vector2[seg.count];
+                Array.Copy(data.points, seg.start, path, 0, seg.count);
+                seg.edge.points = path;
+
+                if (seg.padLine != null)
+                {
+                    Vector3[] padPositions = new Vector3[seg.count];
+                    for (int i = 0; i < seg.count; i++)
+                        padPositions[i] = new Vector3(path[i].x, path[i].y, -0.01f);
+                    seg.padLine.positionCount = seg.count;
+                    seg.padLine.SetPositions(padPositions);
+                }
+            }
+
+            // Re-hordear solo el rectángulo de la textura. Si el
+            // trozo aún no tiene textura (horneado diferido en curso),
+            // ese horneado ya leerá los puntos bajados.
+            if (rec.surfaceTexture != null)
+            {
+                float margin = 0.4f * verticalScale;
+                float px0 = localPoint.x - radius - margin;
+                float px1 = localPoint.x + radius + margin;
+                float py0 = (newMinY == float.MaxValue ? localPoint.y - depth : newMinY) - margin;
+                float py1 = (oldMaxY == float.MinValue ? localPoint.y : oldMaxY) + margin;
+
+                if (rec.patchDirty)
+                {
+                    px0 = Mathf.Min(rec.patchX0, px0);
+                    px1 = Mathf.Max(rec.patchX1, px1);
+                    py0 = Mathf.Min(rec.patchY0, py0);
+                    py1 = Mathf.Max(rec.patchY1, py1);
+                }
+                rec.patchX0 = px0;
+                rec.patchX1 = px1;
+                rec.patchY0 = py0;
+                rec.patchY1 = py1;
+                rec.patchDirty = true;
+
+                if (!rec.patchQueued)
+                {
+                    rec.patchQueued = true;
+                    StartCoroutine(PatchRoutine(rec));
+                }
+            }
         }
 
         // Densidad de juego: un cráter típico rinde ~700 t (umbral I de
         // ACH-005 en dos explosiones buenas).
         return volume * 140f;
+    }
+
+    // Re-hornea en la textura del trozo solo la región del último
+    // cráter, por bandas de filas con presupuesto de frame, y la
+    // sube de una vez al acabar. Los mipmaps no se regeneran (el
+    // cráter mide 4,4 u: con la textura minificada se funde solo).
+    private IEnumerator PatchRoutine(ChunkObjects rec)
+    {
+        // El frame del crash ya lleva la explosión encima; el parche
+        // entra a partir del siguiente.
+        yield return null;
+
+        while (rec.patchDirty)
+        {
+            float x0 = rec.patchX0;
+            float x1 = rec.patchX1;
+            float y0 = rec.patchY0;
+            float y1 = rec.patchY1;
+            rec.patchDirty = false;
+
+            ChunkData data;
+            if (rec.root == null ||
+                !chunkObjects.TryGetValue(rec.index, out ChunkObjects current) ||
+                current != rec ||
+                rec.surfaceTexture == null ||
+                !chunkCache.TryGetValue(rec.index, out data))
+                break;
+
+            BakeContext ctx = BuildBakeContext(data, rec);
+            float dxWorld = ctx.chunkW / ctx.width;
+            int ix0 = Mathf.Clamp(Mathf.FloorToInt((x0 - ctx.xMin) / dxWorld), 0, ctx.width - 1);
+            int ix1 = Mathf.Clamp(Mathf.CeilToInt((x1 - ctx.xMin) / dxWorld) - 1, ix0, ctx.width - 1);
+            int iy0 = Mathf.Clamp(Mathf.FloorToInt((y0 - ctx.yBottom) / ctx.rowH), 0, ctx.height - 1);
+            int iy1 = Mathf.Clamp(Mathf.CeilToInt((y1 - ctx.yBottom) / ctx.rowH) - 1, iy0, ctx.height - 1);
+
+            int patchW = ix1 - ix0 + 1;
+            int patchH = iy1 - iy0 + 1;
+            Color[] patch = new Color[patchW * patchH];
+
+            int iy = iy0;
+            while (iy <= iy1)
+            {
+                float deadline = Time.realtimeSinceStartup + 0.005f;
+                while (iy <= iy1)
+                {
+                    ComputeBakeRegion(ctx, patch, patchW, ix0, ix1, iy, iy);
+                    iy++;
+                    if (Time.realtimeSinceStartup >= deadline)
+                        break;
+                }
+                if (iy <= iy1)
+                    yield return null;
+            }
+
+            if (rec.root == null || rec.surfaceTexture == null)
+                break;
+
+            rec.surfaceTexture.SetPixels(ix0, iy0, patchW, patchH, patch);
+            rec.surfaceTexture.Apply(false, false);
+        }
+
+        rec.patchQueued = false;
     }
 
     /**
@@ -1625,61 +1898,113 @@ public class TerrainGenerator : MonoBehaviour
         spriteObj.transform.localScale = new Vector3(caveWidth, caveHeight, 1f);
     }
 
-    private void BakeChunk(ChunkData data, GameObject root)
+    // Parámetros de un horneado del suelo lunar: geometría de la
+    // textura y columnas ya calculadas. Lo comparten el horneado
+    // completo (trozo nuevo, síncrono o diferido por bandas) y el
+    // parche de un cráter, que reusa la geometría guardada en el
+    // `ChunkObjects` para que las coordenadas de la textura no se
+    // muevan.
+    private sealed class BakeContext
     {
-        if (!drawLunarSurface) return;
+        public ChunkData data;
+        public float xMin;
+        public float xMax;
+        public float chunkW;
+        public int width;
+        public int height;
+        public float yTop;
+        public float yBottom;
+        public float yRange;
+        public float rowH;
+        public float dxWorld;
+        public float pixelsPerUnit;
+        public float[] columns;
+        public float[] baseColumns;
+        public float[] ridgeY;
+        public float[] slopeLight;
+        public float[] facetLight;
+        public int colorSeed;
+        public float seedFx;
+        public float seedFy;
+        public float cosA;
+        public float sinA;
+        public float cosB;
+        public float sinB;
+        public float cosC;
+        public float sinC;
+        public float cosD;
+        public float sinD;
+        public float gradientDepth;
+        public float edgeSmoothPx;
+    }
 
+    private BakeContext BuildBakeContext(ChunkData data, ChunkObjects geometrySource)
+    {
         float xMin = data.xMin;
         float xMax = data.xMax;
         float chunkW = Mathf.Max(0.001f, xMax - xMin);
 
-        float highest = float.MinValue;
-        float lowest = float.MaxValue;
-        for (int i = 0; i < data.points.Length; i++)
-        {
-            if (data.points[i].y > highest) highest = data.points[i].y;
-            if (data.points[i].y < lowest) lowest = data.points[i].y;
-        }
+        bool reuseGeometry = geometrySource != null && geometrySource.surfaceTexture != null;
+        int width;
+        int height;
+        float yTop;
+        float yBottom;
+        float pixelsPerUnit;
+        float[] ridgeY;
 
-        // Sierra lejana: su altura por columna se calcula aquí porque
-        // puede asomar por encima del punto más alto del trozo.
-        const float bakePixelsPerUnit = 32f;
-        int ridgeCols = Mathf.Clamp(Mathf.RoundToInt(chunkW * bakePixelsPerUnit), 1024, 2048);
-        float[] ridgeY = drawFarRidge ? new float[ridgeCols] : null;
-        if (drawFarRidge)
+        if (reuseGeometry)
         {
-            for (int ix = 0; ix < ridgeCols; ix++)
+            // Parche de cráter: misma textura, mismas coordenadas.
+            width = geometrySource.bakeWidth;
+            height = geometrySource.bakeHeight;
+            yTop = geometrySource.bakeYTop;
+            yBottom = geometrySource.bakeYBottom;
+            pixelsPerUnit = width / chunkW;
+            ridgeY = drawFarRidge ? new float[width] : null;
+            if (drawFarRidge)
             {
-                ridgeY[ix] = RidgeHeightAt(xMin + (ix + 0.5f) * (chunkW / ridgeCols));
-                if (ridgeY[ix] > highest) highest = ridgeY[ix];
+                for (int ix = 0; ix < width; ix++)
+                    ridgeY[ix] = RidgeHeightAt(xMin + (ix + 0.5f) * (chunkW / width));
             }
         }
+        else
+        {
+            float highest = float.MinValue;
+            float lowest = float.MaxValue;
+            for (int i = 0; i < data.points.Length; i++)
+            {
+                if (data.points[i].y > highest) highest = data.points[i].y;
+                if (data.points[i].y < lowest) lowest = data.points[i].y;
+            }
 
-        float yTop = highest + 0.5f * verticalScale;
-        float yBottom = lowest - Mathf.Max(1f, regolithFillDepth) * verticalScale;
+            // Sierra lejana: su altura por columna se calcula aquí porque
+            // puede asomar por encima del punto más alto del trozo.
+            const float bakePixelsPerUnit = 32f;
+            int ridgeCols = Mathf.Clamp(Mathf.RoundToInt(chunkW * bakePixelsPerUnit), 1024, 2048);
+            ridgeY = drawFarRidge ? new float[ridgeCols] : null;
+            if (drawFarRidge)
+            {
+                for (int ix = 0; ix < ridgeCols; ix++)
+                {
+                    ridgeY[ix] = RidgeHeightAt(xMin + (ix + 0.5f) * (chunkW / ridgeCols));
+                    if (ridgeY[ix] > highest) highest = ridgeY[ix];
+                }
+            }
+
+            yTop = highest + 0.5f * verticalScale;
+            yBottom = lowest - Mathf.Max(1f, regolithFillDepth) * verticalScale;
+            float range = Mathf.Max(0.001f, yTop - yBottom);
+
+            // Resolución alta para que no se vea pixelado al acercar la
+            // cámara: ~32 px por unidad de mundo (≈1920 px por trozo de 60u).
+            // Con mipmaps + trilinear el minificado a lo lejos tampoco
+            // dentellea ni parpadea.
+            width = ridgeCols;
+            height = Mathf.Clamp(Mathf.RoundToInt(width * range / chunkW), 128, 1024);
+            pixelsPerUnit = width / chunkW;
+        }
+
         float yRange = Mathf.Max(0.001f, yTop - yBottom);
-
-        // Resolución alta para que no se vea pixelado al acercar la
-        // cámara: ~32 px por unidad de mundo (≈1920 px por trozo de 60u).
-        // Con mipmaps + trilinear el minificado a lo lejos tampoco
-        // dentellea ni parpadea.
-        int width = ridgeCols;
-        int height = Mathf.Clamp(Mathf.RoundToInt(width * yRange / chunkW), 128, 1024);
-        float pixelsPerUnit = width / chunkW;
-
-        if (generatedSurfaceMaterial == null)
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Lit-Default");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-            if (shader == null) shader = Shader.Find("Sprites/Default");
-            if (shader != null)
-            {
-                generatedSurfaceMaterial = new Material(shader);
-                generatedSurfaceMaterial.name = "Generated_LunarSurfaceMaterial";
-            }
-        }
-
-        Color[] pixels = new Color[width * height];
         float[] columns = new float[width];
         float[] baseColumns = new float[width];
         for (int ix = 0; ix < width; ix++)
@@ -1691,7 +2016,8 @@ public class TerrainGenerator : MonoBehaviour
 
         float dxWorld = chunkW / width;
         float rowH = (yTop - yBottom) / (height - 1);
-        const float edgeSmoothPx = 1.75f;
+        // Suavizado de borde en mundo (~0,055 u), a cualquier resolución.
+        float edgeSmoothPx = 1.75f * (pixelsPerUnit / 32f);
 
         // Luz por pendiente: las laderas que miran a la izquierda (de
         // donde viene el sol) algo más claras; se nota solo cerca de la
@@ -1724,10 +2050,6 @@ public class TerrainGenerator : MonoBehaviour
         const float rotB = 3.141593f;
         const float rotC = 5.083204f;
         const float rotD = 7.583760f;
-        const float invA = 1f / 6f;
-        const float invB = 1f / 1.5f;
-        const float invC = 1f / 0.4f;
-        const float invD = 1f / 0.12f;
         float cosA = Mathf.Cos(rotA), sinA = Mathf.Sin(rotA);
         float cosB = Mathf.Cos(rotB), sinB = Mathf.Sin(rotB);
         float cosC = Mathf.Cos(rotC), sinC = Mathf.Sin(rotC);
@@ -1738,14 +2060,82 @@ public class TerrainGenerator : MonoBehaviour
         // lados de una costura.
         float gradientDepth = Mathf.Max(0.001f, surfaceGradientDepth * verticalScale);
 
-        for (int ix = 0; ix < width; ix++)
+        BakeContext ctx = new BakeContext();
+        ctx.data = data;
+        ctx.xMin = xMin;
+        ctx.xMax = xMax;
+        ctx.chunkW = chunkW;
+        ctx.width = width;
+        ctx.height = height;
+        ctx.yTop = yTop;
+        ctx.yBottom = yBottom;
+        ctx.yRange = yRange;
+        ctx.rowH = rowH;
+        ctx.dxWorld = dxWorld;
+        ctx.pixelsPerUnit = pixelsPerUnit;
+        ctx.columns = columns;
+        ctx.baseColumns = baseColumns;
+        ctx.ridgeY = ridgeY;
+        ctx.slopeLight = slopeLight;
+        ctx.facetLight = facetLight;
+        ctx.colorSeed = colorSeed;
+        ctx.seedFx = seedFx;
+        ctx.seedFy = seedFy;
+        ctx.cosA = cosA;
+        ctx.sinA = sinA;
+        ctx.cosB = cosB;
+        ctx.sinB = sinB;
+        ctx.cosC = cosC;
+        ctx.sinC = sinC;
+        ctx.cosD = cosD;
+        ctx.sinD = sinD;
+        ctx.gradientDepth = gradientDepth;
+        ctx.edgeSmoothPx = edgeSmoothPx;
+        return ctx;
+    }
+
+    // Píxeles del suelo lunar en el rectángulo de textura
+    // [ix0..ix1] × [iy0..iy1] (inclusive), escritos en `dst` con
+    // `dstWidth` como zancada. El horneado completo y el parche de
+    // un cráter usan el mismo cálculo, así el parche empalma con el
+    // resto de la textura.
+    private void ComputeBakeRegion(BakeContext ctx, Color[] dst, int dstWidth, int ix0, int ix1, int iy0, int iy1)
+    {
+        float yBottom = ctx.yBottom;
+        float rowH = ctx.rowH;
+        float dxWorld = ctx.dxWorld;
+        float[] columns = ctx.columns;
+        float[] baseColumns = ctx.baseColumns;
+        float[] ridgeY = ctx.ridgeY;
+        float[] slopeLight = ctx.slopeLight;
+        float[] facetLight = ctx.facetLight;
+        int colorSeed = ctx.colorSeed;
+        float seedFx = ctx.seedFx;
+        float seedFy = ctx.seedFy;
+        float cosA = ctx.cosA;
+        float sinA = ctx.sinA;
+        float cosB = ctx.cosB;
+        float sinB = ctx.sinB;
+        float cosC = ctx.cosC;
+        float sinC = ctx.sinC;
+        float cosD = ctx.cosD;
+        float sinD = ctx.sinD;
+        float gradientDepth = ctx.gradientDepth;
+        float edgeSmoothPx = ctx.edgeSmoothPx;
+        float xMin = ctx.xMin;
+        const float invA = 1f / 6f;
+        const float invB = 1f / 1.5f;
+        const float invC = 1f / 0.4f;
+        const float invD = 1f / 0.12f;
+
+        for (int ix = ix0; ix <= ix1; ix++)
         {
             float surfaceY = columns[ix];
             float baseY = baseColumns[ix];
             float surfF = (surfaceY - yBottom) / rowH;
             float wx = xMin + (ix + 0.5f) * dxWorld;
 
-            for (int iy = 0; iy < height; iy++)
+            for (int iy = iy0; iy <= iy1; iy++)
             {
                 float wy = yBottom + iy * rowH;
 
@@ -1768,7 +2158,7 @@ public class TerrainGenerator : MonoBehaviour
                 float d = surfF - iy;
                 if (d <= 0f)
                 {
-                    pixels[iy * width + ix] = back;
+                    dst[(iy - iy0) * dstWidth + (ix - ix0)] = back;
                     continue;
                 }
 
@@ -1785,7 +2175,10 @@ public class TerrainGenerator : MonoBehaviour
                     ? Color.Lerp(surfaceTopColor, surfaceMidColor, t / 0.4f)
                     : Color.Lerp(surfaceMidColor, surfaceDeepColor, (t - 0.4f) / 0.6f);
 
-                float surfaceWeight = Mathf.Exp(-Mathf.Max(0f, depthBelow) / 1.2f);
+                float depthUnits = depthBelow / Mathf.Max(0.001f, verticalScale);
+                float surfaceWeight = depthUnits > 5f
+                    ? 0f
+                    : Mathf.Exp(-Mathf.Max(0f, depthBelow) / 1.2f);
 
                 float rx = wx + seedFx * 97f;
                 float ry = wy + seedFy * 97f;
@@ -1800,18 +2193,31 @@ public class TerrainGenerator : MonoBehaviour
 
                 float maria = Perlin2D(ax, ay, colorSeed);
                 float mid = Perlin2D(bx, by, colorSeed ^ 0x5f3759df);
-                float fine = Perlin2D(cx, cy, colorSeed ^ 0x3c6ef372);
-                float micro = Perlin2D(dx, dy, colorSeed ^ 0x165667b1);
+
+                // El detalle fino y el grano solo se leen cerca de la
+                // superficie: por debajo de ~3,4 u se desvanecen a
+                // cero (sin costura) y se ahorran dos Perlin por píxel
+                // en la mayor parte del relleno bajo el suelo, que es
+                // donde se iba el grueso del tiempo de horneado.
+                float detailFade = 1f - Smooth01(2.2f, 3.4f, depthUnits);
+                float fine = 0.5f;
+                float micro = 0.5f;
+                float grain = 0f;
+                if (detailFade > 0f)
+                {
+                    fine = Perlin2D(cx, cy, colorSeed ^ 0x3c6ef372);
+                    micro = Perlin2D(dx, dy, colorSeed ^ 0x165667b1);
+
+                    // Grano de polvo: un valor fijo por cada 1/32 de unidad
+                    // del mundo (no por píxel de textura), igual en la costura.
+                    uint gh = Hash((uint)Mathf.FloorToInt(wx * 32f), (uint)Mathf.FloorToInt(wy * 32f), (uint)colorSeed);
+                    grain = ((gh & 0xFFu) / 255f - 0.5f) * 0.10f * detailFade;
+                }
 
                 float mottle = (maria - 0.5f) * 0.10f
                              + (mid - 0.5f) * 0.055f
-                             + (fine - 0.5f) * 0.04f
-                             + (micro - 0.5f) * 0.035f;
-
-                // Grano de polvo: un valor fijo por cada 1/32 de unidad
-                // del mundo (no por píxel de textura), igual en la costura.
-                uint gh = Hash((uint)Mathf.FloorToInt(wx * 32f), (uint)Mathf.FloorToInt(wy * 32f), (uint)colorSeed);
-                float grain = ((gh & 0xFFu) / 255f - 0.5f) * 0.10f;
+                             + (fine - 0.5f) * 0.04f * detailFade
+                             + (micro - 0.5f) * 0.035f * detailFade;
 
                 float inRock = Mathf.Clamp01((wy - baseY) / rowH * 0.5f + 1f);
                 float lum = Mathf.Max(0f, 1f + slopeLight[ix] * surfaceWeight * 2f + facetLight[ix] * 2f * inRock + mottle + grain);
@@ -1829,12 +2235,107 @@ public class TerrainGenerator : MonoBehaviour
                     float wg = a / outA;
                     color = new Color(color.r * wg + back.r * wb, color.g * wg + back.g * wb, color.b * wg + back.b * wb, outA);
                 }
-                pixels[iy * width + ix] = color;
+                dst[(iy - iy0) * dstWidth + (ix - ix0)] = color;
             }
         }
+    }
 
-        Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, true);
-        tex.name = "Generated_LunarSurfaceTexture_" + data.index;
+    // Horneado completo en el acto (solo el trozo del jugador al
+    // construirlo: es el que se ve). El resto va por el worker.
+    private void BakeChunkNow(ChunkData data, ChunkObjects rec)
+    {
+        if (!drawLunarSurface) return;
+
+        BakeContext ctx = BuildBakeContext(data, null);
+        Color[] pixels = new Color[ctx.width * ctx.height];
+        ComputeBakeRegion(ctx, pixels, ctx.width, 0, ctx.width - 1, 0, ctx.height - 1);
+        FinishBake(ctx, pixels, rec);
+    }
+
+    private void QueueBake(ChunkObjects rec)
+    {
+        if (!drawLunarSurface || rec.bakeQueued)
+            return;
+
+        rec.bakeQueued = true;
+        bakeQueue.Add(rec);
+        if (!bakeWorkerRunning)
+            StartCoroutine(BakeWorker());
+    }
+
+    private bool ChunkObjectsAlive(ChunkObjects rec)
+    {
+        ChunkObjects current;
+        return rec.root != null &&
+               chunkObjects.TryGetValue(rec.index, out current) &&
+               current == rec;
+    }
+
+    // Worker único de horneado: procesa la cola en orden (primero el
+    // trozo más cercano, que es como EnsureChunks los encola) con un
+    // presupuesto de ~5 ms por frame. Un trozo tarda así unos pocos
+    // frames en aparecer, pero ninguno bloquea el juego: es lo que
+    // quitaba el tirón al cruzar de trozo volando.
+    private IEnumerator BakeWorker()
+    {
+        bakeWorkerRunning = true;
+
+        while (bakeQueue.Count > 0)
+        {
+            ChunkObjects rec = bakeQueue[0];
+            bakeQueue.RemoveAt(0);
+            rec.bakeQueued = false;
+
+            ChunkData data;
+            if (!ChunkObjectsAlive(rec) ||
+                !chunkCache.TryGetValue(rec.index, out data))
+                continue;
+
+            BakeContext ctx = BuildBakeContext(data, null);
+            Color[] pixels = new Color[ctx.width * ctx.height];
+
+            int iy = 0;
+            while (iy < ctx.height)
+            {
+                float deadline = Time.realtimeSinceStartup + 0.005f;
+                while (iy < ctx.height)
+                {
+                    ComputeBakeRegion(ctx, pixels, ctx.width, 0, ctx.width - 1, iy, iy);
+                    iy++;
+                    if (Time.realtimeSinceStartup >= deadline)
+                        break;
+                }
+                if (iy < ctx.height)
+                    yield return null;
+            }
+
+            if (ChunkObjectsAlive(rec))
+                FinishBake(ctx, pixels, rec);
+        }
+
+        bakeWorkerRunning = false;
+    }
+
+    private Material EnsureSurfaceMaterial()
+    {
+        if (generatedSurfaceMaterial == null)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Lit-Default");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader != null)
+            {
+                generatedSurfaceMaterial = new Material(shader);
+                generatedSurfaceMaterial.name = "Generated_LunarSurfaceMaterial";
+            }
+        }
+        return generatedSurfaceMaterial;
+    }
+
+    private void FinishBake(BakeContext ctx, Color[] pixels, ChunkObjects rec)
+    {
+        Texture2D tex = new Texture2D(ctx.width, ctx.height, TextureFormat.RGBA32, true);
+        tex.name = "Generated_LunarSurfaceTexture_" + ctx.data.index;
         // Trilinear + mipmaps + anisotrópico alto: ni pixelado de cerca
         // (alta resolución) ni aliasing/dentado de lejos (minificado).
         tex.filterMode = FilterMode.Trilinear;
@@ -1843,18 +2344,44 @@ public class TerrainGenerator : MonoBehaviour
         tex.SetPixels(pixels);
         tex.Apply(true, false);
 
-        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, width, height), new Vector2(0.5f, 0.5f), pixelsPerUnit, 0, SpriteMeshType.FullRect);
-        sprite.name = "Generated_LunarSurfaceSprite_" + data.index;
-        generatedChunkTextures.Add(tex);
-        generatedChunkSprites.Add(sprite);
+        Sprite sprite = Sprite.Create(tex, new Rect(0f, 0f, ctx.width, ctx.height), new Vector2(0.5f, 0.5f), ctx.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+        sprite.name = "Generated_LunarSurfaceSprite_" + ctx.data.index;
 
-        GameObject surface = new GameObject("Generated_LunarSurface_Chunk_" + data.index);
-        surface.transform.SetParent(root.transform, false);
-        surface.transform.localPosition = new Vector3((xMin + xMax) * 0.5f, (yTop + yBottom) * 0.5f, 0.35f);
+        DestroyChunkSurface(rec);
+        rec.surfaceTexture = tex;
+        rec.surfaceSprite = sprite;
+        rec.bakeWidth = ctx.width;
+        rec.bakeHeight = ctx.height;
+        rec.bakeYTop = ctx.yTop;
+        rec.bakeYBottom = ctx.yBottom;
+        rec.bakeRowH = ctx.rowH;
+
+        GameObject surface = new GameObject("Generated_LunarSurface_Chunk_" + ctx.data.index);
+        surface.transform.SetParent(rec.root.transform, false);
+        surface.transform.localPosition = new Vector3((ctx.xMin + ctx.xMax) * 0.5f, (ctx.yTop + ctx.yBottom) * 0.5f, 0.35f);
         SpriteRenderer renderer = surface.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
         renderer.sortingOrder = surfaceSortingOrder;
-        renderer.sharedMaterial = generatedSurfaceMaterial;
+        renderer.sharedMaterial = EnsureSurfaceMaterial();
+    }
+
+    private void DestroyChunkSurface(ChunkObjects rec)
+    {
+        if (rec == null)
+            return;
+
+        if (rec.surfaceSprite != null)
+        {
+            if (Application.isPlaying) Destroy(rec.surfaceSprite);
+            else DestroyImmediate(rec.surfaceSprite);
+            rec.surfaceSprite = null;
+        }
+        if (rec.surfaceTexture != null)
+        {
+            if (Application.isPlaying) Destroy(rec.surfaceTexture);
+            else DestroyImmediate(rec.surfaceTexture);
+            rec.surfaceTexture = null;
+        }
     }
 
     private bool IsOnPad(ChunkData data, float x, float halfWidth)
@@ -1978,20 +2505,16 @@ public class TerrainGenerator : MonoBehaviour
         padLightSprite = null;
         padLightTexture = null;
         padLightMaterial = null;
-        for (int i = 0; i < generatedChunkSprites.Count; i++)
+        if (generatedEdgeMaterial != null)
         {
-            if (generatedChunkSprites[i] == null) continue;
-            if (Application.isPlaying) Destroy(generatedChunkSprites[i]);
-            else DestroyImmediate(generatedChunkSprites[i]);
+            if (Application.isPlaying) Destroy(generatedEdgeMaterial);
+            else DestroyImmediate(generatedEdgeMaterial);
+            generatedEdgeMaterial = null;
         }
-        generatedChunkSprites.Clear();
-        for (int i = 0; i < generatedChunkTextures.Count; i++)
-        {
-            if (generatedChunkTextures[i] == null) continue;
-            if (Application.isPlaying) Destroy(generatedChunkTextures[i]);
-            else DestroyImmediate(generatedChunkTextures[i]);
-        }
-        generatedChunkTextures.Clear();
+        // Texturas y sprites de los trozos vivos (los descargados ya
+        // se liberaron en EnsureChunks).
+        foreach (ChunkObjects rec in chunkObjects.Values)
+            DestroyChunkSurface(rec);
     }
 
     private void ClearGeneratedObjects()
@@ -2009,6 +2532,9 @@ public class TerrainGenerator : MonoBehaviour
 
         chunkRoots.Clear();
         DestroySurfaceResources();
+        chunkObjects.Clear();
+        bakeQueue.Clear();
+        lastStreamCenter = int.MinValue;
     }
 
     private void OnDestroy()

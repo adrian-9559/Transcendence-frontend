@@ -79,6 +79,13 @@ public class GameManager : MonoBehaviour
         Instance = this;
 
         Physics2D.gravity = new Vector2(0f, -1.62f);
+
+        // Tras un frame largo (p. ej. el del horneado de un trozo),
+        // el defecto (0,333 s) intentaba recuperar el tiempo perdido
+        // lanzando una ráfaga de pasos de física fija: segundo tirón
+        // encadenado al primero. Con 0,1 s el juego va un pelo a
+        // cámara lenta un instante y se resincroniza solo.
+        Time.maximumDeltaTime = 0.1f;
     }
 
     private void Start()
