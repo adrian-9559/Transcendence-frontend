@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -25,12 +26,13 @@ public class LanderEffects : MonoBehaviour
     [SerializeField] private float dustStartAltitude = 2.6f;
     [Tooltip("Altura a la que el polvo está a plena intensidad.")]
     [SerializeField] private float dustFullAltitude = 0.35f;
-    // Tasas contenidas a propósito: cada polvo vivo es un
-    // SpriteRenderer transparente (un draw call y overdraw). Con
-    // 110 activos el acercamiento al suelo bajaba los fps de golpe
-    // en WebGL; 64 polvos a 32/s se lee igual y cuesta la mitad.
+    // El pool se mantiene en 110 porque la explosión necesita
+    // spawnear al instante 30 puffs de fuego + 26 de impacto (con 64
+    // el pool se agotaba a mitad y la explosión salía recortada).
+    // El coste al acercarse al suelo se contiene con la tasa de
+    // emisión (32/s) y el tope por frame en UpdateDust.
     [SerializeField] private float dustRate = 32f;
-    [SerializeField] private int maxDust = 64;
+    [SerializeField] private int maxDust = 110;
     [SerializeField] private Color dustColor =
         new Color(0.83f, 0.8f, 0.72f, 0.55f);
 
@@ -136,6 +138,7 @@ public class LanderEffects : MonoBehaviour
         BuildSprites();
         BuildFlame();
         BuildPools();
+        StartCoroutine(BuildPoolViewsRoutine());
 
         initialized = true;
     }
@@ -358,6 +361,7 @@ public class LanderEffects : MonoBehaviour
         spark.drag = 0.5f;
         spark.gravity = 3f;
         spark.rotation = Random.Range(0f, 360f);
+        spark.spin = 0f;
         spark.color = new Color(
             1f,
             Random.Range(0.62f, 0.9f),
@@ -455,6 +459,7 @@ public class LanderEffects : MonoBehaviour
         puff.drag = 1.6f;
         puff.gravity = 0.35f;
         puff.rotation = Random.Range(0f, 360f);
+        puff.spin = 0f;
 
         float tint = Random.Range(0.82f, 1f);
 
@@ -523,6 +528,7 @@ public class LanderEffects : MonoBehaviour
             puff.drag = 1.8f;
             puff.gravity = 0.5f;
             puff.rotation = Random.Range(0f, 360f);
+            puff.spin = 0f;
 
             if (severity > 0.55f)
             {
@@ -580,6 +586,7 @@ public class LanderEffects : MonoBehaviour
             spark.drag = 0.4f;
             spark.gravity = 3.5f;
             spark.rotation = Random.Range(0f, 360f);
+            spark.spin = 0f;
             spark.color = new Color(
                 1f,
                 Random.Range(0.55f, 0.88f),
@@ -804,49 +811,64 @@ public class LanderEffects : MonoBehaviour
 
     /* ──────────────────────────── Pools ─────────────────────────── */
 
+    // Solo reserva las ranuras; las vistas (GameObject +
+    // SpriteRenderer) se crean repartidas en BuildPoolViewsRoutine.
     private void BuildPools()
     {
         dust = new FX[Mathf.Max(1, maxDust)];
-
         for (int i = 0; i < dust.Length; i++)
-        {
-            dust[i] = new FX
-            {
-                view = CreateFxRenderer(
-                    "Generated_Regolith_" + i,
-                    softSprite,
-                    SortingDust
-                )
-            };
-        }
+            dust[i] = new FX();
 
         sparks = new FX[MaxSparks];
-
         for (int i = 0; i < sparks.Length; i++)
-        {
-            sparks[i] = new FX
-            {
-                view = CreateFxRenderer(
-                    "Generated_Spark_" + i,
-                    softSprite,
-                    SortingSparks
-                )
-            };
-        }
+            sparks[i] = new FX();
 
         // Escombros del casco: trozos que salen despedidos girando.
         debris = new FX[MaxDebris];
-
         for (int i = 0; i < debris.Length; i++)
+            debris[i] = new FX();
+    }
+
+    // Crear las ~150 vistas de golpe en Start pegaba un tirón justo
+    // al empezar a jugar, y ninguna hace falta en el primer segundo
+    // (el polvo aparece al acercarse al suelo; la explosión, mucho
+    // después). Se crean 12 por frame; GetFree ignora las ranuras
+    // aún sin vista.
+    private IEnumerator BuildPoolViewsRoutine()
+    {
+        int total = dust.Length + sparks.Length + debris.Length;
+        int built = 0;
+
+        while (built < total)
         {
-            debris[i] = new FX
+            int slice = 0;
+            while (slice < 12 && built < total)
             {
-                view = CreateFxRenderer(
-                    "Generated_Debris_" + i,
-                    chunkSprite,
-                    SortingDebris
-                )
-            };
+                int i = built;
+                if (i < dust.Length)
+                {
+                    dust[i].view = CreateFxRenderer(
+                        "Generated_Regolith_" + i, softSprite, SortingDust);
+                }
+                else if (i < dust.Length + sparks.Length)
+                {
+                    int s = i - dust.Length;
+                    sparks[s].view = CreateFxRenderer(
+                        "Generated_Spark_" + s, softSprite, SortingSparks);
+                }
+                else
+                {
+                    int d = i - dust.Length - sparks.Length;
+                    debris[d].view = CreateFxRenderer(
+                        "Generated_Debris_" + d, chunkSprite, SortingDebris);
+                }
+
+                built++;
+                slice++;
+            }
+
+            if (built < total)
+                yield return null;
         }
     }
 
@@ -909,7 +931,7 @@ public class LanderEffects : MonoBehaviour
         for (int n = 0; n < pool.Length; n++)
         {
             int i = (cursor + n) % pool.Length;
-            if (!pool[i].active)
+            if (!pool[i].active && pool[i].view != null)
             {
                 cursor = i + 1;
                 return pool[i];
