@@ -103,7 +103,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.46";
+const GAME_BUILD_VERSION = "1.2.47";
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -941,6 +941,12 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             companyName: "DefaultCompany",
             productName: "MoonLander",
             productVersion: GAME_BUILD_VERSION,
+            /* Tope de devicePixelRatio: sin él, en pantallas retina el
+               canvas se renderiza a 2×–3× píxeles (y con HDR +
+               postproceso de URP el coste se multiplica), una de las
+               causas de los tirones. 1,5 conserva nitidez sin
+               disparar el tamaño del framebuffer. */
+            devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
             showBanner: (msg: string, type: string) => {
               if (type === "error") setError(String(msg));
             },
