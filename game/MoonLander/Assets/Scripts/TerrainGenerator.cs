@@ -1610,9 +1610,10 @@ public class TerrainGenerator : MonoBehaviour
     /**
      * Excava un cráter donde explota la nave y devuelve las toneladas
      * arrancadas (volumen del cuenco × densidad de juego). Baja los
-     * puntos del trozo en un perfil suave y reconstruye sus objetos
-     * (colliders, línea y textura), así el suelo queda modificado
-     * mientras el trozo siga cargado, tal y como se hacía siempre.
+     * puntos de todos los trozos que toca el radio en un perfil
+     * suave y reconstruye sus objetos (colliders, línea y textura),
+     * así el suelo queda modificado mientras sigan cargados, tal y
+     * como se hacía siempre, sin corte en la frontera entre trozos.
      * Lo llama `GameManager` en el crash; en carrera la sala ya ha
      * terminado para entonces.
      * @param worldPoint EN: Explosion point in world space. / ES: Punto de la explosión en mundo.
@@ -1622,46 +1623,59 @@ public class TerrainGenerator : MonoBehaviour
     {
         Vector3 localPoint = transform.InverseTransformPoint(
             new Vector3(worldPoint.x, worldPoint.y, transform.position.z));
-        ChunkData data = GetOrCreateData(ChunkIndexAt(localPoint.x));
         float radius = 2.2f * verticalScale;
         float depth = 0.55f * verticalScale;
         float volume = 0f;
 
-        for (int i = 0; i < data.points.Length; i++)
-        {
-            float d = Mathf.Abs(data.points[i].x - localPoint.x);
-            if (d >= radius) continue;
-            float profile = depth * (0.5f + 0.5f * Mathf.Cos(Mathf.PI * d / radius));
-            data.points[i].y -= profile;
-            volume += profile * data.dx;
-        }
+        // El cráter puede cruzar la frontera con el trozo vecino (el
+        // caso típico: la plataforma de salida está justo sobre x=0).
+        // Se excava y reconstruye TODOS los trozos que toca el radio:
+        // antes solo se tocaba el del impacto y el vecino quedaba sin
+        // deformar, dejando un corte vertical en la frontera, justo
+        // debajo de la plataforma.
+        int firstChunk = ChunkIndexAt(localPoint.x - radius);
+        int lastChunk = ChunkIndexAt(localPoint.x + radius);
 
-        // Si el cráter toca una plataforma —aunque sea solo el borde
-        // lateral—, la explosión la rompe: se retira de los pads del
-        // trozo y al reconstruirlo esa zona sale como roca normal
-        // (sin línea blanca, luces, etiqueta ni LandingPad), en vez
-        // de quedar una plataforma abollada que sigue pareciendo
-        // multiplicador válido.
-        for (int i = data.pads.Count - 1; i >= 0; i--)
+        for (int c = firstChunk; c <= lastChunk; c++)
         {
-            PadData pad = data.pads[i];
-            if (pad.x1 > localPoint.x - radius && pad.x0 < localPoint.x + radius)
-                data.pads.RemoveAt(i);
-        }
+            ChunkData data = GetOrCreateData(c);
 
-        // Reconstruir el trozo si está en pantalla: colliders, línea y
-        // textura salen de los mismos puntos ya bajados. La textura
-        // del trozo viejo se libera con su registro.
-        ChunkObjects oldRec;
-        if (chunkObjects.TryGetValue(data.index, out oldRec) && oldRec.root != null)
-        {
-            Destroy(oldRec.root);
-            DestroyChunkSurface(oldRec);
+            for (int i = 0; i < data.points.Length; i++)
+            {
+                float d = Mathf.Abs(data.points[i].x - localPoint.x);
+                if (d >= radius) continue;
+                float profile = depth * (0.5f + 0.5f * Mathf.Cos(Mathf.PI * d / radius));
+                data.points[i].y -= profile;
+                volume += profile * data.dx;
+            }
 
-            ChunkObjects rec = new ChunkObjects();
-            rec.index = data.index;
-            chunkObjects[data.index] = rec;
-            chunkRoots[data.index] = BuildChunkObjects(data, rec, true);
+            // Si el cráter toca una plataforma —aunque sea solo el borde
+            // lateral—, la explosión la rompe: se retira de los pads del
+            // trozo y al reconstruirlo esa zona sale como roca normal
+            // (sin línea blanca, luces, etiqueta ni LandingPad), en vez
+            // de quedar una plataforma abollada que sigue pareciendo
+            // multiplicador válido.
+            for (int i = data.pads.Count - 1; i >= 0; i--)
+            {
+                PadData pad = data.pads[i];
+                if (pad.x1 > localPoint.x - radius && pad.x0 < localPoint.x + radius)
+                    data.pads.RemoveAt(i);
+            }
+
+            // Reconstruir el trozo si está en pantalla: colliders, línea y
+            // textura salen de los mismos puntos ya bajados. La textura
+            // del trozo viejo se libera con su registro.
+            ChunkObjects oldRec;
+            if (chunkObjects.TryGetValue(data.index, out oldRec) && oldRec.root != null)
+            {
+                Destroy(oldRec.root);
+                DestroyChunkSurface(oldRec);
+
+                ChunkObjects rec = new ChunkObjects();
+                rec.index = data.index;
+                chunkObjects[data.index] = rec;
+                chunkRoots[data.index] = BuildChunkObjects(data, rec, true);
+            }
         }
 
         // Densidad de juego: un cráter típico rinde ~700 t (umbral I de
