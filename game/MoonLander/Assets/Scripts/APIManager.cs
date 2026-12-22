@@ -422,12 +422,14 @@ public class APIManager : MonoBehaviour
 
                 // 401: sin sesión en la web (nadie logueado o caducada).
                 // Reintentar no sirve —el body no es el problema—: se
-                // avisa a la página y ella redirige al login.
+                // avisa a la página y ella redirige al login. Es un
+                // camino gestionado (la web ya enseña el aviso), así
+                // que se registra como aviso y no como error.
                 if (request.result ==
                         UnityWebRequest.Result.ProtocolError &&
                     request.responseCode == 401)
                 {
-                    Debug.LogError(
+                    Debug.LogWarning(
                         "Error enviando resultado: HTTP/1.1 401 " +
                         "Unauthorized (sin sesión)");
                     WebBridge.NotifyAuthRequired();
