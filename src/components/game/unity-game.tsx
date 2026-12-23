@@ -43,8 +43,8 @@ import {
    Carga el build copiado en `public/unity/moonlander/Build/` con el
    loader oficial (`build.loader.js` → `createUnityInstance`).
 
-   Al arrancar escribe el modo elegido en el hash de la URL
-   (`#mode=landing|race`) y se lo manda con `SendMessage` a la
+   Al arrancar deja el modo elegido en el `sessionStorage` de la
+   pestaña y se lo manda con `SendMessage` a la
    `APIManager` de la escena: con eso, al terminar cada partida el
    juego manda sus stats al puente `POST /api/matches` del mismo
    origen (la cookie httpOnly viaja sola) y el backend guarda la
@@ -111,7 +111,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.52";
+const GAME_BUILD_VERSION = "1.2.53";
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -504,7 +504,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const title = mode ? t(`game.mode.${mode.id}.title` as DictKey) : modeId.toUpperCase();
 
   /** `SendMessage` tolerante: si la escena aún no existe, Unity
-      descarta el mensaje (y lo loguea); el hash cubre el modo. */
+      descarta el mensaje (y lo loguea); el modo ya quedó en sessionStorage. */
   const sendToGame = (method: string, param: string) => {
     try {
       instanceRef.current?.SendMessage("APIManager", method, param);
@@ -543,7 +543,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      resolvía, y los mensajes que llegaban antes de que la escena
      creara el objeto quedaban en la consola como errores
      "object not found" de Unity en cada carga lenta. El modo, de
-     todos modos, viaja en el hash; esto es el refuerzo (bindings y
+     todos modos, ya quedó en el sessionStorage; esto es el refuerzo (bindings y
      pausa) y basta con mandarlo una vez que hay escena, más un
      segundo envío de seguridad. */
   useEffect(() => {
@@ -614,7 +614,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   /* ── Carrera multijugador (RACE) ───────────────────────────
      Todo el flujo de la carrera vive aquí y en `lib/race.ts`: el
      menú ocupa la caja mientras no hay `start`, y solo entonces se
-     fija el hash (`#mode=race&seed=N`) y arranca Unity con el
+     deja modo y seed en el sessionStorage y arranca Unity con el
      terreno que comparten los dos pilotos. */
 
 
@@ -926,28 +926,40 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     let cancelled = false;
     let script: HTMLScriptElement | null = null;
 
-    /* El modo viaja al juego escrito en el hash de la URL, antes de
-       arrancar Unity: así no depende de cuándo esté lista la escena.
-       En carrera lleva además el seed compartido (`TerrainGenerator`
-       lo lee y salta el terreno aleatorio). */
-    const writeModeHash = () => {
-      const url = new URL(window.location.href);
-      url.hash =
-        isRace && raceSeed !== null
-          ? `mode=race&seed=${raceSeed}`
-          : `mode=${backendMode}`;
-      history.replaceState(null, "", url);
-    };
-
-    const clearModeHash = () => {
-      const url = new URL(window.location.href);
-      if (url.hash.includes("mode=")) {
-        url.hash = "";
-        history.replaceState(null, "", url);
+    /* El modo (y la semilla de la carrera) viajan al juego en el
+       `sessionStorage` de la pestaña, escritos antes de arrancar
+       Unity: así no dependen de cuándo esté lista la escena y la
+       URL se queda limpia, sin `#mode=…&seed=…` a la vista.
+       `TerrainGenerator`/`APIManager` lo leen por el puente jslib.
+       En endless la semilla se borra siempre: una de carrera vieja
+       no puede filtrarse a una partida en solitario. */
+    const writeSessionState = () => {
+      try {
+        window.sessionStorage.setItem("moonlander.mode", backendMode);
+        if (isRace && raceSeed !== null) {
+          window.sessionStorage.setItem(
+            "moonlander.seed",
+            String(raceSeed),
+          );
+        } else {
+          window.sessionStorage.removeItem("moonlander.seed");
+        }
+      } catch {
+        // Almacenamiento bloqueado: el modo llegará por SendMessage
+        // y, en carrera, la semilla común fija del motor.
       }
     };
 
-    writeModeHash();
+    const clearSessionState = () => {
+      try {
+        window.sessionStorage.removeItem("moonlander.mode");
+        window.sessionStorage.removeItem("moonlander.seed");
+      } catch {
+        // Sin almacenamiento tampoco hay nada que limpiar.
+      }
+    };
+
+    writeSessionState();
 
     /* Red de seguridad para reventones del runtime: si el wasm aborta
        DESPUÉS de resolver `createUnityInstance` (lo típico cuando se
@@ -1087,7 +1099,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
            `createUnityInstance`, chocaba con la escena aún sin
            crear y dejaba errores «object not found» en consola en
            cada carga lenta. El modo, de todos modos, viaja en el
-           hash como respaldo. */
+           sessionStorage como respaldo. */
       } catch (err) {
         restoreConsole?.();
         if (!cancelled) {
@@ -1118,7 +1130,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       cancelled = true;
       restoreConsole?.();
       window.removeEventListener("error", onRuntimeError);
-      clearModeHash();
+      clearSessionState();
       const instance = instanceRef.current;
       instanceRef.current = null;
       if (instance) {
