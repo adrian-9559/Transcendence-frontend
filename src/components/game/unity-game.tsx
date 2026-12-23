@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Maximize2, Minimize2, Pause } from "lucide-react";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
-import { recordGuestMatch } from "@/lib/guest-matches";
+import { TrophyIcon } from "@/components/shared/pixel-icons";
+import { ask } from "@/lib/bridge";
+import type { LeaderboardData } from "@/lib/leaderboard";
+import {
+  guestBest,
+  parseGuestMatches,
+  readGuestMatchesRaw,
+  recordGuestMatch,
+} from "@/lib/guest-matches";
 import { GameInstruments } from "@/components/game/game-instruments";
 import { TouchControls } from "@/components/game/touch-controls";
 import { ControlsPanel } from "@/components/game/controls-panel";
@@ -411,6 +419,48 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const telemetryLive = telemetryBootKey === bootKey;
   const [fallbackBootKey, setFallbackBootKey] = useState<string | null>(null);
   const goFallback = fallbackBootKey !== null && fallbackBootKey === bootKey;
+
+  /* Marcas a batir en esta partida: tu mejor puntuación y el récord
+     del ranking (`bestScore`), fotografiadas AL ARRANCAR (y en cada
+     RETRY/boot nuevo). Con la foto previa, el modal puede decir si
+     esta partida es tu top score o un récord nuevo del ranking sin
+     que haber guardado ya la partida falsee la comparación.
+     `null` = no se sabe (fallo al leer el ranking): no se afirma
+     nada. El invitado compara contra su lista local y nunca entra
+     en el ranking, así que para él no hay récord que batir. */
+  const scoreMarksRef = useRef<{ best: number | null; top: number | null }>({
+    best: null,
+    top: null,
+  });
+
+  const refreshScoreMarks = useCallback(async () => {
+    if (signedInRef.current) {
+      try {
+        const data = await ask<LeaderboardData>(
+          "/api/leaderboard?metric=bestScore&mode=all&period=all&scope=all&limit=1",
+        );
+        scoreMarksRef.current = {
+          best: data.me?.value ?? 0,
+          top: data.entries[0]?.value ?? 0,
+        };
+      } catch {
+        scoreMarksRef.current = { best: null, top: null };
+      }
+      return;
+    }
+
+    scoreMarksRef.current = {
+      best: guestBest(
+        parseGuestMatches(readGuestMatchesRaw()),
+        "all",
+      ).value,
+      top: null,
+    };
+  }, []);
+
+  useEffect(() => {
+    void refreshScoreMarks();
+  }, [bootKey, refreshScoreMarks]);
 
   useEffect(() => {
     if (!bootReady) return;
@@ -1086,6 +1136,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     setResult(null);
     setUnlocked([]);
     setSync("saving");
+    /* La partida que acaba de guardarse ya es la marca a batir en
+       la siguiente: se fotografía de nuevo antes de despegar. */
+    void refreshScoreMarks();
     sendToGame("Restart", "");
   };
 
@@ -1112,6 +1165,21 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  /* ¿Esta puntuación es tu top score, o un récord nuevo del
+     ranking? Contra la foto de marcas del arranque (refreshScoreMarks):
+     hace falta superarlas, no igualarlas. */
+  const marks = scoreMarksRef.current;
+  const isTopScore =
+    result !== null &&
+    result.points > 0 &&
+    marks.best !== null &&
+    result.points > marks.best;
+  const isRankingRecord =
+    result !== null &&
+    result.points > 0 &&
+    marks.top !== null &&
+    result.points > marks.top;
 
   return (
     <section
@@ -1430,17 +1498,47 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   </p>
                 )}
 
+                {/* Marca batida: récord del ranking (sólido, es el
+                    techo) o tu top score (contorno). Un récord
+                    implica top score, así que se enseña el mayor. */}
+                {isRankingRecord && (
+                  <p className="hud mx-auto flex w-fit items-center gap-2 border border-neon bg-neon px-3 py-1.5 text-[0.7rem] font-semibold tracking-widest text-void">
+                    <TrophyIcon size={16} />
+                    {t("game.newRankingRecord")}
+                  </p>
+                )}
+                {!isRankingRecord && isTopScore && (
+                  <p className="hud mx-auto flex w-fit items-center gap-2 border border-neon/70 bg-neon/10 px-3 py-1.5 text-[0.7rem] font-semibold tracking-widest text-neon">
+                    <TrophyIcon size={16} />
+                    {t("game.newTopScore")}
+                  </p>
+                )}
+
                 {unlocked.length > 0 && (
                   <div className="border-y border-vector-line py-3">
                     <p className="hud text-[0.65rem] tracking-widest text-neon">
                       {t("game.achievementsUnlocked")}
                     </p>
-                    <ul className="hud mt-2 space-y-1 text-[0.7rem] tracking-widest text-vector">
-                      {unlocked.map((item) => (
-                        <li key={`${item.code}-${item.tier}`}>
-                          {item.code} · {t("game.tier", { n: item.tier })}
-                        </li>
-                      ))}
+                    <ul className="hud mt-2 space-y-1.5 text-[0.7rem] tracking-widest">
+                      {unlocked.map((item) => {
+                        const titleKey = `ach.${item.code}.title` as DictKey;
+                        const name =
+                          titleKey in DICTIONARIES[locale]
+                            ? t(titleKey)
+                            : item.code;
+                        return (
+                          <li
+                            key={`${item.code}-${item.tier}`}
+                            className="flex items-center justify-center gap-2 border border-neon/60 bg-neon/10 px-2 py-1.5 text-neon"
+                          >
+                            <TrophyIcon size={16} />
+                            <span>{name.toUpperCase()}</span>
+                            <span className="text-vector-mid">
+                              · {t("game.tier", { n: item.tier })}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
@@ -1572,15 +1670,18 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     {race.result.unlocked.map((u) => (
                       <p
                         key={u.code}
-                        className="hud text-[0.7rem] leading-relaxed tracking-widest text-neon"
+                        className="hud mx-auto flex w-fit items-center gap-2 border border-neon/60 bg-neon/10 px-2 py-1.5 text-[0.7rem] leading-relaxed tracking-widest text-neon"
                       >
-                        {t("race.unlockedLine", {
-                          title: (
-                            `ach.${u.code}.title` in DICTIONARIES[locale]
-                              ? t(`ach.${u.code}.title` as DictKey)
-                              : u.title
-                          ).toUpperCase(),
-                        })}
+                        <TrophyIcon size={14} />
+                        <span>
+                          {t("race.unlockedLine", {
+                            title: (
+                              `ach.${u.code}.title` in DICTIONARIES[locale]
+                                ? t(`ach.${u.code}.title` as DictKey)
+                                : u.title
+                            ).toUpperCase(),
+                          })}
+                        </span>
                       </p>
                     ))}
                   </div>
