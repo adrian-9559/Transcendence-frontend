@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,7 +9,9 @@ using UnityEngine.UI;
  * esquina ("RIVAL: 2 · VOLANDO") y un marcador sobre la posición del
  * rival —diamante cuando está en pantalla, flecha en el borde cuando
  * se sale de la cámara—. La web le manda el estado con
- * `SendMessage("RivalIndicator", "SetRival", json)` a ~4 Hz.
+ * `SendMessage("RivalIndicator", "SetRival", json)` a ~10 Hz, y aquí
+ * se interpola con un búfer de muestras (ver `SampleRival`) para que
+ * la nave rival se mueva continua y no a saltos entre mensajes.
  *
  * Toda la UI se crea por código (patrón `EnsureResultPanel`): no se
  * toca la escena .unity.
@@ -80,13 +83,29 @@ public class RivalIndicator : MonoBehaviour
     private float flickerSeed;
     private Vector3 smoothWorldPos;
     private bool smoothWorldReady;
-    // Última muestra recibida y su velocidad: banca, predicción de
-    // posición y turbo inferido salen de aquí (datos a 4–10 Hz).
-    private Vector3 lastSamplePos;
+    // Muestras recibidas en orden, con la velocidad suavizada de cada
+    // una: banca, turbo inferido y extrapolación salen de aquí. La
+    // posición que se PINTA se interpola en este búfer con un
+    // retraso corto (RenderDelay) — continuo entre mensajes en vez
+    // de perseguir la última muestra como antes (parar-arrancar).
+    private struct RivalSample
+    {
+        public Vector3 pos;
+        public float angle;
+        public bool hasAngle;
+        public bool thrust;
+        public bool hasThrust;
+        public string state;
+        public float time;
+        public Vector2 vel;
+    }
+
+    private readonly List<RivalSample> samples = new List<RivalSample>();
+    private const float RenderDelay = 0.15f;
+    private const float MaxExtrapolation = 0.3f;
     private Vector2 lastSampleVel;
     private Vector2 sampleVel;
     private float lastSampleTime = -10f;
-    private bool sampleReady;
     private float shipAngle;
 
     // Posición suavizada en pantalla (no salta entre actualizaciones).
@@ -180,6 +199,7 @@ public class RivalIndicator : MonoBehaviour
 
         rival = data;
         hasRival = true;
+        PushSample(data);
         RefreshChip();
     }
 
@@ -195,9 +215,9 @@ public class RivalIndicator : MonoBehaviour
     {
         hasRival = false;
         rival = null;
+        samples.Clear();
         smoothReady = false;
         smoothWorldReady = false;
-        sampleReady = false;
         sampleVel = Vector2.zero;
         lastSampleVel = Vector2.zero;
         shipAngle = 0f;
@@ -209,6 +229,135 @@ public class RivalIndicator : MonoBehaviour
         if (chipRect != null) chipRect.gameObject.SetActive(false);
         if (rivalShip != null) rivalShip.SetActive(false);
         SetFlamesEnabled(false);
+    }
+
+    /**
+     * Guarda la muestra recién recibida con su velocidad suavizada
+     * (vecina contra vecina, no por frame). Un salto grande o una
+     * pausa larga entre muestras (nuevo descenso) vacía el búfer:
+     * interpolar desde la posición vieja cruzaría el mapa.
+     */
+    private void PushSample(RivalData data)
+    {
+        float now = Time.time;
+        Vector3 pos = new Vector3(data.x, data.y, -0.1f);
+
+        if (samples.Count > 0)
+        {
+            RivalSample prev = samples[samples.Count - 1];
+            float dt = now - prev.time;
+            float dist = Vector3.Distance(pos, prev.pos);
+            if (dt > 0.03f && dt < 1.5f && dist < 25f)
+            {
+                lastSampleVel = sampleVel;
+                Vector2 rawVel = (Vector2)(pos - prev.pos) / dt;
+                sampleVel = Vector2.Lerp(sampleVel, rawVel, 0.45f);
+            }
+            else
+            {
+                samples.Clear();
+                smoothWorldReady = false;
+                smoothReady = false;
+                lastSampleVel = Vector2.zero;
+                sampleVel = Vector2.zero;
+            }
+        }
+
+        RivalSample s;
+        s.pos = pos;
+        s.angle = data.angle;
+        s.hasAngle = data.hasAngle;
+        s.thrust = data.thrust;
+        s.hasThrust = data.hasThrust;
+        s.state = data.state;
+        s.time = now;
+        s.vel = sampleVel;
+        samples.Add(s);
+        lastSampleTime = now;
+
+        while (samples.Count > 2 && samples[0].time < now - 2f)
+            samples.RemoveAt(0);
+    }
+
+    /**
+     * Lee el búfer en `renderTime`: interpola entre las dos muestras
+     * que lo envuelven; antes de la primera se queda en ella y
+     * después de la última extrapola con su velocidad, tapado a
+     * `MaxExtrapolation` segundos (y nada si ya no vuela). Es lo que
+     * se pinta: continuo entre mensajes a 10 Hz sin el parar-arrancar
+     * de perseguir la muestra más reciente.
+     */
+    private bool SampleRival(
+        float renderTime,
+        out Vector3 pos,
+        out float angle,
+        out bool hasAngle,
+        out bool thrust,
+        out bool hasThrust)
+    {
+        pos = Vector3.zero;
+        angle = 0f;
+        hasAngle = false;
+        thrust = false;
+        hasThrust = false;
+
+        if (samples.Count == 0)
+            return false;
+
+        RivalSample first = samples[0];
+        if (renderTime <= first.time)
+        {
+            pos = first.pos;
+            angle = first.angle;
+            hasAngle = first.hasAngle;
+            thrust = first.thrust;
+            hasThrust = first.hasThrust;
+            return true;
+        }
+
+        for (int i = 0; i + 1 < samples.Count; i++)
+        {
+            RivalSample a = samples[i];
+            RivalSample b = samples[i + 1];
+            if (renderTime > b.time)
+                continue;
+
+            float span = Mathf.Max(0.0001f, b.time - a.time);
+            float t = Mathf.Clamp01((renderTime - a.time) / span);
+            pos = Vector3.Lerp(a.pos, b.pos, t);
+            hasAngle = a.hasAngle && b.hasAngle;
+            angle = hasAngle ? Mathf.LerpAngle(a.angle, b.angle, t) : a.angle;
+            thrust = a.thrust;
+            hasThrust = a.hasThrust;
+            return true;
+        }
+
+        RivalSample last = samples[samples.Count - 1];
+        float ahead = last.state == "flying"
+            ? Mathf.Min(renderTime - last.time, MaxExtrapolation)
+            : 0f;
+        pos = last.pos + new Vector3(last.vel.x, last.vel.y, 0f) * ahead;
+        angle = last.angle;
+        hasAngle = last.hasAngle;
+        thrust = last.thrust;
+        hasThrust = last.hasThrust;
+        return true;
+    }
+
+    /**
+     * Posición del rival TAL Y COMO SE PINTA ahora mismo (con el
+     * retraso de interpolación). La cámara la usa cuando el jugador
+     * local se ha estrellado: sigue al que queda vivo. Falso si aún
+     * no hay ninguna muestra.
+     */
+    public static bool TryGetDisplayWorld(out Vector3 pos)
+    {
+        pos = Vector3.zero;
+        if (instance == null || !instance.hasRival)
+            return false;
+
+        return instance.SampleRival(
+            Time.time - RenderDelay, out pos, out _, out _, out _, out _);
     }
 
     /** UI entera por código: canvas overlay propio, chip y marcadores. */
@@ -546,10 +695,20 @@ public class RivalIndicator : MonoBehaviour
         if (cam == null)
             return;
 
-        float displayY = rival.y;
+        // Lo que se pinta sale del búfer interpolado (con su
+        // retraso corto); sin muestras todavía, la última cruda.
+        bool haveDisplay = SampleRival(
+            Time.time - RenderDelay,
+            out Vector3 dispPos,
+            out float dispAngle,
+            out bool dispHasAngle,
+            out bool dispThrust,
+            out bool dispHasThrust);
+        Vector3 worldForScreen = haveDisplay
+            ? dispPos
+            : new Vector3(rival.x, rival.y, 0f);
 
-        Vector3 screenPos = cam.WorldToScreenPoint(
-            new Vector3(rival.x, displayY, 0f));
+        Vector3 screenPos = cam.WorldToScreenPoint(worldForScreen);
 
         bool onScreen =
             screenPos.z > 0f &&
@@ -579,73 +738,25 @@ public class RivalIndicator : MonoBehaviour
         Vector2 center =
             new Vector2(Screen.width, Screen.height) * 0.5f;
 
-        // Nave rival en el mundo: sigue la posición recibida con
-        // predicción corta (los datos llegan a 4–10 Hz), se inclina
-        // como su piloto (ángulo mandado) o por su velocidad, y
-        // despliega la turbina con encendido progresivo cuando su
-        // motor va encendido —exactamente como la del jugador—.
+        // Nave rival en el mundo: se pinta en la posición
+        // INTERPOLADA del búfer (continua entre mensajes a 10 Hz),
+        // se inclina como su piloto (ángulo mandado, interpolado
+        // entre muestras) o por su velocidad, y despliega la turbina
+        // con encendido progresivo cuando su motor va encendido
+        // —exactamente como la del jugador—.
         if (!hullSpriteReady && Time.time >= hullRetryAt)
         {
             TryLoadHullSprite();
             hullRetryAt = Time.time + 0.5f;
         }
         if (rivalShip != null && rivalShipRenderer != null &&
-            rivalShipRenderer.sprite != null)
+            rivalShipRenderer.sprite != null && haveDisplay)
         {
-            Vector3 targetWorld = new Vector3(rival.x, displayY, -0.1f);
+            smoothWorldPos = dispPos;
+            smoothWorldReady = true;
 
-            // Velocidad entre muestras recibidas (no entre frames):
-            // banca, predicción y turbo inferido salen de una señal
-            // estable, sin el ruido del smoothing por frame.
-            if (!sampleReady || targetWorld != lastSamplePos)
-            {
-                float sampleDt = Time.time - lastSampleTime;
-                float dist = Vector3.Distance(targetWorld, lastSamplePos);
-                if (sampleReady && sampleDt > 0.03f && sampleDt < 1.5f &&
-                    dist < 25f)
-                {
-                    lastSampleVel = sampleVel;
-                    Vector2 rawVel =
-                        (Vector2)(targetWorld - lastSamplePos) / sampleDt;
-                    sampleVel = Vector2.Lerp(sampleVel, rawVel, 0.45f);
-                }
-                else
-                {
-                    lastSampleVel = Vector2.zero;
-                    sampleVel = Vector2.zero;
-                }
-                lastSamplePos = targetWorld;
-                lastSampleTime = Time.time;
-                sampleReady = true;
-            }
-
-            bool snapped = !smoothWorldReady ||
-                Vector3.Distance(targetWorld, smoothWorldPos) > 6f;
-            if (snapped)
-            {
-                smoothWorldPos = targetWorld;
-                smoothWorldReady = true;
-                sampleVel = Vector2.zero;
-                lastSampleVel = Vector2.zero;
-                lastSamplePos = targetWorld;
-                lastSampleTime = Time.time;
-            }
-            else
-            {
-                // Predicción corta hacia donde va: sin ella la nave
-                // rival llegaría siempre tarde respecto a su piloto.
-                float ahead = rival.state == "flying"
-                    ? Mathf.Clamp(Time.time - lastSampleTime, 0f, 0.22f)
-                    : 0f;
-                Vector3 desiredPos = targetWorld +
-                    new Vector3(sampleVel.x, sampleVel.y, 0f) * ahead;
-                smoothWorldPos = Vector3.Lerp(
-                    smoothWorldPos, desiredPos,
-                    Mathf.Clamp01(Time.deltaTime * 8f));
-            }
-
-            float targetAngle = rival.hasAngle
-                ? rival.angle
+            float targetAngle = dispHasAngle
+                ? dispAngle
                 : Mathf.Clamp(-sampleVel.x * 7f, -38f, 38f);
             shipAngle = Mathf.LerpAngle(
                 shipAngle, targetAngle,
@@ -657,7 +768,7 @@ public class RivalIndicator : MonoBehaviour
             rivalShip.SetActive(onScreen);
             rivalShipRenderer.color = Color.white;
 
-            UpdateFlame(Time.deltaTime, onScreen);
+            UpdateFlame(Time.deltaTime, onScreen, dispThrust, dispHasThrust);
         }
         else
         {
@@ -722,7 +833,8 @@ public class RivalIndicator : MonoBehaviour
      * (`LanderEffects`): encendido/apagado progresivo, pulso inicial,
      * parpadeo Perlin y capas glow/outer/core/flash en la tobera.
      */
-    private void UpdateFlame(float dt, bool onScreen)
+    private void UpdateFlame(
+        float dt, bool onScreen, bool sampleThrust, bool sampleHasThrust)
     {
         if (flameOuter == null || flameCore == null ||
             flameGlow == null || flameFlash == null ||
@@ -731,7 +843,8 @@ public class RivalIndicator : MonoBehaviour
             return;
         }
 
-        bool thrusting = onScreen && IsRivalThrusting();
+        bool thrusting = onScreen &&
+            (sampleHasThrust ? sampleThrust : IsRivalThrusting());
         if (thrusting && !prevThrusting)
             ignitionPulse = 1f;
         prevThrusting = thrusting;

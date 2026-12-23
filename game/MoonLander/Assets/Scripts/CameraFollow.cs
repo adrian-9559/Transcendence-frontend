@@ -58,20 +58,41 @@ public class CameraFollow : MonoBehaviour
         if (target == null)
             return;
 
+        // Tras estrellarte en carrera, la cámara deja tu casco y
+        // sigue al rival que queda vivo: la carrera sigue y es lo
+        // que hay que mirar. Va por el mismo suavizado de abajo, así
+        // que la cámara se desplaza hasta él en vez de saltar. Sin
+        // posición del rival recibida, se queda en el lugar del
+        // impacto como siempre.
+        Vector3 focus = target.position;
+        if (GameManager.Instance != null && GameManager.Instance.Crashed &&
+            RivalIndicator.TryGetDisplayWorld(out Vector3 rivalPos))
+        {
+            focus = rivalPos;
+        }
+
         Vector3 destination = new Vector3(
-            target.position.x,
+            focus.x,
             Mathf.Clamp(
-                target.position.y - lookDown,
+                focus.y - lookDown,
                 minCameraY,
                 maxCameraY
             ),
             cameraOffset
         );
 
+        // Suavizado independiente del frame rate: con
+        // `smoothSpeed * dt` el tirón de la cámara crecía justo
+        // cuando bajaban los fps. La forma exponencial da el mismo
+        // tacto a 60 fps y no salta a 30.
+        float t = 1f - Mathf.Exp(
+            -Mathf.Max(0f, smoothSpeed) *
+            Mathf.Min(Time.unscaledDeltaTime, 0.1f)
+        );
         transform.position = Vector3.Lerp(
             transform.position,
             destination,
-            smoothSpeed * Time.deltaTime
+            t
         );
 
         // Mover estrellas con la cámara (parallax nulo, cielo infinito).

@@ -25,7 +25,7 @@ public class HUDController : MonoBehaviour
     private bool finalTelemetryEmitted;
 
     /** Frecuencia de la telemetría hacia los relojes de la web. */
-    private const float TelemetryInterval = 1f / 12f;
+    private const float TelemetryInterval = 1f / 20f;
     private float telemetryClock;
 
     private void Start()
@@ -58,24 +58,15 @@ public class HUDController : MonoBehaviour
         float horizontalSpeed = Mathf.Abs(velocity.x);
         float verticalSpeed = Mathf.Max(0f, -velocity.y);
 
-		float groundY = terrainGenerator != null
-			? terrainGenerator.GetHeightAt(
-				lander.transform.position.x
-			)
-			: groundLevel;
-
-		float altitude = Mathf.Max(
-			0f,
-			lander.transform.position.y - groundY
-		);
-
         GameManager rules = GameManager.Instance;
 
-        // Fuera de la web (Editor) siguen los textos de Unity, con su
-        // aviso de color por límite. En WebGL los pinta la web como
-        // instrumentos analógicos, y esto quedaría duplicado.
+        // La altitud (única lectura que cuesta: busca la altura del
+        // terreno) solo se calcula donde se usa: cada frame en el
+        // Editor y a 20 Hz en la telemetría de la web. Antes se
+        // calculaba 60 veces por segundo siempre.
         if (!WebBridge.OnWeb)
         {
+            float altitude = CurrentAltitude();
             fuelText.text = $"FUEL: {lander.Fuel:0}";
             horizontalText.text = $"H-SPEED: {horizontalSpeed:0.00}";
             verticalText.text = $"V-SPEED: {verticalSpeed:0.00}";
@@ -95,8 +86,9 @@ public class HUDController : MonoBehaviour
             }
         }
 
-        // Telemetría para los relojes de la web: ~12 Hz basta para que
-        // las agujas se muevan suaves sin inundar el DOM con eventos.
+        // Telemetría para los relojes de la web: ~20 Hz para que
+        // las agujas vayan finas y el rival se mueva continuo, sin
+        // inundar el DOM con eventos.
         telemetryClock += Time.deltaTime;
 
         if (telemetryClock >= TelemetryInterval)
@@ -105,11 +97,20 @@ public class HUDController : MonoBehaviour
             bool ended = rules != null && rules.GameEnded;
             if (!ended || !finalTelemetryEmitted)
             {
-                EmitTelemetry(horizontalSpeed, verticalSpeed, altitude, rules);
+                EmitTelemetry(horizontalSpeed, verticalSpeed, CurrentAltitude(), rules);
                 if (ended)
                     finalTelemetryEmitted = true;
             }
         }
+    }
+
+    private float CurrentAltitude()
+    {
+        float groundY = terrainGenerator != null
+            ? terrainGenerator.GetHeightAt(lander.transform.position.x)
+            : groundLevel;
+
+        return Mathf.Max(0f, lander.transform.position.y - groundY);
     }
 
     private void EmitTelemetry(

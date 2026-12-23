@@ -62,6 +62,9 @@ public class GameManager : MonoBehaviour
     /** ¿El descenso ya terminó? (HUD deja de emitir tras el aviso final). */
     public bool GameEnded => gameEnded;
 
+    /** ¿El casco se perdió? En carrera la cámara pasa a seguir al rival. */
+    public bool Crashed { get; private set; }
+
     // Estadísticas de la partida, para POST /api/matches. Se muestrean
     // cada frame mientras se vuela y se congelan al terminar.
     private LanderController lander;
@@ -79,6 +82,13 @@ public class GameManager : MonoBehaviour
         Instance = this;
 
         Physics2D.gravity = new Vector2(0f, -1.62f);
+
+        // Tras un frame largo (p. ej. el del horneado de un trozo),
+        // el defecto (0,333 s) intentaba recuperar el tiempo perdido
+        // lanzando una ráfaga de pasos de física fija: segundo tirón
+        // encadenado al primero. Con 0,1 s el juego va un pelo a
+        // cámara lenta un instante y se resincroniza solo.
+        Time.maximumDeltaTime = 0.1f;
     }
 
     private void Start()
@@ -247,6 +257,7 @@ public class GameManager : MonoBehaviour
 		// pata es casco perdido, con explosión y sin puntos.
 		else
 		{
+			Crashed = true;
 			lander.PlayExplosion(contactPoint);
 
 			// La explosión excava su cráter: cuenta como terreno destruido.

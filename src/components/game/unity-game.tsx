@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Maximize2, Minimize2, Pause } from "lucide-react";
 import { modes } from "@/data/modes";
 import { useAuth } from "@/components/auth/auth-provider";
-import { recordGuestMatch } from "@/lib/guest-matches";
+import { TrophyIcon } from "@/components/shared/pixel-icons";
+import { ask } from "@/lib/bridge";
+import type { LeaderboardData } from "@/lib/leaderboard";
+import {
+  guestBest,
+  parseGuestMatches,
+  readGuestMatchesRaw,
+  recordGuestMatch,
+} from "@/lib/guest-matches";
 import { GameInstruments } from "@/components/game/game-instruments";
 import { TouchControls } from "@/components/game/touch-controls";
 import { ControlsPanel } from "@/components/game/controls-panel";
@@ -35,8 +43,8 @@ import {
    Carga el build copiado en `public/unity/moonlander/Build/` con el
    loader oficial (`build.loader.js` → `createUnityInstance`).
 
-   Al arrancar escribe el modo elegido en el hash de la URL
-   (`#mode=landing|race`) y se lo manda con `SendMessage` a la
+   Al arrancar deja el modo elegido en el `sessionStorage` de la
+   pestaña y se lo manda con `SendMessage` a la
    `APIManager` de la escena: con eso, al terminar cada partida el
    juego manda sus stats al puente `POST /api/matches` del mismo
    origen (la cookie httpOnly viaja sola) y el backend guarda la
@@ -103,7 +111,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.47";
+const GAME_BUILD_VERSION = "1.2.54";
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -412,6 +420,48 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const [fallbackBootKey, setFallbackBootKey] = useState<string | null>(null);
   const goFallback = fallbackBootKey !== null && fallbackBootKey === bootKey;
 
+  /* Marcas a batir en esta partida: tu mejor puntuación y el récord
+     del ranking (`bestScore`), fotografiadas AL ARRANCAR (y en cada
+     RETRY/boot nuevo). Con la foto previa, el modal puede decir si
+     esta partida es tu top score o un récord nuevo del ranking sin
+     que haber guardado ya la partida falsee la comparación.
+     `null` = no se sabe (fallo al leer el ranking): no se afirma
+     nada. El invitado compara contra su lista local y nunca entra
+     en el ranking, así que para él no hay récord que batir. */
+  const scoreMarksRef = useRef<{ best: number | null; top: number | null }>({
+    best: null,
+    top: null,
+  });
+
+  const refreshScoreMarks = useCallback(async () => {
+    if (signedInRef.current) {
+      try {
+        const data = await ask<LeaderboardData>(
+          "/api/leaderboard?metric=bestScore&mode=all&period=all&scope=all&limit=1",
+        );
+        scoreMarksRef.current = {
+          best: data.me?.value ?? 0,
+          top: data.entries[0]?.value ?? 0,
+        };
+      } catch {
+        scoreMarksRef.current = { best: null, top: null };
+      }
+      return;
+    }
+
+    scoreMarksRef.current = {
+      best: guestBest(
+        parseGuestMatches(readGuestMatchesRaw()),
+        "all",
+      ).value,
+      top: null,
+    };
+  }, []);
+
+  useEffect(() => {
+    void refreshScoreMarks();
+  }, [bootKey, refreshScoreMarks]);
+
   useEffect(() => {
     if (!bootReady) return;
     const onFirstTelemetry = () => setTelemetryBootKey(bootKey);
@@ -454,7 +504,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   const title = mode ? t(`game.mode.${mode.id}.title` as DictKey) : modeId.toUpperCase();
 
   /** `SendMessage` tolerante: si la escena aún no existe, Unity
-      descarta el mensaje (y lo loguea); el hash cubre el modo. */
+      descarta el mensaje (y lo loguea); el modo ya quedó en sessionStorage. */
   const sendToGame = (method: string, param: string) => {
     try {
       instanceRef.current?.SendMessage("APIManager", method, param);
@@ -487,39 +537,59 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     return () => document.body.classList.remove("game-immersive");
   }, [fakeFull]);
 
+  /* Estado inicial para Unity, en cuanto la escena VIVE de verdad
+     (primera telemetría: la `APIManager` ya existe). Antes se
+     disparaba con temporizadores desde que `createUnityInstance`
+     resolvía, y los mensajes que llegaban antes de que la escena
+     creara el objeto quedaban en la consola como errores
+     "object not found" de Unity en cada carga lenta. El modo, de
+     todos modos, ya quedó en el sessionStorage; esto es el refuerzo (bindings y
+     pausa) y basta con mandarlo una vez que hay escena, más un
+     segundo envío de seguridad. */
+  useEffect(() => {
+    if (!ready || !telemetryLive) return;
+
+    const push = () => {
+      sendToGame("SetMode", backendMode);
+      sendToGame("SetBindings", JSON.stringify(bindingsRef.current));
+      sendToGame("SetPaused", menuRef.current ? "1" : "0");
+    };
+
+    push();
+    const t = window.setTimeout(push, 1_500);
+    return () => window.clearTimeout(t);
+  }, [ready, telemetryLive, backendMode]);
+
   /* Pausa del juego: abrir el menú congela la partida en Unity
      (`Time.timeScale = 0`); cerrarlo la reanuda. El cronómetro usa
      tiempo escalado, así que el tiempo en pausa no cuenta en
      `timeMs`.
 
-     Los reintentos existen porque si el menú se abre nada más
-     arrancar, la escena aún no ha creado la `APIManager` (2-5 s en
-     SwiftShader) y Unity descarta los primeros mensajes ("object not
-     found"); se reenvía el estado en una ventana de 10 s y en Unity
-     `SetPaused` es idempotente, así que los que llegan de más no
-     duplican nada. */
+     Solo se manda con la escena viva (telemetría): antes de eso la
+     escena no existe y el mensaje solo dejaría un error en
+     consola; si el menú se abrió antes, el estado lo empuja el
+     efecto de arriba al llegar la primera telemetría. `SetPaused`
+     es idempotente en Unity, así que el segundo intento a 250 ms
+     es solo cinturón, no necesidad. */
   useEffect(() => {
-    if (!ready) return;
-    /* Ventana larga (10s): en SwiftShader la escena tarda entre 2 y
-       5s en crear la APIManager y un intento que llegue antes se
-       pierde. Los que lleguen de más son no-ops en Unity. */
-    const attempts = [
-      0, 250, 500, 1_000, 1_500, 2_000, 3_000, 4_000, 5_000, 6_000,
-      8_000, 10_000,
-    ].map((delay) =>
+    if (!ready || !telemetryLive) return;
+
+    const attempts = [0, 250].map((delay) =>
       window.setTimeout(
         () => sendToGame("SetPaused", menuOpen ? "1" : "0"),
         delay,
       ),
     );
     return () => attempts.forEach(window.clearTimeout);
-  }, [ready, menuOpen]);
+  }, [ready, telemetryLive, menuOpen]);
 
   /* Cada cambio de teclas viaja al juego si ya está corriendo (si
-     no, lo empuja `pushState`). Lo guarda `useGameControls`. */
+     no, lo empuja el efecto de estado inicial al llegar la
+     telemetría). Lo guarda `useGameControls`. */
   useEffect(() => {
-    if (ready) sendToGame("SetBindings", JSON.stringify(bindings));
-  }, [bindings, ready]);
+    if (ready && telemetryLive)
+      sendToGame("SetBindings", JSON.stringify(bindings));
+  }, [bindings, ready, telemetryLive]);
 
   /* Teclado del menú mientras la partida está lista: la captura de
      teclas manda sobre todo (ESC cancela), y ESC abre el menú de
@@ -544,7 +614,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   /* ── Carrera multijugador (RACE) ───────────────────────────
      Todo el flujo de la carrera vive aquí y en `lib/race.ts`: el
      menú ocupa la caja mientras no hay `start`, y solo entonces se
-     fija el hash (`#mode=race&seed=N`) y arranca Unity con el
+     deja modo y seed en el sessionStorage y arranca Unity con el
      terreno que comparten los dos pilotos. */
 
 
@@ -650,6 +720,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   useEffect(() => {
     if (!isRace || race.phase !== "racing") return;
 
+    /* Cada 100 ms como mucho (10 Hz, el mismo tope que el relay del
+       servidor): a 4 Hz el rival se movía a tirones pese a la
+       predicción de Unity. La telemetría llega a 20 Hz, así que
+       entre envío y envío siempre hay muestra fresca que mandar. */
+    const PROGRESS_FLUSH_MS = 100;
     let lastSent = 0;
 
     const flush = (payload: {
@@ -708,7 +783,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
       const now = Date.now();
 
-      if (now - lastSent >= 250) {
+      if (now - lastSent >= PROGRESS_FLUSH_MS) {
         if (telemetryTimerRef.current !== null) {
           window.clearTimeout(telemetryTimerRef.current);
           telemetryTimerRef.current = null;
@@ -727,7 +802,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             telemetryTimerRef.current = null;
             if (telemetryLatestRef.current) flush(telemetryLatestRef.current);
           },
-          250 - (now - lastSent),
+          PROGRESS_FLUSH_MS - (now - lastSent),
         );
       }
     };
@@ -799,6 +874,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      VOLANDO/ATERRIZADO/EXPLOTADO. */
   useEffect(() => {
     if (!isRace || race.phase !== "racing") return;
+    /* Sin telemetría la escena aún no existe: mandar SetRival ahora
+       solo dejaría un «RivalIndicator not found» en consola (el
+       siguiente frame del rival llega en <1 s y este efecto se
+       relanza al llegar la telemetría). */
+    if (!telemetryLive) return;
 
     const rival = race.rival;
     if (!rival) return;
@@ -850,30 +930,41 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
     let cancelled = false;
     let script: HTMLScriptElement | null = null;
-    const modeTimers: number[] = [];
 
-    /* El modo viaja al juego escrito en el hash de la URL, antes de
-       arrancar Unity: así no depende de cuándo esté lista la escena.
-       En carrera lleva además el seed compartido (`TerrainGenerator`
-       lo lee y salta el terreno aleatorio). */
-    const writeModeHash = () => {
-      const url = new URL(window.location.href);
-      url.hash =
-        isRace && raceSeed !== null
-          ? `mode=race&seed=${raceSeed}`
-          : `mode=${backendMode}`;
-      history.replaceState(null, "", url);
-    };
-
-    const clearModeHash = () => {
-      const url = new URL(window.location.href);
-      if (url.hash.includes("mode=")) {
-        url.hash = "";
-        history.replaceState(null, "", url);
+    /* El modo (y la semilla de la carrera) viajan al juego en el
+       `sessionStorage` de la pestaña, escritos antes de arrancar
+       Unity: así no dependen de cuándo esté lista la escena y la
+       URL se queda limpia, sin `#mode=…&seed=…` a la vista.
+       `TerrainGenerator`/`APIManager` lo leen por el puente jslib.
+       En endless la semilla se borra siempre: una de carrera vieja
+       no puede filtrarse a una partida en solitario. */
+    const writeSessionState = () => {
+      try {
+        window.sessionStorage.setItem("moonlander.mode", backendMode);
+        if (isRace && raceSeed !== null) {
+          window.sessionStorage.setItem(
+            "moonlander.seed",
+            String(raceSeed),
+          );
+        } else {
+          window.sessionStorage.removeItem("moonlander.seed");
+        }
+      } catch {
+        // Almacenamiento bloqueado: el modo llegará por SendMessage
+        // y, en carrera, la semilla común fija del motor.
       }
     };
 
-    writeModeHash();
+    const clearSessionState = () => {
+      try {
+        window.sessionStorage.removeItem("moonlander.mode");
+        window.sessionStorage.removeItem("moonlander.seed");
+      } catch {
+        // Sin almacenamiento tampoco hay nada que limpiar.
+      }
+    };
+
+    writeSessionState();
 
     /* Red de seguridad para reventones del runtime: si el wasm aborta
        DESPUÉS de resolver `createUnityInstance` (lo típico cuando se
@@ -895,10 +986,42 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     };
     window.addEventListener("error", onRuntimeError);
 
+    /* Consola en silencio mientras el juego está montado. El
+       loader y el framework vuelcan por `console.log` directo el
+       arranque entero del motor (configuración de memoria, física,
+       WebGL) más cada `Debug.Log` del juego —decenas de líneas por
+       carga que el jugador ve en su consola—. El `print` del config
+       de abajo no basta en esta build del framework (captura el
+       suyo al iniciar), así que el silencio va en el grifo común:
+       `console.log` a no-op desde ANTES de cargar el loader (para
+       que lo que capture sea ya el no-op) hasta que el juego se
+       desmonta, que restaura la consola. `console.warn` solo pierde
+       las líneas de UnityCache; los errores (`console.error`, vía
+       `printErr`) no se tocan: una excepción real se sigue viendo. */
+    let restoreConsole: (() => void) | null = null;
+    const muteGameLogs = () => {
+      const realLog = console.log;
+      const realWarn = console.warn;
+      const isMutedWarnLine = (args: unknown[]) =>
+        typeof args[0] === "string" &&
+        (args[0].startsWith("[UnityCache]") ||
+          args[0].includes("GL Driver Message"));
+      console.log = () => {};
+      console.warn = (...args: unknown[]) => {
+        if (!isMutedWarnLine(args)) realWarn(...args);
+      };
+      restoreConsole = () => {
+        console.log = realLog;
+        console.warn = realWarn;
+      };
+    };
+
     const boot = async () => {
       try {
         const canvas = canvasRef.current;
         if (!canvas) return;
+
+        muteGameLogs();
 
         // Evita doble arranque en StrictMode: si el loader ya está en
         // el documento, reutilizarlo en vez de inyectarlo otra vez.
@@ -941,6 +1064,20 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             companyName: "DefaultCompany",
             productName: "MoonLander",
             productVersion: GAME_BUILD_VERSION,
+            /* Tope de devicePixelRatio: sin él, en pantallas retina el
+               canvas se renderiza a 2×–3× píxeles (y con HDR +
+               postproceso de URP el coste se multiplica), una de las
+               causas de los tirones. 1,5 conserva nitidez sin
+               disparar el tamaño del framebuffer. */
+            devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+            /* Consola limpia jugando: el `print` del módulo es el
+               grifo del stdout del motor (configuración de memoria,
+               backend de física, WebGL, contexto) y de cada
+               `Debug.Log` del juego. Silenciándolo no sale nada de
+               eso en la consola del navegador. `printErr` queda
+               intacto a propósito: las excepciones y errores reales
+               de Unity siguen viéndose como errores. */
+            print: () => {},
             showBanner: (msg: string, type: string) => {
               if (type === "error") setError(String(msg));
             },
@@ -957,37 +1094,19 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
         instanceRef.current = instance;
         setReady(true);
+        /* La consola sigue silenciada mientras el juego esté
+           montado (los `Debug.Log` de partida también van por ahí);
+           se restaura al desmontar o si el arranque falla. */
 
-        /* Refuerzo del hash: si la escena ya está corriendo, la
-           `APIManager` recibe el modo y los bindings por mensaje
-           directo. En cuanto se resuelve `createUnityInstance` la
-           escena aún no ha creado el objeto (Unity contesta "object
-           not found"), así que se reintenta pasado un segundo; si
-           aun así no llega, del modo decide el hash, que sigue en
-           la URL. */
-        const pushState = () => {
-          if (cancelled) return;
-          try {
-            instance.SendMessage("APIManager", "SetMode", backendMode);
-            instance.SendMessage(
-              "APIManager",
-              "SetBindings",
-              JSON.stringify(bindingsRef.current),
-            );
-            instance.SendMessage(
-              "APIManager",
-              "SetPaused",
-              menuRef.current ? "1" : "0",
-            );
-          } catch {
-            // Sin escena lista: el hash es el respaldo del modo.
-          }
-        };
-        modeTimers.push(window.setTimeout(pushState, 1_200));
-        modeTimers.push(window.setTimeout(pushState, 3_500));
-        modeTimers.push(window.setTimeout(pushState, 6_000));
-        modeTimers.push(window.setTimeout(pushState, 9_000));
+        /* El estado inicial (modo/bindings/pausa) lo empuja el
+           efecto que espera a la primera telemetría: mandar
+           `SendMessage` desde aquí, nada más resolver
+           `createUnityInstance`, chocaba con la escena aún sin
+           crear y dejaba errores «object not found» en consola en
+           cada carga lenta. El modo, de todos modos, viaja en el
+           sessionStorage como respaldo. */
       } catch (err) {
+        restoreConsole?.();
         if (!cancelled) {
           /* `createUnityInstance` rechaza con un string (no con un
              Error): con `err.message` se perdía la causa real y se
@@ -1014,9 +1133,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       setRaceCrashed(false);
       setUnlocked([]);
       cancelled = true;
+      restoreConsole?.();
       window.removeEventListener("error", onRuntimeError);
-      clearModeHash();
-      modeTimers.forEach((t) => window.clearTimeout(t));
+      clearSessionState();
       const instance = instanceRef.current;
       instanceRef.current = null;
       if (instance) {
@@ -1080,6 +1199,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     setResult(null);
     setUnlocked([]);
     setSync("saving");
+    /* La partida que acaba de guardarse ya es la marca a batir en
+       la siguiente: se fotografía de nuevo antes de despegar. */
+    void refreshScoreMarks();
     sendToGame("Restart", "");
   };
 
@@ -1106,6 +1228,21 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  /* ¿Esta puntuación es tu top score, o un récord nuevo del
+     ranking? Contra la foto de marcas del arranque (refreshScoreMarks):
+     hace falta superarlas, no igualarlas. */
+  const marks = scoreMarksRef.current;
+  const isTopScore =
+    result !== null &&
+    result.points > 0 &&
+    marks.best !== null &&
+    result.points > marks.best;
+  const isRankingRecord =
+    result !== null &&
+    result.points > 0 &&
+    marks.top !== null &&
+    result.points > marks.top;
 
   return (
     <section
@@ -1424,17 +1561,47 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                   </p>
                 )}
 
+                {/* Marca batida: récord del ranking (sólido, es el
+                    techo) o tu top score (contorno). Un récord
+                    implica top score, así que se enseña el mayor. */}
+                {isRankingRecord && (
+                  <p className="hud mx-auto flex w-fit items-center gap-2 border border-neon bg-neon px-3 py-1.5 text-[0.7rem] font-semibold tracking-widest text-void">
+                    <TrophyIcon size={16} />
+                    {t("game.newRankingRecord")}
+                  </p>
+                )}
+                {!isRankingRecord && isTopScore && (
+                  <p className="hud mx-auto flex w-fit items-center gap-2 border border-neon/70 bg-neon/10 px-3 py-1.5 text-[0.7rem] font-semibold tracking-widest text-neon">
+                    <TrophyIcon size={16} />
+                    {t("game.newTopScore")}
+                  </p>
+                )}
+
                 {unlocked.length > 0 && (
                   <div className="border-y border-vector-line py-3">
                     <p className="hud text-[0.65rem] tracking-widest text-neon">
                       {t("game.achievementsUnlocked")}
                     </p>
-                    <ul className="hud mt-2 space-y-1 text-[0.7rem] tracking-widest text-vector">
-                      {unlocked.map((item) => (
-                        <li key={`${item.code}-${item.tier}`}>
-                          {item.code} · {t("game.tier", { n: item.tier })}
-                        </li>
-                      ))}
+                    <ul className="hud mt-2 space-y-1.5 text-[0.7rem] tracking-widest">
+                      {unlocked.map((item) => {
+                        const titleKey = `ach.${item.code}.title` as DictKey;
+                        const name =
+                          titleKey in DICTIONARIES[locale]
+                            ? t(titleKey)
+                            : item.code;
+                        return (
+                          <li
+                            key={`${item.code}-${item.tier}`}
+                            className="flex items-center justify-center gap-2 border border-neon/60 bg-neon/10 px-2 py-1.5 text-neon"
+                          >
+                            <TrophyIcon size={16} />
+                            <span>{name.toUpperCase()}</span>
+                            <span className="text-vector-mid">
+                              · {t("game.tier", { n: item.tier })}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 )}
@@ -1566,15 +1733,18 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                     {race.result.unlocked.map((u) => (
                       <p
                         key={u.code}
-                        className="hud text-[0.7rem] leading-relaxed tracking-widest text-neon"
+                        className="hud mx-auto flex w-fit items-center gap-2 border border-neon/60 bg-neon/10 px-2 py-1.5 text-[0.7rem] leading-relaxed tracking-widest text-neon"
                       >
-                        {t("race.unlockedLine", {
-                          title: (
-                            `ach.${u.code}.title` in DICTIONARIES[locale]
-                              ? t(`ach.${u.code}.title` as DictKey)
-                              : u.title
-                          ).toUpperCase(),
-                        })}
+                        <TrophyIcon size={14} />
+                        <span>
+                          {t("race.unlockedLine", {
+                            title: (
+                              `ach.${u.code}.title` in DICTIONARIES[locale]
+                                ? t(`ach.${u.code}.title` as DictKey)
+                                : u.title
+                            ).toUpperCase(),
+                          })}
+                        </span>
                       </p>
                     ))}
                   </div>

@@ -20,12 +20,32 @@ export type BridgeOk<T> = { ok: true; data: T };
 export type BridgeFail = { ok: false; error: string; status: number };
 export type Bridge<T> = BridgeOk<T> | BridgeFail;
 
+/**
+ * Respuesta del puente con longitud explícita.
+ *
+ * Sin `Content-Length` el servidor la sirve chunked, y el wrapper
+ * de descargas de Unity (el que usa cada `UnityWebRequest`, p. ej.
+ * el POST de fin de partida) avisa por consola en cada respuesta:
+ * "[UnityCache] Response is served without Content-Length header".
+ * Serializando aquí el cuerpo y declarando su longitud byte a byte
+ * ese aviso desaparece y el cliente sabe cuánto falta por llegar.
+ */
+function jsonResponse(payload: unknown, status: number): Response {
+  const body = JSON.stringify(payload);
+
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Length": String(Buffer.byteLength(body)),
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 /** Un 200 con su dato. Nunca se cachea: todo lo que pasa por aquí es de sesión. */
 export function ok<T>(data: T, status = 200): Response {
-  return Response.json(
-    { ok: true, data } satisfies BridgeOk<T>,
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonResponse({ ok: true, data } satisfies BridgeOk<T>, status);
 }
 
 /**
@@ -38,10 +58,7 @@ export function ok<T>(data: T, status = 200): Response {
  * «ya sois amigos» (409), y quien llama reacciona distinto a cada uno.
  */
 export function fail(status: number, error: string): Response {
-  return Response.json(
-    { ok: false, error, status } satisfies BridgeFail,
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonResponse({ ok: false, error, status } satisfies BridgeFail, status);
 }
 
 /**

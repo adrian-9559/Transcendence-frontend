@@ -573,7 +573,7 @@ export function Leaderboard() {
                             </span>
                           ) : (
                             <Link
-                              href={`/achievements?userId=${row.pilot.id}`}
+                              href={`/achievements/${encodeURIComponent(row.pilot.id)}`}
                               className={
                                 isYou
                                   ? "glow-text hover:text-neon"
@@ -648,7 +648,7 @@ export function Leaderboard() {
                           </p>
                         ) : (
                           <Link
-                            href={`/achievements?userId=${row.pilot.id}`}
+                            href={`/achievements/${encodeURIComponent(row.pilot.id)}`}
                             className={`block truncate text-[0.7rem] sm:text-xs ${
                               isYou ? "glow-text" : "text-vector"
                             }`}

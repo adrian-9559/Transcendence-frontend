@@ -361,13 +361,19 @@ public class APIManager : MonoBehaviour
     }
 
     /**
-     * Modo de la partida: el que mandó la web, o el del hash
-     * (`#mode=landing|race`) escrito antes de arrancar Unity.
+     * Modo de la partida: el que mandó la web por SendMessage, o el
+     * que la web dejó en `sessionStorage` antes de arrancar Unity
+     * (la URL ya no lleva `#mode=…`; el hash queda solo como
+     * respaldo para enlaces escritos a mano).
      */
     public static string ResolveMode()
     {
         if (SelectedMode == "landing" || SelectedMode == "race")
             return SelectedMode;
+
+        string sessionMode = WebBridge.SessionValue("moonlander.mode");
+        if (sessionMode == "race" || sessionMode == "landing")
+            return sessionMode;
 
         string page = Application.absoluteURL ?? "";
         int hashIndex = page.IndexOf('#');
@@ -422,12 +428,14 @@ public class APIManager : MonoBehaviour
 
                 // 401: sin sesión en la web (nadie logueado o caducada).
                 // Reintentar no sirve —el body no es el problema—: se
-                // avisa a la página y ella redirige al login.
+                // avisa a la página y ella redirige al login. Es un
+                // camino gestionado (la web ya enseña el aviso), así
+                // que se registra como aviso y no como error.
                 if (request.result ==
                         UnityWebRequest.Result.ProtocolError &&
                     request.responseCode == 401)
                 {
-                    Debug.LogError(
+                    Debug.LogWarning(
                         "Error enviando resultado: HTTP/1.1 401 " +
                         "Unauthorized (sin sesión)");
                     WebBridge.NotifyAuthRequired();

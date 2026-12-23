@@ -33,7 +33,32 @@ public static class WebBridge
 
     [System.Runtime.InteropServices.DllImport("__Internal")]
     private static extern string MoonlanderPageLang();
+
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern string MoonlanderSessionValue(string key);
 #endif
+
+    /**
+     * Valor de una clave del `sessionStorage` de la página (o cadena
+     * vacía si no está o si no hay página, en el Editor). Ahí deja
+     * la web el modo de partida y la semilla de la carrera antes de
+     * arrancar Unity: la URL del juego no lleva `#mode=…&seed=…`.
+     */
+    public static string SessionValue(string key)
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        try
+        {
+            return MoonlanderSessionValue(key) ?? "";
+        }
+        catch (System.Exception)
+        {
+            return "";
+        }
+#else
+        return "";
+#endif
+    }
 
     /**
      * Idioma que tiene elegido la web ahora mismo: "es", "en" o "fr".

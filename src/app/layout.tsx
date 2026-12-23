@@ -91,6 +91,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     // desajuste de atributos en <html>.
     <html
       lang={locale}
+      data-scroll-behavior="smooth"
       data-theme={theme ?? undefined}
       className={`${vector.variable} ${pixel.variable} ${pixelCase.variable} h-full antialiased`}
       suppressHydrationWarning
