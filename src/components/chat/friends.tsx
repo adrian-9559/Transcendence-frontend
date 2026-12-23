@@ -3,6 +3,7 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { DICTIONARIES, translateMessage, type DictKey } from "@/lib/i18n";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, MessageSquare, UserPlus, UserX, X } from "lucide-react";
 import { PilotMark } from "@/components/profile/pilot-mark";
 import { PresenceDot } from "@/components/chat/presence-dot";
@@ -220,6 +221,22 @@ export function Friends({
      pequeñas contra un backend que ya está pagado. La alternativa —
      mover la fila a mano — es la clase de fallo que hace dudar de una
      pantalla entera hasta que alguien recarga. */
+  /* Abrir el chat de un amigo sin ensuciar la URL: el id viaja en
+     el `sessionStorage` de la pestaña («ll.chat.with») y se navega a
+     `/chat` pelado; el chat lo recoge una sola vez al montar. */
+  const router = useRouter();
+  const openChat = useCallback(
+    (id: string) => {
+      try {
+        window.sessionStorage.setItem("ll.chat.with", id);
+      } catch {
+        // Sin almacenamiento se entra en la lista normal.
+      }
+      router.push("/chat");
+    },
+    [router],
+  );
+
   const refresh = useCallback(() => {
     void loadCircle().then(setCircle, () => {
       /* Un fallo al refrescar DESPUÉS de una acción que sí ha funcionado
@@ -392,6 +409,7 @@ export function Friends({
                       onDecline={() => run(pilot.id, () => endFriendship(pilot.id))}
                       onCancel={() => run(pilot.id, () => endFriendship(pilot.id))}
                       onRemove={() => run(pilot.id, () => endFriendship(pilot.id))}
+                      onChat={() => openChat(pilot.id)}
                     />
                   );
                 })}
@@ -422,6 +440,7 @@ export function Friends({
                   relation="friend"
                   busy={busy.has(pilot.id)}
                   onRemove={() => run(pilot.id, () => endFriendship(pilot.id))}
+                  onChat={() => openChat(pilot.id)}
                 />
               ))}
             </ul>
@@ -553,6 +572,7 @@ function ResultRow({
   onDecline,
   onCancel,
   onRemove,
+  onChat,
 }: {
   pilot: Pilot;
   relation: Relation;
@@ -562,6 +582,7 @@ function ResultRow({
   onDecline?: () => void;
   onCancel?: () => void;
   onRemove?: () => void;
+  onChat?: () => void;
 }) {
   const { t } = useLanguage();
   /* La presencia se pregunta AHORA, con la lista entera de quien tiene
@@ -656,19 +677,21 @@ function ResultRow({
 
         {relation === "friend" && (
           <>
-            {/* El enlace al chat es lo que hace útil tener amigos: sin él
-                la pantalla solo serviría para gestionarlos. Un `<a>` y no
-                un `onClick` con un router.push porque es un enlace de
-                verdad: con el botón derecho se abre en otra pestaña, y eso
-                es lo que se espera de un enlace a otra pantalla. */}
-            <a
-              href={`/chat?with=${encodeURIComponent(pilot.id)}`}
+            {/* El botón al chat es lo que hace útil tener amigos: sin
+                él la pantalla solo serviría para gestionarlos. Es un
+                botón y no un enlace porque el id viaja en el
+                sessionStorage (URL limpia, sin `?with=`): el precio
+                es que el «abrir en otra pestaña» del menú contextual
+                ya no vale aquí, y navega en esta misma pestaña. */}
+            <button
+              type="button"
+              onClick={onChat}
               aria-label={t("friends.chatWithAria", { name: pilot.name })}
               title={t("friends.chat")}
-              className="hud inline-flex size-9 shrink-0 items-center justify-center border border-vector-line text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+              className="hud inline-flex size-9 shrink-0 cursor-pointer items-center justify-center border border-vector-line text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
             >
               <MessageSquare size={15} strokeWidth={2} aria-hidden />
-            </a>
+            </button>
             <button
               type="button"
               onClick={onRemove}

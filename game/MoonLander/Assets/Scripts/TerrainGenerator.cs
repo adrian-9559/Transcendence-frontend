@@ -366,10 +366,16 @@ public class TerrainGenerator : MonoBehaviour
      */
     private int ResolveSeed()
     {
-        // Semilla compartida de la carrera: la web arranca Unity con
-        // `#mode=race&seed=<N>` y AMBOS jugadores reciben el mismo N,
-        // así que ven el mismo relieve. Un RETRY (recarga de escena)
-        // relee la misma URL y mantiene el terreno idéntico.
+        // Semilla compartida de la carrera: la web deja el N en el
+        // `sessionStorage` de la pestaña antes de arrancar Unity y
+        // AMBOS jugadores reciben el mismo, así que ven el mismo
+        // relieve. Un RETRY (recarga de escena) relee la misma clave
+        // y mantiene el terreno idéntico. La URL no lleva nada.
+        string sessionSeed = WebBridge.SessionValue("moonlander.seed");
+        if (int.TryParse(sessionSeed, out int parsedSeed))
+            return parsedSeed;
+
+        // Respaldo para enlaces escritos a mano con el formato viejo.
         if (TryGetUrlSeed(Application.absoluteURL, out int urlSeed))
             return urlSeed;
 

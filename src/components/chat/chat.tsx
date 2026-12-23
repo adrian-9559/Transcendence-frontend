@@ -3,7 +3,6 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import type { DictKey } from "@/lib/i18n";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronRight, Info, MessageSquare, Plus, Send, Users } from "lucide-react";
 import { ConversationMark } from "@/components/chat/conversation-mark";
 import { Friends } from "@/components/chat/friends";
@@ -93,13 +92,14 @@ export function Chat() {
   const { user } = useAuth();
   const me = user?.id ?? null;
 
-  /* El `?with=<id>` con el que se llega desde la pantalla de amigos.
-     Se lee UNA vez, al montar, y solo si es de alguien que está en la
-     lista: un id escrito a mano en la URL que no sea un amigo no abre
-     nada, y ese es el mismo comportamiento que tiene la ruta del
-     backend —404 si no sois amigos— sin haber gastado una petición. */
-  const params = useSearchParams();
-  const wanted = params.get("with");
+  /* El piloto con el que se llega desde la pantalla de amigos, sin
+     pasar por la URL: el enlace deja su id en el `sessionStorage`
+     («ll.chat.with») y navega a `/chat` pelado. Se recoge UNA vez,
+     al montar, y solo abre algo si es de alguien que está en la
+     lista: un id que no sea un amigo no abre nada, y ese es el mismo
+     comportamiento que tiene la ruta del backend —404 si no sois
+     amigos— sin haber gastado una petición. */
+  const [wanted, setWanted] = useState<string | null>(null);
 
   /* `null` mientras no hay respuesta. Distinto de `[]`: una lista vacía
      es «no tienes conversaciones» y esto es «todavía no lo sé». La
@@ -194,41 +194,58 @@ export function Chat() {
      ignora por encima del breakpoint—, así que es un estado que solo
      existe en el móvil y que en el escritorio no cuesta nada.
 
-     El valor inicial sí mira el `?with=`: si se llega desde un amigo
-     concreto, en un móvil lo que se quiere ver es SU hilo, no la lista
-     con su nombre en una posición que puede no ser la primera. */
-  const [threadOnly, setThreadOnly] = useState(() => wanted !== null);
+     Si se llega desde un amigo concreto (traspaso por
+     `sessionStorage`, ver el efecto de abajo), en un móvil lo que se
+     quiere ver es SU hilo, no la lista con su nombre en una posición
+     que puede no ser la primera. */
+  const [threadOnly, setThreadOnly] = useState(false);
 
   /* ── qué se ve en el panel principal ───────────────────────
      El hilo o la gestión de amigos, a la manera de Discord: la
      lista lleva una entrada fija de AMIGOS arriba de las
      conversaciones, y elegirla cambia el panel de la derecha en
-     vez de navegar a otra página. `?view=friends` lo fija al
-     entrar —esa es la puerta por la que redirige `/friends`—, y
-     un `?with=` manda sobre él: llegar con un piloto concreto es
-     llegar a SU hilo, no al buscador. */
-  const [view, setView] = useState<"thread" | "friends">(() =>
-    wanted === null && params.get("view") === "friends" ? "friends" : "thread",
-  );
+     vez de navegar a otra página. Llegar con la señal de la vista
+     de amigos (la deja `/friends` en el sessionStorage) la fija al
+     entrar, y un piloto concreto (`ll.chat.with`) manda sobre
+     ella: llegar con un piloto es llegar a SU hilo, no al buscador.
+     Se recoge tras el primer render a propósito: leer el
+     sessionStorage en el inicializador haría el HTML del servidor
+     y el del cliente distintos. */
+  const [view, setView] = useState<"thread" | "friends">("thread");
+
+  useEffect(() => {
+    try {
+      const withId = window.sessionStorage.getItem("ll.chat.with");
+      if (withId) {
+        window.sessionStorage.removeItem("ll.chat.with");
+        setWanted(withId);
+        setThreadOnly(true);
+        return;
+      }
+
+      if (window.sessionStorage.getItem("ll.chat.view") === "friends") {
+        window.sessionStorage.removeItem("ll.chat.view");
+        setView("friends");
+      }
+    } catch {
+      // Sin almacenamiento: se entra en la vista normal.
+    }
+  }, []);
 
   /* ── el hilo que se ha pedido al entrar ───────────────────────
-     No hay ningún efecto aquí y esa es la decisión: el hilo pedido se
-     RESUELVE, no se guarda. Derivar es lo correcto porque el `?with=`
-     es de una sola vez —llegas desde la pantalla de amigos y ya no
-     tiene sentido— y guardarlo en un estado necesitaría un efecto que
-     lo persiguiera al llegar la lista, y ese efecto repinta una segunda
-     vez con un hilo que se abre solo.
+     El id del traspaso (estado desde el efecto de arriba) se
+     RESUELVE contra la lista al derivarlo, no se persigue con un
+     efecto: en cuanto la lista llega, `wantedOpen` ya encaja solo.
 
-     Y si el `?with=` no está en la lista —un id escrito a mano, o
-     alguien que dejó de ser amigo entre medias— la condición es falsa
-     y se cae al primer hilo de siempre, sin haber gastado una
-     petición. Es el mismo 404 que diría el backend, pero sin la ida y
-     vuelta.
+     Y si el id no está en la lista —alguien que dejó de ser amigo
+     entre medias— la condición es falsa y se cae al primer hilo de
+     siempre, sin haber gastado una petición. Es el mismo 404 que
+     diría el backend, pero sin la ida y vuelta.
 
      Funciona igual con un grupo que con un amigo, y no por casualidad:
      los dos son `id` de la lista, y un UUID de grupo no puede
      colisionar con un UUID de piloto. Es la misma razón por la que el
-     enlace `/chat?with=` no necesita un parámetro aparte. */
+     traspaso no necesita un canal aparte para cada tipo. */
   const wantedOpen =
     wanted !== null && conversations?.some((conversation) => conversation.id === wanted)
       ? wanted
