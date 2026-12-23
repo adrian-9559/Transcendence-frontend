@@ -103,7 +103,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.51";
+const GAME_BUILD_VERSION = "1.2.52";
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -487,39 +487,59 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     return () => document.body.classList.remove("game-immersive");
   }, [fakeFull]);
 
+  /* Estado inicial para Unity, en cuanto la escena VIVE de verdad
+     (primera telemetría: la `APIManager` ya existe). Antes se
+     disparaba con temporizadores desde que `createUnityInstance`
+     resolvía, y los mensajes que llegaban antes de que la escena
+     creara el objeto quedaban en la consola como errores
+     "object not found" de Unity en cada carga lenta. El modo, de
+     todos modos, viaja en el hash; esto es el refuerzo (bindings y
+     pausa) y basta con mandarlo una vez que hay escena, más un
+     segundo envío de seguridad. */
+  useEffect(() => {
+    if (!ready || !telemetryLive) return;
+
+    const push = () => {
+      sendToGame("SetMode", backendMode);
+      sendToGame("SetBindings", JSON.stringify(bindingsRef.current));
+      sendToGame("SetPaused", menuRef.current ? "1" : "0");
+    };
+
+    push();
+    const t = window.setTimeout(push, 1_500);
+    return () => window.clearTimeout(t);
+  }, [ready, telemetryLive, backendMode]);
+
   /* Pausa del juego: abrir el menú congela la partida en Unity
      (`Time.timeScale = 0`); cerrarlo la reanuda. El cronómetro usa
      tiempo escalado, así que el tiempo en pausa no cuenta en
      `timeMs`.
 
-     Los reintentos existen porque si el menú se abre nada más
-     arrancar, la escena aún no ha creado la `APIManager` (2-5 s en
-     SwiftShader) y Unity descarta los primeros mensajes ("object not
-     found"); se reenvía el estado en una ventana de 10 s y en Unity
-     `SetPaused` es idempotente, así que los que llegan de más no
-     duplican nada. */
+     Solo se manda con la escena viva (telemetría): antes de eso la
+     escena no existe y el mensaje solo dejaría un error en
+     consola; si el menú se abrió antes, el estado lo empuja el
+     efecto de arriba al llegar la primera telemetría. `SetPaused`
+     es idempotente en Unity, así que el segundo intento a 250 ms
+     es solo cinturón, no necesidad. */
   useEffect(() => {
-    if (!ready) return;
-    /* Ventana larga (10s): en SwiftShader la escena tarda entre 2 y
-       5s en crear la APIManager y un intento que llegue antes se
-       pierde. Los que lleguen de más son no-ops en Unity. */
-    const attempts = [
-      0, 250, 500, 1_000, 1_500, 2_000, 3_000, 4_000, 5_000, 6_000,
-      8_000, 10_000,
-    ].map((delay) =>
+    if (!ready || !telemetryLive) return;
+
+    const attempts = [0, 250].map((delay) =>
       window.setTimeout(
         () => sendToGame("SetPaused", menuOpen ? "1" : "0"),
         delay,
       ),
     );
     return () => attempts.forEach(window.clearTimeout);
-  }, [ready, menuOpen]);
+  }, [ready, telemetryLive, menuOpen]);
 
   /* Cada cambio de teclas viaja al juego si ya está corriendo (si
-     no, lo empuja `pushState`). Lo guarda `useGameControls`. */
+     no, lo empuja el efecto de estado inicial al llegar la
+     telemetría). Lo guarda `useGameControls`. */
   useEffect(() => {
-    if (ready) sendToGame("SetBindings", JSON.stringify(bindings));
-  }, [bindings, ready]);
+    if (ready && telemetryLive)
+      sendToGame("SetBindings", JSON.stringify(bindings));
+  }, [bindings, ready, telemetryLive]);
 
   /* Teclado del menú mientras la partida está lista: la captura de
      teclas manda sobre todo (ESC cancela), y ESC abre el menú de
@@ -799,6 +819,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
      VOLANDO/ATERRIZADO/EXPLOTADO. */
   useEffect(() => {
     if (!isRace || race.phase !== "racing") return;
+    /* Sin telemetría la escena aún no existe: mandar SetRival ahora
+       solo dejaría un «RivalIndicator not found» en consola (el
+       siguiente frame del rival llega en <1 s y este efecto se
+       relanza al llegar la telemetría). */
+    if (!telemetryLive) return;
 
     const rival = race.rival;
     if (!rival) return;
@@ -850,7 +875,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
     let cancelled = false;
     let script: HTMLScriptElement | null = null;
-    const modeTimers: number[] = [];
 
     /* El modo viaja al juego escrito en el hash de la URL, antes de
        arrancar Unity: así no depende de cuándo esté lista la escena.
@@ -964,35 +988,13 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
         instanceRef.current = instance;
         setReady(true);
 
-        /* Refuerzo del hash: si la escena ya está corriendo, la
-           `APIManager` recibe el modo y los bindings por mensaje
-           directo. En cuanto se resuelve `createUnityInstance` la
-           escena aún no ha creado el objeto (Unity contesta "object
-           not found"), así que se reintenta pasado un segundo; si
-           aun así no llega, del modo decide el hash, que sigue en
-           la URL. */
-        const pushState = () => {
-          if (cancelled) return;
-          try {
-            instance.SendMessage("APIManager", "SetMode", backendMode);
-            instance.SendMessage(
-              "APIManager",
-              "SetBindings",
-              JSON.stringify(bindingsRef.current),
-            );
-            instance.SendMessage(
-              "APIManager",
-              "SetPaused",
-              menuRef.current ? "1" : "0",
-            );
-          } catch {
-            // Sin escena lista: el hash es el respaldo del modo.
-          }
-        };
-        modeTimers.push(window.setTimeout(pushState, 1_200));
-        modeTimers.push(window.setTimeout(pushState, 3_500));
-        modeTimers.push(window.setTimeout(pushState, 6_000));
-        modeTimers.push(window.setTimeout(pushState, 9_000));
+        /* El estado inicial (modo/bindings/pausa) lo empuja el
+           efecto que espera a la primera telemetría: mandar
+           `SendMessage` desde aquí, nada más resolver
+           `createUnityInstance`, chocaba con la escena aún sin
+           crear y dejaba errores «object not found» en consola en
+           cada carga lenta. El modo, de todos modos, viaja en el
+           hash como respaldo. */
       } catch (err) {
         if (!cancelled) {
           /* `createUnityInstance` rechaza con un string (no con un
@@ -1022,7 +1024,6 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       cancelled = true;
       window.removeEventListener("error", onRuntimeError);
       clearModeHash();
-      modeTimers.forEach((t) => window.clearTimeout(t));
       const instance = instanceRef.current;
       instanceRef.current = null;
       if (instance) {
