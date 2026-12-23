@@ -23,6 +23,8 @@ Repo independiente pero integrado como submódulo en
 | [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md) | la carrera online (RACE): invitados sin cuenta, aleatorio, protocolo WS, árbitro y logros |
 | [`docs/LOGROS.md`](docs/LOGROS.md) | catálogo de logros en la BD y recalibración de umbrales |
 | [`docs/I18N.md`](docs/I18N.md) | traducciones ES/EN/FR: cómo funciona, cómo añadir claves y archivos utilizados |
+| [`docs/ESTILO.md`](docs/ESTILO.md) | tipografía, color, los 8 temas neón y cómo se aplica un tema sin parpadeo; dónde vive el CSS |
+| [`docs/LICENCIAS.md`](docs/LICENCIAS.md) | estado de la licencia del código propio (sin `LICENSE` en ningún repo) y tabla completa de terceros: npm, fuentes OFL, piezas MIT adaptadas y Unity Personal |
 
 ---
 
