@@ -25,7 +25,7 @@ public class HUDController : MonoBehaviour
     private bool finalTelemetryEmitted;
 
     /** Frecuencia de la telemetría hacia los relojes de la web. */
-    private const float TelemetryInterval = 1f / 12f;
+    private const float TelemetryInterval = 1f / 20f;
     private float telemetryClock;
 
     private void Start()
@@ -62,7 +62,7 @@ public class HUDController : MonoBehaviour
 
         // La altitud (única lectura que cuesta: busca la altura del
         // terreno) solo se calcula donde se usa: cada frame en el
-        // Editor y a 12 Hz en la telemetría de la web. Antes se
+        // Editor y a 20 Hz en la telemetría de la web. Antes se
         // calculaba 60 veces por segundo siempre.
         if (!WebBridge.OnWeb)
         {
@@ -86,8 +86,9 @@ public class HUDController : MonoBehaviour
             }
         }
 
-        // Telemetría para los relojes de la web: ~12 Hz basta para que
-        // las agujas se muevan suaves sin inundar el DOM con eventos.
+        // Telemetría para los relojes de la web: ~20 Hz para que
+        // las agujas vayan finas y el rival se mueva continuo, sin
+        // inundar el DOM con eventos.
         telemetryClock += Time.deltaTime;
 
         if (telemetryClock >= TelemetryInterval)

@@ -111,7 +111,7 @@ const BASE = "/unity/moonlander/Build";
    navegador sirve archivos viejos que ya no casan con el loader
    nuevo → `createUnityInstance` rechaza y sale MODULE FAULT.
    El `?v=` además rompe la caché HTTP del navegador/CDN. */
-const GAME_BUILD_VERSION = "1.2.53";
+const GAME_BUILD_VERSION = "1.2.54";
 
 /* Teclas y controles táctiles: `@/lib/game-controls` (los comparte
    con la página de ajustes). */
@@ -720,6 +720,11 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
   useEffect(() => {
     if (!isRace || race.phase !== "racing") return;
 
+    /* Cada 100 ms como mucho (10 Hz, el mismo tope que el relay del
+       servidor): a 4 Hz el rival se movía a tirones pese a la
+       predicción de Unity. La telemetría llega a 20 Hz, así que
+       entre envío y envío siempre hay muestra fresca que mandar. */
+    const PROGRESS_FLUSH_MS = 100;
     let lastSent = 0;
 
     const flush = (payload: {
@@ -778,7 +783,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
       const now = Date.now();
 
-      if (now - lastSent >= 250) {
+      if (now - lastSent >= PROGRESS_FLUSH_MS) {
         if (telemetryTimerRef.current !== null) {
           window.clearTimeout(telemetryTimerRef.current);
           telemetryTimerRef.current = null;
@@ -797,7 +802,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
             telemetryTimerRef.current = null;
             if (telemetryLatestRef.current) flush(telemetryLatestRef.current);
           },
-          250 - (now - lastSent),
+          PROGRESS_FLUSH_MS - (now - lastSent),
         );
       }
     };

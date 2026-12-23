@@ -58,10 +58,23 @@ public class CameraFollow : MonoBehaviour
         if (target == null)
             return;
 
+        // Tras estrellarte en carrera, la cámara deja tu casco y
+        // sigue al rival que queda vivo: la carrera sigue y es lo
+        // que hay que mirar. Va por el mismo suavizado de abajo, así
+        // que la cámara se desplaza hasta él en vez de saltar. Sin
+        // posición del rival recibida, se queda en el lugar del
+        // impacto como siempre.
+        Vector3 focus = target.position;
+        if (GameManager.Instance != null && GameManager.Instance.Crashed &&
+            RivalIndicator.TryGetDisplayWorld(out Vector3 rivalPos))
+        {
+            focus = rivalPos;
+        }
+
         Vector3 destination = new Vector3(
-            target.position.x,
+            focus.x,
             Mathf.Clamp(
-                target.position.y - lookDown,
+                focus.y - lookDown,
                 minCameraY,
                 maxCameraY
             ),
