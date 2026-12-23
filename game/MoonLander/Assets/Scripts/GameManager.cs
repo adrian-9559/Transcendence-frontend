@@ -62,6 +62,9 @@ public class GameManager : MonoBehaviour
     /** ¿El descenso ya terminó? (HUD deja de emitir tras el aviso final). */
     public bool GameEnded => gameEnded;
 
+    /** ¿El casco se perdió? En carrera la cámara pasa a seguir al rival. */
+    public bool Crashed { get; private set; }
+
     // Estadísticas de la partida, para POST /api/matches. Se muestrean
     // cada frame mientras se vuela y se congelan al terminar.
     private LanderController lander;
@@ -254,6 +257,7 @@ public class GameManager : MonoBehaviour
 		// pata es casco perdido, con explosión y sin puntos.
 		else
 		{
+			Crashed = true;
 			lander.PlayExplosion(contactPoint);
 
 			// La explosión excava su cráter: cuenta como terreno destruido.
