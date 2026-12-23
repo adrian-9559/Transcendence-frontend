@@ -969,10 +969,42 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
     };
     window.addEventListener("error", onRuntimeError);
 
+    /* Consola en silencio mientras el juego está montado. El
+       loader y el framework vuelcan por `console.log` directo el
+       arranque entero del motor (configuración de memoria, física,
+       WebGL) más cada `Debug.Log` del juego —decenas de líneas por
+       carga que el jugador ve en su consola—. El `print` del config
+       de abajo no basta en esta build del framework (captura el
+       suyo al iniciar), así que el silencio va en el grifo común:
+       `console.log` a no-op desde ANTES de cargar el loader (para
+       que lo que capture sea ya el no-op) hasta que el juego se
+       desmonta, que restaura la consola. `console.warn` solo pierde
+       las líneas de UnityCache; los errores (`console.error`, vía
+       `printErr`) no se tocan: una excepción real se sigue viendo. */
+    let restoreConsole: (() => void) | null = null;
+    const muteGameLogs = () => {
+      const realLog = console.log;
+      const realWarn = console.warn;
+      const isMutedWarnLine = (args: unknown[]) =>
+        typeof args[0] === "string" &&
+        (args[0].startsWith("[UnityCache]") ||
+          args[0].includes("GL Driver Message"));
+      console.log = () => {};
+      console.warn = (...args: unknown[]) => {
+        if (!isMutedWarnLine(args)) realWarn(...args);
+      };
+      restoreConsole = () => {
+        console.log = realLog;
+        console.warn = realWarn;
+      };
+    };
+
     const boot = async () => {
       try {
         const canvas = canvasRef.current;
         if (!canvas) return;
+
+        muteGameLogs();
 
         // Evita doble arranque en StrictMode: si el loader ya está en
         // el documento, reutilizarlo en vez de inyectarlo otra vez.
@@ -1021,6 +1053,14 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
                causas de los tirones. 1,5 conserva nitidez sin
                disparar el tamaño del framebuffer. */
             devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+            /* Consola limpia jugando: el `print` del módulo es el
+               grifo del stdout del motor (configuración de memoria,
+               backend de física, WebGL, contexto) y de cada
+               `Debug.Log` del juego. Silenciándolo no sale nada de
+               eso en la consola del navegador. `printErr` queda
+               intacto a propósito: las excepciones y errores reales
+               de Unity siguen viéndose como errores. */
+            print: () => {},
             showBanner: (msg: string, type: string) => {
               if (type === "error") setError(String(msg));
             },
@@ -1037,6 +1077,9 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
 
         instanceRef.current = instance;
         setReady(true);
+        /* La consola sigue silenciada mientras el juego esté
+           montado (los `Debug.Log` de partida también van por ahí);
+           se restaura al desmontar o si el arranque falla. */
 
         /* El estado inicial (modo/bindings/pausa) lo empuja el
            efecto que espera a la primera telemetría: mandar
@@ -1046,6 +1089,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
            cada carga lenta. El modo, de todos modos, viaja en el
            hash como respaldo. */
       } catch (err) {
+        restoreConsole?.();
         if (!cancelled) {
           /* `createUnityInstance` rechaza con un string (no con un
              Error): con `err.message` se perdía la causa real y se
@@ -1072,6 +1116,7 @@ export function UnityGame({ modeId, onClose }: UnityGameProps) {
       setRaceCrashed(false);
       setUnlocked([]);
       cancelled = true;
+      restoreConsole?.();
       window.removeEventListener("error", onRuntimeError);
       clearModeHash();
       const instance = instanceRef.current;
