@@ -28,8 +28,12 @@ Repo independiente pero integrado como submódulo en
 
 ## 1. Mapa visual
 
-Capturas tomadas en local (`http://localhost:5500`) con Chromium
-headless a 1440×900, usuario `e2e.login@test.local`.
+Capturas tomadas en **producción**
+(`https://transcendence-frontend-vert.vercel.app`) con Chromium
+headless a 1440×900 (390×844 en la de móvil), cuenta demo
+(`demo@transcendence.dev`), el 23/12/2026. Solo la del resultado de
+carrera (`15-race-result.png`) es del 17/12/2026: reproducirla exige
+dos pilotos en una partida real.
 
 ### Portada (`/`)
 
@@ -53,6 +57,12 @@ IN**); sin cuenta y con un correo, el alta entera (nombre, contraseña y
 confirmación, **CREATE ACCOUNT**) y se pliegan Google y **PLAY AS
 GUEST**, que debajo del OR son dos botones. Cambiar el correo vuelve al
 primer paso. Tras un error no se borra lo escrito. El `?next=` guarda a dónde volver tras entrar.
+
+![Recuperar contraseña: pedir el enlace por correo](docs/img/19-forgot-password.png)
+
+Recuperación (`/forgot-password`, enlazada desde el login): pide el
+correo y manda el enlace de recuperación (Server Action; el enlace
+apunta a `/reset-password`).
 
 > **Si el backend está dormido** (plan gratuito de Render: se apaga a
 > los 15 min sin tráfico), el primer intento lo despierta y tarda hasta
@@ -171,6 +181,12 @@ tienes más cerca de conseguir, apagados. El avatar también se usa en el rankin
 el chat, y el del header lleva el color propio del perfil (blanco en
 el tema MONO).
 
+![Editar perfil: nombre, correo y avatar](docs/img/18-profile-edit.png)
+
+Editar perfil (`/profile/edit`, botón EDIT PROFILE): nombre de cuenta
+(hasta 50 caracteres), correo (puede pedir correo de confirmación) y
+avatar (generado o foto subida).
+
 Debajo de la ficha va **MATCHES**, tu historial: arriba tu HIGH SCORE
 (la mejor partida) y cuántas has jugado; debajo las 5 últimas con
 fecha, cómo acabó (LANDED / HARD / CRASH; un choque da 0 puntos),
@@ -182,6 +198,11 @@ HIGH SCORE · PLAYED · LANDED y debajo el historial entero en páginas de
 el menú marca YOU y la flecha a la izquierda del título vuelve (en el móvil,
 el botón del avatar de arriba). Lo lee de
 `GET /api/matches` (`src/components/profile/match-history.tsx`).
+
+![Historial (/matches): resumen HIGH SCORE / PLAYED / LANDED y filas con fecha, desenlace, tiempo y puntos](docs/img/16-matches.png)
+
+La captura es de la cuenta demo, cargada de partidas de prueba
+(casi todas `CRASHED` con 0 PTS; sin tocar nada, el lander cae solo).
 
 ### Ranking (`/leaderboard`)
 
@@ -219,6 +240,31 @@ Amigos (añadir, bloquear), grupos y chat en tiempo real (WebSocket con
 token de `api/chat/token`; el socket se para solo al caer la sesión).
 `/chat` sin conversación abierta cae en la vista de amigos: no hay
 pantalla vacía.
+
+![Chat sin conversación abierta: lista MESSAGES a la izquierda y hueco NO CONVERSATION OPEN a la derecha](docs/img/17-chat.png)
+
+`/chat` sin conversación abierta: a la izquierda la lista de mensajes
+(con su `+` para empezar una nueva) y a la derecha el hueco
+`NO CONVERSATION OPEN`; al abrir una conversación, en ese hueco van
+los mensajes y el campo para escribir.
+
+### Páginas legales (`/privacy`, `/terms`)
+
+![Privacy Policy en inglés: qué datos se recogen y por qué](docs/img/20-privacy.png)
+
+![Terms of Service en inglés: servicio, cuentas y uso aceptable](docs/img/21-terms.png)
+
+Accesibles sin sesión y en **EN/ES/FR** (selector propio en la
+cabecera de cada página). Se entra desde PRIVACY / TERMS del pie.
+
+### Móvil
+
+![Modos en el móvil (390×844): ENDLESS y RACE apilados, cada uno con su PLAY](docs/img/23-mobile-game.png)
+
+En pantallas estrechas los modos se apilan en vertical (ENDLESS, su
+PLAY, y debajo RACE) y la navegación pasa a hamburguesa + avatar
+arriba a la derecha. La portada reacomoda igual (marquesina y PLAY
+centrados) y los controles táctiles salen solos en el móvil (§Partida).
 
 ---
 
