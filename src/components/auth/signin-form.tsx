@@ -43,6 +43,9 @@ import type { DictKey } from "@/lib/i18n";
  * despliega el alta entera (nombre, contraseña y confirmación) y se
  * pliegan Google y PLAY AS GUEST, que ahí ya no pintan nada. Cambiar
  * el correo vuelve al primer paso. Todo en la misma caja (`Slide`).
+ * Quien ya sabe que no tiene cuenta puede saltarse la comprobación
+ * con el atajo «¿TODAVÍA NO TIENES CUENTA?», que abre el alta
+ * directamente; la autodetección sigue para quien pulsa CONTINUAR.
  *
  * La página que lo contiene es un Server Component y le pasa `next`
  * desde la query string. Leerla aquí con `useSearchParams` obligaría a
@@ -235,6 +238,19 @@ export function SignInForm({ next }: { next: string }) {
     setStep(target);
     setShowPasswordIssues(false);
     setPassword("");
+  };
+
+  /* Atajo al alta: quien ya sabe que no tiene cuenta no tiene por
+     qué pasar la comprobación de existencia. Si en el primer campo
+     escribió un nombre (sin «@»), se limpia antes de cambiar de
+     paso: en el alta ese campo es el correo y arrastrar el nombre
+     solo daría un error de formato. La autodetección de siempre
+     sigue intacta para quien pulsa CONTINUAR. */
+  const goToRegister = () => {
+    const input = identifierRef.current;
+    if (input && !input.value.includes("@")) input.value = "";
+    setLookupError(null);
+    goTo("register");
   };
 
   /* Primer paso: ¿hay cuenta? Con cuenta, contraseña; sin cuenta y con
@@ -492,6 +508,24 @@ export function SignInForm({ next }: { next: string }) {
                 ? t("auth.createAccount")
                 : t("auth.signIn")}
       </button>
+
+      {/* Atajo al alta desde el primer paso: saltarse la
+          comprobación de existencia cuando ya se sabe que no hay
+          cuenta (la autodetección sigue para quien pulsa
+          CONTINUAR). */}
+      {identifying && (
+        <p className="hud mt-4 flex items-center justify-center gap-2 !text-[0.7rem] text-vector-dim">
+          {t("auth.noAccountYet")}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={goToRegister}
+            className={`${linkClass} !text-[0.7rem] text-neon`}
+          >
+            {t("auth.createAccount")}
+          </button>
+        </p>
+      )}
 
       {/* Volver al correo: en el alta es la única salida, porque Google
           y el invitado se han plegado. */}
