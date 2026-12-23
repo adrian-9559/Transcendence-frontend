@@ -4,28 +4,33 @@ Resumen honesto del estado legal del proyecto y de todo lo de
 terceros que lleva dentro. Esto es documentación del proyecto, no
 asesoramiento legal.
 
-## 1. El código del equipo: sin licencia abierta (de momento)
+## 1. El código del equipo: MIT en los tres repos
 
-**Ningún repo del proyecto tiene un fichero `LICENSE`** — ni el
-padre (`Transcendence`), ni este (`frontend`), ni `backend`
-(verificado en el árbol: ningún `LICENSE*` fuera de
-`node_modules/`). Sin una licencia, el código queda bajo el
-copyright por defecto: **todos los derechos reservados**. Lo
-puede ver quien tenga acceso a los repos, pero nadie puede
-copiarlo, modificarlo ni redistribuirlo sin permiso del equipo.
+Desde el 23/12/2026, el código propio de los **tres repos** del
+proyecto —padre (`Transcendence`), este (`frontend`) y
+`backend`— está bajo la **licencia MIT**: hay un fichero
+`LICENSE` en la raíz de cada uno, con el equipo como titular
+(© 2026 `idiaz-ca`, `adiescr`, `agarcia`, `simgarci` — 42,
+edición Transcendence).
 
-- Autoría: el equipo del proyecto — `idiaz-ca`, `adiescr`,
-  `agarcia` y `simgarci` (42, edición Transcendence).
-- Es un proyecto de evaluación de 42: esa es su finalidad; la
-  ausencia de licencia es deliberada hasta que el equipo decida
-  otra cosa.
+Se eligió MIT porque es corta y estándar, es compatible con
+las piezas MIT/ISC que el código ya incorpora (§3 y §5), y no
+lleva copyleft: nada obliga a abrir los derivados ni complica
+distribuir el build de WebGL. A cambio, es «como está»: sin
+garantías, tal como dice el propio texto de la licencia.
 
-**Si algún día se decide abrir el código**, el paso es mecánico:
-elegir un texto (p. ej. MIT o Apache-2.0), poner el fichero
-`LICENSE` en la raíz de cada repo que se abra, y mantener los
-avisos de terceros de esta ficha (las licencias de dependencias
-siguen aplicando abran o no el código propio). Hasta entonces,
-esta tabla es el mapa de qué se puede atribuir y qué no.
+Qué **no** cambia la MIT (sigue mandando la licencia de cada
+pieza):
+
+- **Las dependencias y piezas de terceros** (§3–§6): sus
+  licencias se conservan tal cual. La MIT no resublicencia a
+  MIT ni las fuentes OFL, ni el motor Unity y los términos de
+  su build, ni concede derechos sobre marcas de terceros; los
+  avisos MIT de las piezas adaptadas se mantienen en las
+  cabeceras de sus ficheros.
+- **El acceso a los repos**: siguen siendo privados en GitHub.
+  La licencia regula qué se puede hacer con el código una vez
+  recibido; no publica nada por sí sola.
 
 ## 2. Código y arte propios
 
@@ -99,9 +104,12 @@ para esta ficha:
 
 ## 7. Backend y padre
 
-Esta ficha cubre el repo `frontend`. El backend (repo aparte,
-`Transcendence-backend`) y el padre están en el mismo estado que
-§1: sin fichero `LICENSE`, código del equipo y sus propias
-dependencias (Express, Drizzle, `ws`…) bajo las licencias de
-cada proyecto — su detalle natural iría en una ficha gemela en
-`backend/docs/` si se quiere el mapa completo.
+Esta ficha cubre el repo `frontend`, pero la decisión de §1 es
+la misma en los tres: el `backend` y el padre tienen su propio
+fichero `LICENSE` MIT en la raíz y los mismos titulares. Sus
+dependencias (Express, Drizzle, `ws`… en el backend) conservan
+las licencias de sus proyectos, igual que aquí — en cada repo
+manda su `package-lock.json`. No hay ficha gemela en
+`backend/docs/` de momento: su `README.md` lleva una sección
+«Licencia» breve y esta ficha hace el mapa de terceros del
+conjunto.
