@@ -12,6 +12,7 @@ import { ChatWidget } from "@/components/layout/chat-widget";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { Starfield } from "@/components/layout/starfield";
+import { Analytics } from "@vercel/analytics/next";
 import { settingsScript } from "@/lib/settings";
 import "./globals.css";
 
@@ -138,6 +139,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           </SettingsProvider>
         </AuthProvider>
         </LanguageProvider>
+        {/* Vercel Web Analytics (plan gratuito/Hobby): sin cookies ni
+            datos personales; cuenta visitas y páginas en agregado. Solo
+            recoge datos con el proyecto desplegado en Vercel y con
+            «Web Analytics» activado en su panel; en local no envía nada. */}
+        <Analytics />
       </body>
     </html>
   );

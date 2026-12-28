@@ -53,19 +53,19 @@ export const PRIVACY_DOC: LegalDoc = {
           "Account data: username, email address, and a hashed password. We never store passwords in plain text. Optional profile data: avatar image and display preferences such as theme.",
           "Gameplay data: match results, scores, tournament participation, achievements, and leaderboard entries linked to your username.",
           "Community data: friend lists, blocked users, and chat messages you send. Messages are stored so they can be delivered and displayed.",
-          "Technical data: encrypted session cookie required for authentication, plus minimal server logs (e.g. failed login attempts) used for security and debugging. There is no third-party analytics or advertising tracking.",
+          "Technical data: encrypted session cookie required for authentication, plus minimal server logs (e.g. failed login attempts) used for security and debugging. Aggregate, cookieless web analytics (Vercel Analytics) counts page views and visitors; it sets no cookies, collects no personal data, and involves no advertising or cross-site tracking.",
         ],
         es: [
           "Datos de cuenta: nombre de usuario, correo electrónico y contraseña cifrada (hash). Nunca guardamos contraseñas en texto plano. Datos de perfil opcionales: avatar y preferencias como el tema visual.",
           "Datos de juego: resultados de partidas, puntuaciones, participación en torneos, logros y entradas en la clasificación vinculados a tu usuario.",
           "Datos comunitarios: lista de amigos, usuarios bloqueados y mensajes de chat que envías. Los mensajes se guardan para poder entregarlos y mostrarlos.",
-          "Datos técnicos: cookie de sesión cifrada necesaria para la autenticación, más registros mínimos del servidor (p. ej. intentos de login fallidos) para seguridad y depuración. No hay analítica ni publicidad de terceros.",
+          "Datos técnicos: cookie de sesión cifrada necesaria para la autenticación, más registros mínimos del servidor (p. ej. intentos de login fallidos) para seguridad y depuración. La analítica web agregada y sin cookies (Vercel Analytics) cuenta visitas y páginas vistas; no instala cookies, no recoge datos personales y no implica publicidad ni seguimiento entre sitios.",
         ],
         fr: [
           "Données de compte : nom d'utilisateur, adresse e-mail et mot de passe haché. Nous ne conservons jamais les mots de passe en texte clair. Données de profil facultatives : image d'avatar et préférences d'affichage telles que le thème.",
           "Données de jeu : résultats des parties, scores, participation aux tournois, succès et entrées du classement liées à votre nom d'utilisateur.",
           "Données communautaires : listes d'amis, utilisateurs bloqués et messages de chat que vous envoyez. Les messages sont conservés afin de pouvoir les livrer et les afficher.",
-          "Données techniques : cookie de session chiffrée requise pour l'authentification, plus des journaux serveur minimaux (par ex. les tentatives de connexion échouées) utilisés pour la sécurité et le débogage. Aucun cookie publicitaire, de suivi inter-sites ou d'analyse tiers.",
+          "Données techniques : cookie de session chiffrée requise pour l'authentification, plus des journaux serveur minimaux (par ex. les tentatives de connexion échouées) utilisés pour la sécurité et le débogage. L'analyse web agrégée et sans cookies (Vercel Analytics) comptabilise les visites et les pages vues ; elle n'installe aucun cookie, ne collecte aucune donnée personnelle et n'implique ni publicité ni suivi inter-sites.",
         ],
       },
     },
@@ -99,15 +99,15 @@ export const PRIVACY_DOC: LegalDoc = {
       paragraphs: {
         en: [
           "We use strictly necessary cookies only: an encrypted session cookie that keeps you logged in, a local preference for theme and display settings, and, if you play as a guest, the scores of your guest runs, kept in that browser tab only until you close it. These are required for the site to work and do not require consent under EU rules.",
-          "We do not use advertising, cross-site tracking, or third-party analytics cookies. If that ever changes, we will ask for your consent first.",
+          "We do not use advertising or cross-site tracking cookies. Our only analytics is Vercel Analytics, which is cookieless: it counts aggregate page views without cookies or personal identifiers, so no analytics consent banner is required.",
         ],
         es: [
           "Solo usamos cookies estrictamente necesarias: una cookie de sesión cifrada que mantiene tu sesión iniciada, una preferencia local de tema y visualización y, si juegas como invitado, las puntuaciones de tus partidas de invitado, guardadas solo en esa pestaña del navegador hasta que la cierras. Son imprescindibles para que la web funcione y no requieren consentimiento según la normativa europea.",
-          "No usamos cookies de publicidad, seguimiento entre sitios ni analítica de terceros. Si eso cambiara algún día, te pediríamos consentimiento antes.",
+          "No usamos cookies de publicidad ni de seguimiento entre sitios. Nuestra única analítica es Vercel Analytics, sin cookies: cuenta las páginas vistas de forma agregada, sin cookies ni identificadores personales, por lo que no requiere banner de consentimiento.",
         ],
         fr: [
           "Nous utilisons uniquement des cookies strictement nécessaires : un cookie de session chiffré qui vous maintient connecté, une préférence locale pour le thème et l'affichage et, si vous jouez en invité, les scores de vos parties invité, conservés dans cet onglet du navigateur uniquement jusqu'à sa fermeture. Ils sont requis pour le fonctionnement du site et ne nécessitent pas de consentement selon les règles européennes.",
-          "Nous n'utilisons aucun cookie publicitaire, de suivi inter-sites ou d'analyse tiers. Si cela changeait un jour, nous demanderions d'abord votre consentement.",
+          "Nous n'utilisons aucun cookie publicitaire ni de suivi inter-sites. Notre seule analyse est Vercel Analytics, sans cookies : elle comptabilise les pages vues de manière agrégée, sans cookies ni identifiants personnels, et ne requiert donc pas de bandeau de consentement.",
         ],
       },
     },
