@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { useSettings } from "@/components/settings/settings-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 /* ══ Eye tracker ═══════════════════════════════════════════
    A ball with two eyes that watches your cursor, wherever it is
@@ -364,6 +365,7 @@ export function Watcher({
   within?: string;
   reach?: number;
 } = {}) {
+  const { t } = useLanguage();
   const { reduceMotion } = useSettings();
   /* the system's own preference, or this project's switch in
      /settings — same signal, two dials, and the watcher's is
@@ -652,7 +654,7 @@ export function Watcher({
       ref={box}
       style={{ "--eyt-size": `${s}px`, width: frameSize, height: frameSize } as React.CSSProperties}
       role="img"
-      aria-label="A shape with two eyes that follows the cursor"
+      aria-label={t("eye.aria")}
     >
       <svg className="eyt-ball overflow-visible" style={{ width: s, height: s, display: "block" }} viewBox="0 0 100 100">
         <defs>

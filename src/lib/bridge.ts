@@ -14,16 +14,38 @@
  * mitad en otro: es la clase de duplicación que luego se rompe sola.
  */
 
+import { isLocale, translateMessage } from "./i18n";
+
 export type BridgeOk<T> = { ok: true; data: T };
 export type BridgeFail = { ok: false; error: string; status: number };
 export type Bridge<T> = BridgeOk<T> | BridgeFail;
 
+/**
+ * Respuesta del puente con longitud explícita.
+ *
+ * Sin `Content-Length` el servidor la sirve chunked, y el wrapper
+ * de descargas de Unity (el que usa cada `UnityWebRequest`, p. ej.
+ * el POST de fin de partida) avisa por consola en cada respuesta:
+ * "[UnityCache] Response is served without Content-Length header".
+ * Serializando aquí el cuerpo y declarando su longitud byte a byte
+ * ese aviso desaparece y el cliente sabe cuánto falta por llegar.
+ */
+function jsonResponse(payload: unknown, status: number): Response {
+  const body = JSON.stringify(payload);
+
+  return new Response(body, {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Length": String(Buffer.byteLength(body)),
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 /** Un 200 con su dato. Nunca se cachea: todo lo que pasa por aquí es de sesión. */
 export function ok<T>(data: T, status = 200): Response {
-  return Response.json(
-    { ok: true, data } satisfies BridgeOk<T>,
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonResponse({ ok: true, data } satisfies BridgeOk<T>, status);
 }
 
 /**
@@ -36,10 +58,7 @@ export function ok<T>(data: T, status = 200): Response {
  * «ya sois amigos» (409), y quien llama reacciona distinto a cada uno.
  */
 export function fail(status: number, error: string): Response {
-  return Response.json(
-    { ok: false, error, status } satisfies BridgeFail,
-    { status, headers: { "Cache-Control": "no-store" } },
-  );
+  return jsonResponse({ ok: false, error, status } satisfies BridgeFail, status);
 }
 
 /**
@@ -84,6 +103,17 @@ export class BridgeError extends Error {
  * del proxy, un corte a medias— es un 502 y no un `null` que alguien
  * acabe pintando como si fuera una lista vacía.
  */
+/**
+ * Las rutas `/api/*` escriben sus fallos en inglés; el navegador los
+ * enseña en el idioma de la página (`<html lang>`, que mantiene el
+ * provider). Un mensaje que no está en los diccionarios pasa tal cual.
+ */
+function pageMessage(message: string): string {
+  if (typeof document === "undefined") return message;
+  const lang = document.documentElement.lang;
+  return isLocale(lang) ? translateMessage(message, lang) : message;
+}
+
 export async function ask<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
 
@@ -94,7 +124,7 @@ export async function ask<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { Accept: "application/json", ...init.headers },
     });
   } catch {
-    throw new BridgeError(503, "The site is unreachable");
+    throw new BridgeError(503, pageMessage("The site is unreachable"));
   }
 
   let body: unknown;
@@ -102,17 +132,17 @@ export async function ask<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     body = await response.json();
   } catch {
-    throw new BridgeError(502, "The site returned an unreadable response");
+    throw new BridgeError(502, pageMessage("The site returned an unreadable response"));
   }
 
   if (typeof body !== "object" || body === null || !("ok" in body)) {
-    throw new BridgeError(502, "Unexpected response shape from the site");
+    throw new BridgeError(502, pageMessage("Unexpected response shape from the site"));
   }
 
   const bridge = body as Bridge<T>;
 
   if (!bridge.ok) {
-    throw new BridgeError(bridge.status, bridge.error);
+    throw new BridgeError(bridge.status, pageMessage(bridge.error));
   }
 
   return bridge.data;

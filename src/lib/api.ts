@@ -152,11 +152,15 @@ export async function apiLogin(credentials: {
     ? { email: identifier.toLowerCase(), password: credentials.password }
     : { username: identifier, password: credentials.password };
 
-  const data = await call<Record<string, unknown>>("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const data = await call<Record<string, unknown>>(
+    "/api/auth/login",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    { retries: 1 },
+  );
 
   return toAuthResult(data, "login");
 }
@@ -184,15 +188,19 @@ export async function apiRegister(input: {
   password: string;
   name: string;
 }): Promise<{ pending: true; user: SessionUser } | { pending: false; result: AuthResult }> {
-  const data = await call<Record<string, unknown>>("/api/auth/register", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email: input.email.trim().toLowerCase(),
-      password: input.password,
-      name: input.name.trim(),
-    }),
-  });
+  const data = await call<Record<string, unknown>>(
+    "/api/auth/register",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+        name: input.name.trim(),
+      }),
+    },
+    { retries: 1 },
+  );
 
   const user = toUser(data.user);
 
@@ -224,11 +232,15 @@ export async function apiGoogleLogin(input: {
       ? { idToken: input.idToken, name: input.name.trim() }
       : { idToken: input.idToken };
 
-  const data = await call<Record<string, unknown>>("/api/auth/google", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  const data = await call<Record<string, unknown>>(
+    "/api/auth/google",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    { retries: 1 },
+  );
 
   return toAuthResult(data, "login");
 }
@@ -258,6 +270,27 @@ export async function apiRequestRecovery(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+/**
+ * `POST /api/auth/lookup` — ¿hay cuenta con este correo o nombre?
+ *
+ * Primer paso del login: según la respuesta se pide la contraseña o se
+ * abre el alta. Con un reintento como el login: suele ser la primera
+ * llamada de la visita y es la que despierta al backend dormido.
+ */
+export async function apiLookupAccount(identifier: string): Promise<boolean> {
+  const data = await call<{ exists?: unknown }>(
+    "/api/auth/lookup",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier: identifier.trim().toLowerCase() }),
+    },
+    { retries: 1 },
+  );
+
+  return data.exists === true;
 }
 
 /**

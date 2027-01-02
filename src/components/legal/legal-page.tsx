@@ -1,26 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { PagePanel } from "@/components/layout/page-shell";
 import {
   LEGAL_CONTACT_EMAIL,
   type LegalDoc,
   type LegalLang,
 } from "@/data/legal";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 const LANGS: { id: LegalLang; label: string }[] = [
   { id: "en", label: "EN" },
   { id: "es", label: "ES" },
+  { id: "fr", label: "FR" },
 ];
 
 const OTHER_LINK = {
-  privacy: { href: "/terms", en: "Terms of Service", es: "Términos del servicio" },
-  terms: { href: "/privacy", en: "Privacy Policy", es: "Política de privacidad" },
+  privacy: { href: "/terms", key: "footer.terms" },
+  terms: { href: "/privacy", key: "footer.privacy" },
 } as const;
 
 export function LegalPage({ doc }: { doc: LegalDoc }) {
-  const [lang, setLang] = useState<LegalLang>("en");
+  const { locale: lang, setLocale, t } = useLanguage();
   const other = OTHER_LINK[doc.slug];
 
   return (
@@ -31,14 +32,14 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             cambia en cliente sin duplicar rutas ni SEO. */}
         <div
           role="group"
-          aria-label={lang === "es" ? "Idioma" : "Language"}
+          aria-label={t("language.label")}
           className="flex overflow-hidden border border-vector-line"
         >
           {LANGS.map((l) => (
             <button
               key={l.id}
               type="button"
-              onClick={() => setLang(l.id)}
+              onClick={() => setLocale(l.id)}
               aria-pressed={lang === l.id}
               className={`hud-chip px-3 py-2 transition-colors ${
                 lang === l.id
@@ -54,7 +55,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
 
       <h1 className="hud glow-text mt-4 text-xl">{doc.title[lang]}</h1>
       <p className="mt-2 text-sm text-vector-dim">
-        {lang === "es" ? "Última actualización:" : "Last updated:"}{" "}
+        {t("legal.updated")}{" "}
         <time dateTime={doc.updated}>{doc.updated}</time>
       </p>
 
@@ -80,7 +81,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
         ))}
 
         <p className="border-t border-vector-line pt-4 text-vector-dim">
-          {lang === "es" ? "Contacto: " : "Contact: "}
+          {`${t("footer.contact")}: `}
           <a
             href={`mailto:${LEGAL_CONTACT_EMAIL}`}
             className="text-vector underline underline-offset-4 hover:text-neon"
@@ -92,7 +93,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             href={other.href}
             className="text-vector underline underline-offset-4 hover:text-neon"
           >
-            {other[lang]}
+            {t(other.key)}
           </Link>
         </p>
       </article>

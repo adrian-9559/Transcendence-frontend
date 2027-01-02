@@ -60,10 +60,6 @@
   transition: opacity 0.45s ease;
 }
 
-.hero-wait {
-  opacity: 0;
-}
-
 /* ── el mueble ──────────────────────────────────────────────────
    Marquesina con bombillas fijas (amarillo pickup: luz, no acento)
    y botonera redonda que se hunde al pulsarla. Los botones son

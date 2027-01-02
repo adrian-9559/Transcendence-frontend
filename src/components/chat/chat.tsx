@@ -1,12 +1,13 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Info, MessageSquare, Plus, Send, UserPlus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Info, MessageSquare, Plus, Send, Users } from "lucide-react";
 import { ConversationMark } from "@/components/chat/conversation-mark";
 import { Friends } from "@/components/chat/friends";
 import { GroupPanel } from "@/components/chat/group-panel";
-import { NewGroupPanel } from "@/components/chat/new-group-panel";
+import { NewMessagePanel } from "@/components/chat/new-message-panel";
 import {
   authorIn,
   listConversations,
@@ -80,23 +81,25 @@ const listClass =
  * significaba algo distinto a cerrado de verdad —token caducado— y
  * por eso el rótulo del último es «RECONNECTING», no «OFFLINE».
  */
-const STATUS_LABEL: Record<SocketStatus, string> = {
-  connecting: "CONNECTING",
-  open: "LINK ESTABLISHED",
-  closed: "RECONNECTING",
+const STATUS_LABEL: Record<SocketStatus, DictKey | null> = {
+  connecting: "chat.status.connecting",
+  open: null,
+  closed: "chat.status.reconnecting",
 };
 
 export function Chat() {
+  const { t, locale } = useLanguage();
   const { user } = useAuth();
   const me = user?.id ?? null;
 
-  /* El `?with=<id>` con el que se llega desde la pantalla de amigos.
-     Se lee UNA vez, al montar, y solo si es de alguien que está en la
-     lista: un id escrito a mano en la URL que no sea un amigo no abre
-     nada, y ese es el mismo comportamiento que tiene la ruta del
-     backend —404 si no sois amigos— sin haber gastado una petición. */
-  const params = useSearchParams();
-  const wanted = params.get("with");
+  /* El piloto con el que se llega desde la pantalla de amigos, sin
+     pasar por la URL: el enlace deja su id en el `sessionStorage`
+     («ll.chat.with») y navega a `/chat` pelado. Se recoge UNA vez,
+     al montar, y solo abre algo si es de alguien que está en la
+     lista: un id que no sea un amigo no abre nada, y ese es el mismo
+     comportamiento que tiene la ruta del backend —404 si no sois
+     amigos— sin haber gastado una petición. */
+  const [wanted, setWanted] = useState<string | null>(null);
 
   /* `null` mientras no hay respuesta. Distinto de `[]`: una lista vacía
      es «no tienes conversaciones» y esto es «todavía no lo sé». La
@@ -191,41 +194,58 @@ export function Chat() {
      ignora por encima del breakpoint—, así que es un estado que solo
      existe en el móvil y que en el escritorio no cuesta nada.
 
-     El valor inicial sí mira el `?with=`: si se llega desde un amigo
-     concreto, en un móvil lo que se quiere ver es SU hilo, no la lista
-     con su nombre en una posición que puede no ser la primera. */
-  const [threadOnly, setThreadOnly] = useState(() => wanted !== null);
+     Si se llega desde un amigo concreto (traspaso por
+     `sessionStorage`, ver el efecto de abajo), en un móvil lo que se
+     quiere ver es SU hilo, no la lista con su nombre en una posición
+     que puede no ser la primera. */
+  const [threadOnly, setThreadOnly] = useState(false);
 
   /* ── qué se ve en el panel principal ───────────────────────
      El hilo o la gestión de amigos, a la manera de Discord: la
      lista lleva una entrada fija de AMIGOS arriba de las
      conversaciones, y elegirla cambia el panel de la derecha en
-     vez de navegar a otra página. `?view=friends` lo fija al
-     entrar —esa es la puerta por la que redirige `/friends`—, y
-     un `?with=` manda sobre él: llegar con un piloto concreto es
-     llegar a SU hilo, no al buscador. */
-  const [view, setView] = useState<"thread" | "friends">(() =>
-    wanted === null && params.get("view") === "friends" ? "friends" : "thread",
-  );
+     vez de navegar a otra página. Llegar con la señal de la vista
+     de amigos (la deja `/friends` en el sessionStorage) la fija al
+     entrar, y un piloto concreto (`ll.chat.with`) manda sobre
+     ella: llegar con un piloto es llegar a SU hilo, no al buscador.
+     Se recoge tras el primer render a propósito: leer el
+     sessionStorage en el inicializador haría el HTML del servidor
+     y el del cliente distintos. */
+  const [view, setView] = useState<"thread" | "friends">("thread");
+
+  useEffect(() => {
+    try {
+      const withId = window.sessionStorage.getItem("ll.chat.with");
+      if (withId) {
+        window.sessionStorage.removeItem("ll.chat.with");
+        setWanted(withId);
+        setThreadOnly(true);
+        return;
+      }
+
+      if (window.sessionStorage.getItem("ll.chat.view") === "friends") {
+        window.sessionStorage.removeItem("ll.chat.view");
+        setView("friends");
+      }
+    } catch {
+      // Sin almacenamiento: se entra en la vista normal.
+    }
+  }, []);
 
   /* ── el hilo que se ha pedido al entrar ───────────────────────
-     No hay ningún efecto aquí y esa es la decisión: el hilo pedido se
-     RESUELVE, no se guarda. Derivar es lo correcto porque el `?with=`
-     es de una sola vez —llegas desde la pantalla de amigos y ya no
-     tiene sentido— y guardarlo en un estado necesitaría un efecto que
-     lo persiguiera al llegar la lista, y ese efecto repinta una segunda
-     vez con un hilo que se abre solo.
+     El id del traspaso (estado desde el efecto de arriba) se
+     RESUELVE contra la lista al derivarlo, no se persigue con un
+     efecto: en cuanto la lista llega, `wantedOpen` ya encaja solo.
 
-     Y si el `?with=` no está en la lista —un id escrito a mano, o
-     alguien que dejó de ser amigo entre medias— la condición es falsa
-     y se cae al primer hilo de siempre, sin haber gastado una
-     petición. Es el mismo 404 que diría el backend, pero sin la ida y
-     vuelta.
+     Y si el id no está en la lista —alguien que dejó de ser amigo
+     entre medias— la condición es falsa y se cae al primer hilo de
+     siempre, sin haber gastado una petición. Es el mismo 404 que
+     diría el backend, pero sin la ida y vuelta.
 
      Funciona igual con un grupo que con un amigo, y no por casualidad:
      los dos son `id` de la lista, y un UUID de grupo no puede
      colisionar con un UUID de piloto. Es la misma razón por la que el
-     enlace `/chat?with=` no necesita un parámetro aparte. */
+     traspaso no necesita un canal aparte para cada tipo. */
   const wantedOpen =
     wanted !== null && conversations?.some((conversation) => conversation.id === wanted)
       ? wanted
@@ -567,44 +587,46 @@ export function Chat() {
     <div
       className="chat-shell wire flex flex-col overflow-hidden lg:flex-row"
       data-pane={threadOnly ? "thread" : "list"}
-      style={{ height: "min(72svh, 44rem)" }}
     >
       {/* ── la lista ────────────────────────────────────────── */}
       <aside
-        className="relative flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
-        aria-label="Conversations"
+        className="chat-side relative flex min-h-0 w-full shrink-0 flex-col border-b border-vector-line lg:w-80 lg:border-r lg:border-b-0"
+        aria-label={t("chat.conversationsAria")}
       >
-        <div className="border-b border-vector-line px-4 py-3">
-          <h2 className="hud mb-3 text-center text-[1.15rem] text-vector">FRIENDS</h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setView("friends");
-                setThreadOnly(true);
-              }}
-              aria-current={view === "friends" ? "true" : undefined}
-              className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
-            >
-              <UserPlus size={14} strokeWidth={2} aria-hidden />
-              ADD FRIEND
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="hud-chip flex flex-1 cursor-pointer items-center justify-center gap-1.5 border border-neon bg-neon px-2 py-3 text-void transition-colors hover:bg-transparent hover:text-neon"
-            >
-              <Plus size={14} strokeWidth={2} aria-hidden />
-              NEW GROUP
-            </button>
-          </div>
-        </div>
+        {/* ── arriba: amigos, y el rótulo de los mensajes con su «+» ──
+            Como en Discord: AMIGOS es una entrada fija encima de todo
+            —se elige y cambia el panel de la derecha— y debajo, un
+            separador con MESSAGES y un «+» pequeño que abre el mensaje
+            nuevo. Desde ahí, una persona es un chat y varias un grupo. */}
+        <button
+          type="button"
+          onClick={() => {
+            setView("friends");
+            setThreadOnly(true);
+          }}
+          aria-current={view === "friends" ? "true" : undefined}
+          className={`${listClass} flex items-center gap-3 border-b border-vector-line ${
+            view === "friends" ? "border-l-neon bg-neon/10" : ""
+          }`}
+        >
+          <span className="flex size-[34px] shrink-0 items-center justify-center border border-vector-line text-vector-dim">
+            <Users size={16} strokeWidth={2} aria-hidden />
+          </span>
+          <span className="pixel-case min-w-0 flex-1 text-vector">{t("chat.friends")}</span>
+          <ChevronRight size={16} strokeWidth={2} aria-hidden className="shrink-0 text-vector-dim" />
+        </button>
 
-        {/* Las conversaciones siguen debajo de las acciones de amigos.
-            No llevan un contador decorativo: la lista ya comunica su
-            contenido y el espacio queda más limpio para los hilos. */}
-        <div className="border-b border-vector-line px-4 py-2">
-          <span className="hud text-vector-mid">CONVERSATIONS</span>
+        <div className="flex items-center justify-between py-1.5 pr-2 pl-4">
+          <h2 className="hud text-[0.625rem] text-vector-mid">{t("chat.messages")}</h2>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            aria-label={t("chat.newMessage")}
+            title={t("chat.newMessage")}
+            className="flex size-8 cursor-pointer items-center justify-center text-vector-dim transition-colors hover:text-neon"
+          >
+            <Plus size={15} strokeWidth={2} aria-hidden />
+          </button>
         </div>
 
         {/* Sin `aria-live` aquí a propósito: la lista se anuncia entera
@@ -628,10 +650,9 @@ export function Chat() {
           ) : conversations.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
               <MessageSquare size={28} className="text-vector-off" aria-hidden />
-              <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
+              <p className="hud text-vector-dim">{t("chat.noConversations")}</p>
               <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                The chat is between friends and groups. Add a friend with the button above,
-                or start a group the same way.
+                {t("chat.emptyHint")}
               </p>
             </div>
           ) : (
@@ -679,7 +700,7 @@ export function Chat() {
                             {conversation.title}
                           </span>
                           <span className="hud shrink-0 text-[0.625rem] text-vector-mid">
-                            {last ? stamp(last.sentAt, true) : ""}
+                            {last ? stamp(last.sentAt, true, locale) : ""}
                           </span>
                         </span>
 
@@ -690,12 +711,12 @@ export function Chat() {
                                 last.author === me ? "text-vector-mid" : "text-vector-off"
                               }`}
                             >
-                              {last.author === me ? "YOU: " : ""}
+                              {last.author === me ? `${t("chat.you")}: ` : ""}
                               {last.text}
                             </span>
                           ) : (
                             <span className="pixel-case font-normal normal-case tracking-normal text-vector-off truncate">
-                              NO MESSAGES YET
+                              {t("chat.noMessagesYet")}
                             </span>
                           )}
 
@@ -707,7 +728,7 @@ export function Chat() {
                               use de otra manera. */}
                           {conversation.kind === "group" && (
                             <span className="hud shrink-0 text-[0.5625rem] text-vector-off">
-                              {conversation.members.length} IN
+                              {t("chat.membersIn", { n: conversation.members.length })}
                             </span>
                           )}
 
@@ -732,12 +753,12 @@ export function Chat() {
         className="chat-thread flex min-h-0 min-w-0 flex-1 flex-col"
         aria-label={
           view === "friends"
-            ? "Friends"
+            ? t("chat.friendsAria")
             : open
               ? open.kind === "group"
-                ? `Conversation in the group ${open.title}`
-                : `Conversation with ${open.title}`
-              : "Conversation"
+                ? t("chat.conversationGroup", { name: open.title })
+                : t("chat.conversationWith", { name: open.title })
+              : t("chat.conversation")
         }
       >
         {view === "friends" ? (
@@ -748,25 +769,18 @@ export function Chat() {
               hay una segunda cara de ESTA. Sus filas de «CHAT»
               siguen enlazando a `/chat?with=`, que abre el hilo
               de ese piloto en esta misma pantalla. */
-          <>
-            <header className="flex items-center gap-3 border-b border-vector-line px-4 py-3 sm:px-5">
+          <Friends
+            back={
               <button
                 type="button"
                 onClick={() => setThreadOnly(false)}
-                className="chat-back hud -ml-1 flex shrink-0 cursor-pointer items-center gap-1 py-1 pr-1 text-vector-dim transition-colors hover:text-neon"
-                aria-label="Back to conversations"
+                className="chat-back hud -ml-1 mr-2 flex shrink-0 cursor-pointer items-center py-1 pr-1 text-vector-dim transition-colors hover:text-neon"
+                aria-label={t("chat.backToConversations")}
               >
                 <ArrowLeft size={16} strokeWidth={2} aria-hidden />
               </button>
-
-              <h2 className="hud text-vector">FRIENDS</h2>
-              <span className="hud ml-auto text-vector-mid">CREW</span>
-            </header>
-
-            <div className="friends-view min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-              <Friends />
-            </div>
-          </>
+            }
+          />
         ) : open ? (
           <>
             <header className="flex items-center gap-3 border-b border-vector-line px-4 py-3 sm:px-5">
@@ -779,7 +793,7 @@ export function Chat() {
                 type="button"
                 onClick={() => setThreadOnly(false)}
                 className="chat-back hud -ml-1 flex shrink-0 cursor-pointer items-center gap-1 py-1 pr-1 text-vector-dim transition-colors hover:text-neon"
-                aria-label="Back to conversations"
+                aria-label={t("chat.backToConversations")}
               >
                 <ArrowLeft size={16} strokeWidth={2} aria-hidden />
               </button>
@@ -800,19 +814,21 @@ export function Chat() {
                       dice si ESTA pestaña puede enviar, y la presencia
                       dice si el OTRO está por aquí. Una pantalla que los
                       juntara enseñaría «ONLINE» con el chat caído. */}
-                  <span className={status === "open" ? "glow-text" : ""}>
-                    {STATUS_LABEL[status]}
-                  </span>
-                  <span className="mx-1.5">·</span>
+                  {status !== "open" && (
+                    <>
+                      <span>{STATUS_LABEL[status] ? t(STATUS_LABEL[status]) : ""}</span>
+                      <span className="mx-1.5">·</span>
+                    </>
+                  )}
                   {/* Y en un grupo la presencia no existe: lo que hay
                       son miembros, y son una cuenta, no un estado. */}
                   {isGroup ? (
-                    `${open.members.length} ${open.members.length === 1 ? "PILOT" : "PILOTS"}`
+                    t(open.members.length === 1 ? "chat.pilots.one" : "chat.pilots.other", { n: open.members.length })
                   ) : (
                     <>
-                      {openPresence === "online" && <span className="glow-text">ONLINE</span>}
-                      {openPresence === "recently" && "LAST SEEN RECENTLY"}
-                      {openPresence === "offline" && "OFFLINE"}
+                      {openPresence === "online" && <span className="glow-text">{t("chat.online")}</span>}
+                      {openPresence === "recently" && t("presence.recently")}
+                      {openPresence === "offline" && t("presence.offline")}
                     </>
                   )}
                 </p>
@@ -827,7 +843,7 @@ export function Chat() {
                   type="button"
                   onClick={() => setManaging(open.id)}
                   className="hud -mr-1 shrink-0 cursor-pointer p-1 text-vector-dim transition-colors hover:text-neon"
-                  aria-label={`Manage the group ${open.title}`}
+                  aria-label={t("chat.manageGroup", { name: open.title })}
                 >
                   <Info size={16} strokeWidth={2} aria-hidden />
                 </button>
@@ -847,7 +863,7 @@ export function Chat() {
               aria-busy={loading}
             >
               {loading && messages === null ? (
-                <p className="hud py-6 text-center text-vector-mid">LOADING…</p>
+                <p className="hud py-6 text-center text-vector-mid">{t("chat.loading")}</p>
               ) : messages !== null && messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 py-10 text-center">
                   <ConversationMark conversation={open} size={52} />
@@ -863,22 +879,20 @@ export function Chat() {
                       le enseñan. */}
                   {isGroup && blind.has(open.id) ? (
                     <>
-                      <p className="hud text-vector-dim">THE CHANNEL IS QUIET SO FAR</p>
+                      <p className="hud text-vector-dim">{t("chat.quiet")}</p>
                       <p className="pixel-case max-w-md font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                        The backend has no group history yet, so only what arrives while you
-                        are here can be shown. Everything said before this moment is still
-                        saved.
+                        {t("chat.noGroupHistory")}
                       </p>
                     </>
                   ) : (
                     <>
                       <p className="hud text-vector-dim">
                         {isGroup
-                          ? `NO MESSAGES IN ${open.title} YET`
-                          : `NO MESSAGES WITH ${open.title} YET`}
+                          ? t("chat.noMessagesInGroup", { name: open.title })
+                          : t("chat.noMessagesWith", { name: open.title })}
                       </p>
                       <p className="pixel-case font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                        Say something. The first message is the one that opens the channel.
+                        {t("chat.saySomething")}
                       </p>
                     </>
                   )}
@@ -890,7 +904,7 @@ export function Chat() {
                     const previous = index > 0 ? messages[index - 1] : null;
                     const newDay =
                       !previous ||
-                      dayLine(previous.sentAt) !== dayLine(message.sentAt);
+                      dayLine(previous.sentAt, locale) !== dayLine(message.sentAt, locale);
                     /* Dos del mismo piloto seguidos se juntan: el segundo
                        no vuelve a escribir el nombre, y queda pegado al
                        de arriba. Un salto de día o un cambio de manos
@@ -904,14 +918,14 @@ export function Chat() {
                        con cada fila del grupo, y se queda en `null` si
                        no está —en vez de inventarse un nombre—. */
                     const author = isGroup && !mine ? authorIn(open, message.author) : null;
-                    const byline = grouped ? null : mine ? "YOU" : (author?.name ?? null);
+                    const byline = grouped ? null : mine ? t("chat.you") : (author?.name ?? null);
 
                     return (
                       <li key={message.id}>
                         {newDay && (
                           <p className="hud my-5 flex items-center gap-3 text-[0.625rem] text-vector-off">
                             <span className="h-px flex-1 bg-vector-line" />
-                            {dayLine(message.sentAt)}
+                            {dayLine(message.sentAt, locale)}
                             <span className="h-px flex-1 bg-vector-line" />
                           </p>
                         )}
@@ -960,9 +974,9 @@ export function Chat() {
                                       : "text-vector-off"
                               }`}
                             >
-                              {stamp(message.sentAt)}
-                              {message.state === "pending" && " · SENDING"}
-                              {message.state === "failed" && " · NOT DELIVERED"}
+                              {stamp(message.sentAt, false, locale)}
+                              {message.state === "pending" && ` · ${t("chat.sending")}`}
+                              {message.state === "failed" && ` · ${t("chat.notDelivered")}`}
                             </p>
                           </div>
                         </div>
@@ -980,9 +994,12 @@ export function Chat() {
                 send();
               }}
             >
+              {/* El `block` del textarea importa: un textarea es «inline» y
+                  deja debajo el hueco de las letras con rabo; con él, el
+                  botón de enviar quedaba unos píxeles más bajo que la caja. */}
               <div className="relative min-w-0 flex-1">
                 <label className="sr-only" htmlFor="chat-draft">
-                  Message
+                  {t("chat.messagePlaceholder")}
                 </label>
                 <textarea
                   id="chat-draft"
@@ -1006,9 +1023,9 @@ export function Chat() {
                       send();
                     }
                   }}
-                  placeholder={`Message ${open.title}`}
+                  placeholder={t("chat.messagePlaceholder")}
                   aria-describedby={nearing ? "chat-draft-count" : undefined}
-                  className={`${composerClass} max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
+                  className={`${composerClass} block max-h-32 min-h-[2.75rem] w-full border border-vector-line focus:border-neon/60`}
                 />
 
                 {/* El contador solo aparece al acercarse. Puesto desde el
@@ -1033,7 +1050,7 @@ export function Chat() {
                 type="submit"
                 disabled={draft.trim().length === 0}
                 className="hud flex h-[2.75rem] w-[2.75rem] shrink-0 cursor-pointer items-center justify-center border border-neon bg-neon text-void transition-all hover:bg-transparent hover:text-neon disabled:cursor-not-allowed disabled:border-vector-line disabled:bg-transparent disabled:text-vector-off"
-                aria-label="Send message"
+                aria-label={t("chat.send")}
               >
                 <Send size={16} strokeWidth={2} />
               </button>
@@ -1046,7 +1063,23 @@ export function Chat() {
              una cuenta nueva— y no para rellenar un hueco. */
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <MessageSquare size={30} className="text-vector-off" aria-hidden />
-            <p className="hud text-vector-dim">NO CONVERSATION OPEN</p>
+            <p className="hud text-vector-dim">{t("chat.noConversationOpen")}</p>
+            {/* En el móvil este panel tapa la lista, así que necesita su
+                propia vuelta: si la conversación desaparece estando
+                abierta —otro borra el grupo, te echan—, sin esto no
+                habría forma de salir. En el escritorio la lista está al
+                lado y el botón se esconde (`chat-back`). */}
+            <button
+              type="button"
+              onClick={() => {
+                setChosenId(null);
+                setThreadOnly(false);
+              }}
+              className="chat-back hud flex cursor-pointer items-center gap-1.5 border border-vector-line px-3 py-2 text-[0.625rem] text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
+            >
+              <ArrowLeft size={14} strokeWidth={2} aria-hidden />
+              {t("chat.backToChats")}
+            </button>
           </div>
         )}
       </section>
@@ -1056,16 +1089,17 @@ export function Chat() {
           no forman parte de la cuadrícula del chat, y ponerlos antes
           sería pintar un modal encima de otro sitio por accidente. */}
       {creating && (
-        <NewGroupPanel
+        <NewMessagePanel
           onClose={() => setCreating(false)}
-          onCreated={(groupId) => {
+          onOpen={(id, isNew) => {
             setCreating(false);
 
-            /* La lista se vuelve a pedir y el hilo se abre: un grupo
-               recién creado es una conversación nueva, y la forma de
-               verlo es la misma que la de cualquier otra. */
-            reloadConversations();
-            setChosenId(groupId);
+            /* Un grupo recién creado es una conversación nueva y hay que
+               volver a pedir la lista; un chat con un amigo ya está en
+               ella, solo hay que abrirlo. */
+            if (isNew) reloadConversations();
+            setReadAt((all) => ({ ...all, [id]: Date.now() }));
+            setChosenId(id);
             setView("thread");
             setThreadOnly(true);
           }}
@@ -1078,8 +1112,13 @@ export function Chat() {
           me={me}
           onClose={() => setManaging(null)}
           onChanged={reloadConversations}
-          onDeleted={() => {
+          onGone={() => {
+            /* El grupo ya no está: se suelta y, en el móvil, se vuelve a
+               la lista. Dejarlo elegido enseñaba «NO CONVERSATION OPEN»
+               en un panel sin botón de vuelta. */
             setManaging(null);
+            setChosenId(null);
+            setThreadOnly(false);
             reloadConversations();
           }}
         />

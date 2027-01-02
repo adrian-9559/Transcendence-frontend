@@ -151,6 +151,37 @@ export function Stars() {
   );
 }
 
+/* Estelas de velocidad para la mitad multijugador: las estrellas
+   caen en vertical, rápido, como entrando en velocidad luz. Solo
+   decoración; con movimiento reducido no se pinta. */
+const warpStreaks = Array.from({ length: 26 }, (_, i) => ({
+  left: (i * 37 + 11) % 100,
+  height: 40 + ((i * 53) % 80),
+  duration: 0.45 + ((i * 29) % 40) / 100,
+  delay: -(((i * 61) % 100) / 100),
+  opacity: 0.25 + ((i * 17) % 50) / 100,
+}));
+
+export function WarpStars() {
+  return (
+    <div className="warp-stars" aria-hidden="true">
+      {warpStreaks.map((s, i) => (
+        <span
+          key={i}
+          className="warp-streak"
+          style={{
+            left: `${s.left}%`,
+            height: s.height,
+            opacity: s.opacity,
+            animationDuration: `${s.duration}s`,
+            animationDelay: `${s.delay}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function Terrain({ className }: { className?: string }) {
   return (
     <svg
@@ -193,6 +224,22 @@ export function Ridge({
         vectorEffect="non-scaling-stroke"
         className="glow-drop"
       />
+    </svg>
+  );
+}
+
+export function Thrust({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 40 32"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={3}
+      aria-hidden="true"
+    >
+      <path d="M6 2 L20 30 L34 2" />
+      <path d="M14 2 L20 20 L26 2" />
     </svg>
   );
 }

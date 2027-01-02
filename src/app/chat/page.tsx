@@ -1,6 +1,7 @@
 import { Chat } from "@/components/chat/chat";
 import { PageShell } from "@/components/layout/page-shell";
 import { requireUser } from "@/lib/dal";
+import { serverLocale, serverT } from "@/lib/i18n-server";
 
 /**
  * La pantalla del chat.
@@ -18,10 +19,13 @@ import { requireUser } from "@/lib/dal";
  * que ya tiene la sesión confirmada en el contexto.
  */
 
-export const metadata = {
-  title: "CHAT — LUNAR LANDER",
-  description: "Talk to the other pilots between flights.",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("chat.title")} — LUNAR LANDER`,
+    description: t("meta.chat.description"),
+  };
+}
 
 export default async function ChatPage() {
   await requireUser();

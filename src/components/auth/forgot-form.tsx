@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import {
   requestRecoveryAction,
   type RecoveryState,
@@ -16,24 +17,25 @@ const inputClass =
 const IDLE: RecoveryState = { error: null, notice: null };
 
 export function ForgotForm() {
+  const { t, tm } = useLanguage();
   const [state, formAction, pending] = useActionState(
     requestRecoveryAction,
     IDLE,
   );
 
   return (
-    <div className="wire bg-void p-6 sm:p-8">
+    <div className="wire bg-void p-5 sm:p-8">
       <h1 className="login-heading hud glow-text w-full text-center !text-[1rem]">
-        FORGOT PASSWORD
+        {t("auth.forgotTitle")}
       </h1>
       <p className="hud blink mt-2 w-full text-center text-vector-mid">
-        RECOVERY LINK
+        {t("auth.recoveryLink")}
       </p>
 
       <form action={formAction} autoComplete="on">
         <label className="mt-5 block space-y-2">
           <span className="hud text-vector-dim !text-[0.7rem]">
-            EMAIL ADDRESS
+            {t("auth.emailAddress")}
           </span>
           <input
             id="email"
@@ -54,7 +56,7 @@ export function ForgotForm() {
             role="alert"
             className="hud mt-5 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
           >
-            {state.error}
+            {tm(state.error)}
           </p>
         )}
 
@@ -63,7 +65,7 @@ export function ForgotForm() {
             role="status"
             className="hud mt-5 border border-neon/50 bg-neon/10 px-3 py-2.5 text-neon-soft"
           >
-            {state.notice}
+            {tm(state.notice)}
           </p>
         )}
 
@@ -72,7 +74,7 @@ export function ForgotForm() {
           disabled={pending}
           className="hud mt-7 w-full cursor-pointer border-2 border-neon bg-neon py-3 font-semibold text-void shadow-[0_0_22px_var(--glow-mid)] transition-colors duration-300 hover:bg-void hover:text-neon disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-neon disabled:hover:text-void"
         >
-          {pending ? "SENDING LINK…" : "SEND RECOVERY LINK"}
+          {pending ? t("auth.sendingLink") : t("auth.sendLink")}
         </button>
       </form>
 
@@ -81,7 +83,7 @@ export function ForgotForm() {
           href="/signin"
           className="hud text-vector-dim underline-offset-4 transition-colors hover:text-neon hover:underline"
         >
-          BACK TO SIGN IN
+          {t("auth.backToSignIn")}
         </Link>
       </div>
     </div>

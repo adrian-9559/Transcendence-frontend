@@ -8,6 +8,7 @@ import { ConversationMark } from "@/components/chat/conversation-mark";
 import { ChatIcon } from "@/components/shared/pixel-icons";
 import { listConversations, listenChat, threadIdFor, type Conversation } from "@/lib/chat";
 import { stamp } from "@/lib/chat-time";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 /**
  * EL WIDGET: el círculo de la esquina de abajo a la derecha.
@@ -102,6 +103,7 @@ export function ChatWidget() {
 }
 
 function Orb() {
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
@@ -293,7 +295,7 @@ function Orb() {
           ref={panel}
         >
           <header className="flex items-center justify-between gap-3 border-b border-vector-line px-4 py-3">
-            <h2 id="chat-widget-title" className="hud text-vector">CHAT</h2>
+            <h2 id="chat-widget-title" className="hud text-vector">{t("chat.title")}</h2>
 
             <div className="flex items-center gap-3">
               <span className="hud text-vector-mid">
@@ -303,7 +305,7 @@ function Orb() {
                 type="button"
                 data-cw-first
                 onClick={() => close(true)}
-                aria-label="Close chat"
+                aria-label={t("chat.close")}
                 className="-mr-1 cursor-pointer p-1 text-vector-dim transition-colors hover:text-neon"
               >
                 <X size={14} strokeWidth={2} aria-hidden />
@@ -330,9 +332,9 @@ function Orb() {
             ) : rows.length === 0 ? (
               <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
                 <MessageSquare size={26} className="text-vector-off" aria-hidden />
-                <p className="hud text-vector-dim">NO CONVERSATIONS YET</p>
+                <p className="hud text-vector-dim">{t("chat.noConversations")}</p>
                 <p className="hud text-[0.8125rem] font-normal normal-case leading-relaxed tracking-normal text-vector-mid">
-                  The chat is between friends and groups. Add one and it shows up here.
+                  {t("chat.widgetEmpty")}
                 </p>
               </div>
             ) : (
@@ -354,8 +356,8 @@ function Orb() {
                      llamado Squad. */
                   const where =
                     conversation.kind === "group"
-                      ? `Open the group ${conversation.title}`
-                      : `Open the conversation with ${conversation.title}`;
+                      ? t("chat.openGroup", { name: conversation.title })
+                      : t("chat.openConversation", { name: conversation.title });
 
                   return (
                     <li key={conversation.id}>
@@ -371,7 +373,7 @@ function Orb() {
                            nombre del botón tapa el contenido. */
                         aria-label={`${where}${
                           isNew
-                            ? ` — ${missed} unread ${missed === 1 ? "message" : "messages"}`
+                            ? ` — ${t(missed === 1 ? "chat.unread.one" : "chat.unread.other", { n: missed })}`
                             : ""
                         }`}
                       >
@@ -396,11 +398,11 @@ function Orb() {
                           >
                             {last ? (
                               <>
-                                {last.author === me && "YOU: "}
+                                {last.author === me && `${t("chat.you")}: `}
                                 {last.text}
                               </>
                             ) : (
-                              "NO MESSAGES YET"
+                              t("chat.noMessagesYet")
                             )}
                           </span>
                         </span>
@@ -417,7 +419,7 @@ function Orb() {
                           )}
 
                           <span className="hud text-[0.5625rem] text-vector-off">
-                            {last ? stamp(last.sentAt, true) : ""}
+                            {last ? stamp(last.sentAt, true, locale) : ""}
                           </span>
                         </span>
                       </button>
@@ -434,7 +436,7 @@ function Orb() {
               onClick={() => go("/chat")}
               className="hud flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-vector-dim transition-colors hover:bg-neon/5 hover:text-neon"
             >
-              OPEN CHAT
+              {t("chat.openChat")}
               <ArrowUpRight size={13} strokeWidth={2} aria-hidden />
             </button>
 
@@ -449,7 +451,7 @@ function Orb() {
               className="hud flex flex-1 cursor-pointer items-center justify-center gap-2 py-3 text-vector-dim transition-colors hover:bg-neon/5 hover:text-neon"
             >
               <Users size={13} strokeWidth={2} aria-hidden />
-              FIND PILOTS
+              {t("chat.findPilots")}
             </button>
           </footer>
         </div>
@@ -465,10 +467,10 @@ function Orb() {
            se encontraría con un globo que no dice nada. */
         aria-label={
           open
-            ? "Close chat"
+            ? t("chat.close")
             : pending > 0
-              ? `Open chat — ${pending} ${pending === 1 ? "conversation" : "conversations"} with new messages`
-              : "Open chat"
+              ? t(pending === 1 ? "chat.openWithNew.one" : "chat.openWithNew.other", { n: pending })
+              : t("chat.open")
         }
         aria-expanded={open}
         className="cw-orb"
@@ -478,7 +480,7 @@ function Orb() {
         {!open && <span className="cw-halo" aria-hidden />}
 
         <span className="cw-tip" aria-hidden>
-          CHAT
+          {t("chat.title")}
         </span>
 
         {open ? (

@@ -2,14 +2,17 @@ import {
   achievements,
   tiersUnlocked,
 } from "@/data/achievements";
-import { DeleteAccountButton } from "@/components/settings/delete-account-button";
 import { PilotAvatar } from "@/components/profile/pilot-avatar";
 import { signOutAction } from "@/app/actions/auth";
 
 import Link from "next/link";
 import { RecentAchievements } from "@/components/achievements/recent-achievements";
+import { MatchHistorySection } from "@/components/profile/match-history";
+import { MATCH_PAGE_SIZE } from "@/lib/match-page-size";
+import { getMatchHistory } from "@/lib/matches";
 import { requireUser } from "@/lib/dal";
 import { getAchievements } from "@/lib/achievements";
+import { serverLocale, serverT } from "@/lib/i18n-server";
 import { PagePanel, PageShell } from "@/components/layout/page-shell";
 
 /**
@@ -23,10 +26,9 @@ import { PagePanel, PageShell } from "@/components/layout/page-shell";
  * layout porque un layout no se vuelve a renderizar al navegar:
  * protegida ahí, dejaría de aplicarse en el siguiente clic.
  *
- * Los datos de partida siguen siendo de mentira —vuelos, récords,
- * aterrizajes— porque el módulo del juego todavía no existe. Lo que sí
- * es real es la identidad: nombre, correo e identificador vienen de la
- * sesión. Los logros van aparte: el catálogo lo manda la tabla
+ * La identidad (nombre, nivel) viene de la sesión. Debajo, MATCHES:
+ * el historial real de partidas con el HIGH SCORE (ver
+ * `components/profile/match-history.tsx`). Los logros van aparte: el catálogo lo manda la tabla
  * `achievements` del backend y el progreso `GET /api/achievements`;
  * mientras esa ruta no exista se pinta la copia local con el progreso
  * a cero Y se dice —un cero sin explicar sería indistinguible de «no
@@ -34,13 +36,20 @@ import { PagePanel, PageShell } from "@/components/layout/page-shell";
  * `docs/LOGROS.md`.
  */
 
-export const metadata = {
-  title: "PROFILE — LUNAR LANDER",
-};
+export async function generateMetadata() {
+  const t = serverT(await serverLocale());
+  return {
+    title: `${t("nav.page.profile")} — LUNAR LANDER`,
+  };
+}
 
 export default async function ProfilePage() {
+  const t = serverT(await serverLocale());
   const user = await requireUser();
-  const progress = await getAchievements();
+  const [progress, matchHistory] = await Promise.all([
+    getAchievements(),
+    getMatchHistory(MATCH_PAGE_SIZE.summary),
+  ]);
 
   // Lo que manda es el catálogo del backend con su progreso. Sin la
   // ruta —o si no responde— se pinta la copia local entera con el
@@ -63,7 +72,7 @@ export default async function ProfilePage() {
   return (
     <PageShell className="flex-none pb-4 sm:pb-6">
       <h1 className="hud mb-4 text-vector !text-[1.5rem] sm:!text-[1.85rem]">
-        PROFILE
+        {t("nav.page.profile")}
       </h1>
       {/* La cabecera es un panel de lecturas, no un héroe: quién eres
           (con su edición y su salida) y dónde estás. La sesión ya no
@@ -91,10 +100,12 @@ export default async function ProfilePage() {
 
             <div className="min-w-0 flex-1 space-y-2">
               <h1 className="pixel-case truncate text-base leading-relaxed text-vector sm:text-lg">
-                {user.name || user.email || "PILOT"}
+                {user.name || user.email || t("profile.pilot")}
               </h1>
               <p className="hud mt-1 text-vector-mid">
-                LEVEL {user.level != null ? String(user.level).padStart(2, "0") : "01"}
+                {t("profile.level", {
+                  n: user.level != null ? String(user.level).padStart(2, "0") : "01",
+                })}
               </p>
             </div>
 
@@ -103,20 +114,22 @@ export default async function ProfilePage() {
                 href="/profile/edit"
                 className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
               >
-                EDIT PROFILE
+                {t("profile.editProfile")}
               </Link>
               <form action={signOutAction}>
                 <button
                   type="submit"
                   className="hud cursor-pointer border border-vector-line px-3 py-1.5 text-vector-dim transition-colors hover:border-neon/60 hover:text-neon"
                 >
-                  SIGN OUT
+                  {t("profile.signOut")}
                 </button>
               </form>
             </div>
           </div>
         </div>
       </PagePanel>
+
+      <MatchHistorySection variant="summary" initial={matchHistory} />
 
       {/* El perfil conserva un resumen reciente; la cuadrícula completa
           vive en `/achievements`. El ancla deja accesible el resumen con
@@ -130,17 +143,17 @@ export default async function ProfilePage() {
           evitar en una pantalla de logros. */}
       <section id="achievements" className="mt-4 scroll-mt-24 wire p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 border-b border-vector-line pb-3">
-          <h2 className="hud text-vector">ACHIEVEMENTS</h2>
+          <h2 className="hud text-vector">{t("nav.page.achievements")}</h2>
           <div className="flex flex-wrap items-center gap-3">
             <span className="hud text-vector-mid">
               {String(unlockedTiers).padStart(2, "0")} /{" "}
-              {String(totalTiers).padStart(2, "0")} UNLOCKED
+              {t("profile.unlocked", { n: String(totalTiers).padStart(2, "0") })}
             </span>
             <Link
               href="/achievements"
               className="hud-chip inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap border border-vector-mid px-4 text-vector transition hover:border-neon hover:text-neon"
             >
-              VIEW ALL
+              {t("profile.viewAll")}
             </Link>
           </div>
         </div>
@@ -154,10 +167,10 @@ export default async function ProfilePage() {
             }`}
           >
             {progress.status === "missing"
-              ? "THE BACKEND HAS NO ACHIEVEMENTS ROUTE YET — EVERY TIER READS ZERO UNTIL IT LANDS (docs/LOGROS.md)"
+              ? t("ach.backendMissing")
               : progress.status === "no-catalog"
-                ? "THE ROUTE ANSWERED WITHOUT A CATALOG — SHOWING THE LOCAL COPY (docs/LOGROS.md §4)"
-                : `THE ACHIEVEMENTS ROUTE IS NOT ANSWERING (${progress.detail}) — SHOWING NO PROGRESS FOR NOW`}
+                ? t("ach.noCatalog")
+                : t("ach.notAnswering", { detail: progress.detail })}
           </p>
         )}
 

@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Artefactos de Unity: JS generado/minificado por emscripten (el
+    // proyecto entero de `game/` y el build copiado a `public/`).
+    // No es código de este repo y lintearlo solo produce ruido
+    // (no-this-alias, rules-of-hooks sobre el glue de WebGL, …).
+    "game/**",
+    "public/unity/**",
   ]),
 ]);
 

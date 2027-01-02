@@ -9,7 +9,9 @@ import {
 } from "react";
 import type { Mode } from "@/data/modes";
 import { useSettings } from "@/components/settings/settings-provider";
-import { Lander, Ridge, Stars } from "./vector-scene";
+import { useLanguage } from "@/components/i18n/language-provider";
+import type { DictKey } from "@/lib/i18n";
+import { Lander, Ridge, Stars, Thrust, WarpStars } from "./vector-scene";
 
 type SplitHeroProps = {
   modes: Mode[];
@@ -65,7 +67,10 @@ export function SplitHero({
   onSelect,
   onPlay,
 }: SplitHeroProps) {
+  const { t } = useLanguage();
   const { reduceMotion } = useSettings();
+  const modeText = (id: string, field: string) =>
+    t(`game.mode.${id}.${field}` as DictKey);
 
   /* ── the magnifier ─────────────────────────────────────────
      Not a scale: the CUT moves. Hovering a half slides the seam
@@ -82,6 +87,11 @@ export function SplitHero({
      midline would hand the pointer to the wrong half as you move
      down. */
   const [hover, setHover] = useState<number | null>(null);
+  /* A dónde miran las flechas: la mitad bajo el puntero, sea o no
+     elegible. `hover` solo reclama mitades jugables (la de RACE no
+     ensancha), así que las flechas necesitan su propio apunte: si
+     no, nunca podrían mirar a la derecha. */
+  const [pointed, setPointed] = useState<number | null>(null);
   const hero = useRef<HTMLElement | null>(null);
 
   /* Whether the halves are stacked rows (narrow) rather than the
@@ -180,10 +190,13 @@ export function SplitHero({
   /* a mouse moves the cut; a finger has to be down, or the hero would
      answer a scroll passing over it. Las mitades en `coming-soon` no
      se reclaman: la composición se queda a su tamaño de reposo y el
-     aviso de la mitad no parpadea con el puntero. */
+     aviso de la mitad no parpadea con el puntero. Las flechas, en
+     cambio, sí apuntan a la mitad bajo el puntero sea cual sea, para
+     que cambien de dirección según el modo. */
   const track = (e: ReactPointerEvent) => {
     if (e.pointerType !== "mouse") return;
     const target = near(e.clientX, e.clientY);
+    setPointed(target);
     if (target !== null && modes[target]?.status === "coming-soon") {
       setHover(null);
       return;
@@ -205,20 +218,22 @@ export function SplitHero({
 
   /* Which way the chevrons point: at the half under the pointer, or —
      once the pointer is in the dead band or has left — at the one that
-     is locked. Hover first because it is the live gesture; the lock is
-     what they fall back to, so they never point at nothing while a mode
-     is chosen. */
+     is locked. El apunte (`pointed`) cubre ambas mitades, jugable o
+     no; el ensanche (`hover`) solo las jugables. */
   const locked = selected ? modes.findIndex((m) => m.id === selected) : -1;
-  const pointing = hover ?? (locked === -1 ? null : locked);
+  const pointing = pointed ?? (locked === -1 ? null : locked);
 
   return (
     <section
       className="split-hero"
-      aria-label="Game modes"
+      aria-label={t("game.modesAria")}
       ref={hero}
       style={cut}
       onPointerMove={track}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        setHover(null);
+        setPointed(null);
+      }}
     >
       {modes.map((mode, i) => {
         const side = i === 0 ? "left" : "right";
@@ -231,7 +246,9 @@ export function SplitHero({
               ? "dimmed"
               : "idle";
         const isLaunched = launched === mode.id;
-        const d = hover === null ? null : Math.abs(i - hover);
+        /* La cercanía para resaltar: la mitad bajo el puntero, sea
+           jugable o no (`pointed`), no solo la reclamada (`hover`). */
+        const d = pointed === null ? null : Math.abs(i - pointed);
 
         return (
           <article
@@ -239,6 +256,7 @@ export function SplitHero({
             data-side={side}
             data-state={state}
             data-availability={comingSoon ? "coming-soon" : undefined}
+            data-multiplayer={mode.multiplayer ? "true" : undefined}
             data-near={d !== null && d <= 1 ? d : undefined}
             className="split-half"
           >
@@ -253,33 +271,58 @@ export function SplitHero({
             >
               <span className="sr-only">
                 {comingSoon
-                  ? `${mode.title} mode — coming soon`
-                  : `Select ${mode.title} mode`}
+                  ? t("game.comingSoonMode", { title: modeText(mode.id, "title") })
+                  : t("game.selectMode", { title: modeText(mode.id, "title") })}
               </span>
             </button>
 
-            {/* the scene, behind everything and never a target */}
+            {/* the scene, behind everything and never a target.
+                La escena multijugador —dos naves con llamas y warp—
+                pintaba solo mientras RACE era `coming-soon`; al
+                volverla jugable se perdió. Ahora la decide el modo
+                (`multiplayer`), no su disponibilidad. */}
             <div className="split-scene" aria-hidden="true">
               <Stars />
-              <div className="split-scene-lander">
-                <Lander className="h-full w-full" />
-              </div>
+              {comingSoon || mode.multiplayer ? (
+                <>
+                  <WarpStars />
+                  <div className="split-scene-lander split-scene-lander--lead">
+                    <Lander className="h-full w-full" />
+                    <div className="split-thrust">
+                      <Thrust className="h-full w-full" />
+                    </div>
+                  </div>
+                  <div className="split-scene-lander split-scene-lander--rival">
+                    <Lander className="h-full w-full" />
+                    <div className="split-thrust">
+                      <Thrust className="h-full w-full" />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="split-scene-lander">
+                  <Lander className="h-full w-full" />
+                  <div className="split-thrust">
+                    <Thrust className="h-full w-full" />
+                  </div>
+                </div>
+              )}
               <Ridge variant={mode.variant} className="split-scene-ridge" />
             </div>
 
             <div className="split-face">
               <div className="split-meta">
-                <span className="hud text-vector-mid">{mode.index}</span>
+                <span className="hud text-vector-mid">{modeText(mode.id, "index")}</span>
                 <span className="hud text-vector-dim">
                   {comingSoon
-                    ? "COMING SOON"
+                    ? t("game.comingSoon")
                     : isLaunched
-                      ? "MODULE PENDING"
+                      ? t("game.modulePending")
                       : state === "selected"
-                        ? "LOCKED"
+                        ? t("game.locked")
                         : state === "dimmed"
-                          ? "STANDBY"
-                          : "AVAILABLE"}
+                          ? t("game.standby")
+                          : t("game.available")}
                 </span>
               </div>
 
@@ -293,10 +336,10 @@ export function SplitHero({
                   reference sets none. It stays on the card below,
                   where there is room to read a sentence. */}
               <div className="split-title">
-                <p className="split-kicker text-neon">{mode.title}</p>
+                <p className="split-kicker text-neon">{modeText(mode.id, "title")}</p>
                 <p className="split-headline">
-                  <span>{mode.headline[0]}</span>
-                  <span>{mode.headline[1]}</span>
+                  <span>{modeText(mode.id, "headline1")}</span>
+                  <span>{modeText(mode.id, "headline2")}</span>
                 </p>
               </div>
             </div>
@@ -308,17 +351,17 @@ export function SplitHero({
                    mitad nunca se reclama (ver `track`), así que el CSS
                    la mantiene visible siempre. */
                 <span className="hud split-play-chip split-play-chip--soon">
-                  COMING SOON
+                  {t("game.comingSoon")}
                 </span>
               ) : isLaunched ? (
-                <span className="hud split-play-chip">MODULE PENDING</span>
+                <span className="hud split-play-chip">{t("game.modulePending")}</span>
               ) : (
                 <button
                   type="button"
                   onClick={() => onPlay(mode.id)}
                   className="hud split-play-btn"
                 >
-                  PLAY
+                  {t("game.play")}
                 </button>
               )}
             </div>

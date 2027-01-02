@@ -30,7 +30,12 @@ export type AchievementRow = Achievement & {
 
 export type AchievementsState =
   /** El backend mandó su catálogo con el valor de cada logro. */
-  | { status: "ok"; rows: AchievementRow[] }
+  | {
+      status: "ok";
+      rows: AchievementRow[];
+      /** Piloto dueño del progreso cuando se pidió `?userId=` ajeno. */
+      pilot?: { id: string; name: string | null };
+    }
   /** 404: el backend todavía no expone la ruta. */
   | { status: "missing" }
   /**
@@ -157,33 +162,54 @@ function toRows(data: unknown): AchievementRow[] {
   return rows;
 }
 
-export const getAchievements = cache(async (): Promise<AchievementsState> => {
-  const accessToken = await readAccessToken();
+export const getAchievements = cache(
+  async (userId?: string): Promise<AchievementsState> => {
+    const accessToken = await readAccessToken();
 
-  // Inalcanzable desde el perfil —`requireUser` ya pidió el piloto—,
-  // pero sin token no hay a quién preguntar y eso es «no responde»,
-  // no «no existe».
-  if (!accessToken) return { status: "down", detail: "NO SESSION TOKEN" };
+    // Inalcanzable desde el perfil —`requireUser` ya pidió el piloto—,
+    // pero sin token no hay a quién preguntar y eso es «no responde»,
+    // no «no existe».
+    if (!accessToken) return { status: "down", detail: "NO SESSION TOKEN" };
 
-  try {
-    const data = await call<unknown>("/api/achievements", {
-      headers: bearer(accessToken),
-    });
+    try {
+      const path = userId
+        ? `/api/achievements?userId=${encodeURIComponent(userId)}`
+        : "/api/achievements";
+      const data = await call<unknown>(path, {
+        headers: bearer(accessToken),
+      });
 
-    const rows = toRows(data);
+      const rows = toRows(data);
+      const rawPilot =
+        typeof data === "object" && data !== null
+          ? (data as { pilot?: unknown }).pilot
+          : null;
+      const pilot =
+        typeof rawPilot === "object" && rawPilot !== null
+          ? {
+              id: str((rawPilot as { id?: unknown }).id) ?? "",
+              name:
+                typeof (rawPilot as { name?: unknown }).name === "string"
+                  ? ((rawPilot as { name: string }).name as string)
+                  : null,
+            }
+          : undefined;
 
-    // Un catálogo vacío es posible solo en una base de datos sin
-    // logros sembrados, que no es este caso: se prefiere la copia
-    // local con su aviso a una rejilla en blanco.
-    return rows.length > 0 ? { status: "ok", rows } : { status: "no-catalog" };
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return { status: "missing" };
+      // Un catálogo vacío es posible solo en una base de datos sin
+      // logros sembrados, que no es este caso: se prefiere la copia
+      // local con su aviso a una rejilla en blanco.
+      return rows.length > 0
+        ? { status: "ok", rows, ...(pilot?.id ? { pilot } : {}) }
+        : { status: "no-catalog" };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        return { status: "missing" };
+      }
+
+      return { status: "down", detail: describe(error) };
     }
-
-    return { status: "down", detail: describe(error) };
-  }
-});
+  },
+);
 
 /** El fallo en una línea: `502 API_BAD_SHAPE`, o lo que sea. */
 function describe(error: unknown): string {

@@ -1,21 +1,169 @@
-/* ── Modo inmersivo del módulo Unity ────────────────────────────
-   Al lanzar una partida la página es SOLO juego: sin scroll, sin
-   el dock de navegación de arriba y sin el orbe del chat (el que
-   manda es el orbe del menú del módulo, que lleva las mismas
-   clases `cw-*` para que sea gemelo visual del del chat).
+/* ── Pantalla del juego ─────────────────────────────────────────
+   Por defecto el juego va en una caja (16:10, la proporción del
+   canvas de Unity, 960×600) tan grande como deje la ventana sin tener
+   que bajar: hasta 1200 px de ancho. En escritorio se ensancha más
+   (ver «Escritorio» más abajo). MENU (arriba) y la leyenda de
+   controles (abajo) llevan el mismo ancho. Para jugar aún más grande
+   está el botón de pantalla completa de la esquina. */
+.game-screen__crt,
+.game-screen__bar {
+  /* Lo más grande que quepa sin bajar con el ratón: el alto de la
+     ventana menos lo fijo (cabecera ~7.5rem, MENU, leyenda y márgenes,
+     ~8rem), por 1.6 (16:10). Tope de 1200 px en pantallas enormes. */
+  width: min(100%, 1200px, max(18rem, calc((100svh - 15.5rem) * 1.6)));
+}
 
-   La clase la pone `unity-game.tsx` al montar y la quita al
-   desmontar; el propio módulo cubre el resto con un
-   `fixed inset-0` por si algo se colara por debajo. */
+/* Ventanas bajas: la caja no llega a los ~880 px que necesita la
+   leyenda para ir en una línea, así que se parte en dos y hay que
+   dejarle ese sitio. */
+@media (max-height: 799px) {
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, 1200px, max(18rem, calc((100svh - 18rem) * 1.6)));
+  }
+}
 
+.game-screen__crt {
+  aspect-ratio: 16 / 10;
+  /* Arrastrar el dedo sobre el juego (o sus mandos táctiles) no mueve
+     la página. */
+  touch-action: none;
+}
+
+/* Escritorio: la caja gana ancho. Con 16:10 fijo el alto de la ventana
+   mandaba y en un portátil quedaban ~200 px vacíos a cada lado. Ahora
+   el alto es el que deja la ventana (menos cabecera, MENU y leyenda) y
+   el ancho llega hasta 2,1 veces ese alto: el juego enseña más terreno
+   a los lados (se genera según avanza la nave, como en pantalla
+   completa). Nunca más estrecha que 16:10, y con tope en pantallas
+   enormes (1760 px de ancho, 1100 de alto). */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 501px) {
+  .game-screen {
+    --game-chrome: 15.5rem;
+  }
+
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, 1760px, calc((100svh - var(--game-chrome)) * 2.1));
+  }
+
+  .game-screen__crt {
+    aspect-ratio: auto;
+    height: max(
+      18rem,
+      min(calc(100svh - var(--game-chrome)), calc((100vw - 4rem) / 1.6), 1100px)
+    );
+  }
+}
+
+/* Ventanas bajas: la leyenda va en dos líneas (ver arriba). */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 501px) and (max-height: 799px) {
+  .game-screen {
+    --game-chrome: 18rem;
+  }
+}
+
+/* En pantalla completa la caja es toda la ventana: sin borde ni barra. */
+.game-screen--full .game-screen__crt {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Móvil en vertical: la caja ocupa todo el ancho y baja hasta casi el
+   final de la pantalla (lo de arriba, barra y MENU, son ~9.5rem). Antes
+   era un cuadrado: con los relojes arriba y los mandos táctiles abajo,
+   al juego le quedaba una tira en medio. Como mucho 10:16, para que en
+   pantallas muy largas no quede como un pasillo. */
+@media (max-aspect-ratio: 1 / 1) {
+  .game-screen__crt,
+  .game-screen__bar {
+    width: 100%;
+  }
+
+  .game-screen__crt {
+    aspect-ratio: auto;
+    height: max(18rem, min(calc(100svh - 9.5rem), calc((100vw - 1.5rem) * 1.6)));
+  }
+}
+
+/* Móvil en horizontal: la barra de arriba (el dock, 120 px) se comía
+   casi un tercio del alto y el juego quedaba en 288×180. Mientras se
+   juega se esconde (se sale con MENU) y la caja ocupa el alto que deja
+   MENU (~5rem con márgenes). */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 500px) {
+  body:has(.game-screen) header {
+    display: none;
+  }
+
+  .game-screen__crt,
+  .game-screen__bar {
+    width: min(100%, calc((100svh - 5rem) * 1.6));
+  }
+}
+
+/* ── Sin selección de texto mientras se juega ─────────────────
+   Al dar toques rápidos al propulsor, el móvil lo toma por un doble
+   toque y selecciona la palabra más cercana (un indicador, el modal
+   de resultado…), con su lupa y su menú de copiar. Mientras el juego
+   está en pantalla no hay nada que seleccionar: se desactiva en toda
+   la página, también el menú de mantener pulsado (iOS) y el destello
+   gris al tocar. Los campos de texto, si los hay (el chat), siguen
+   funcionando. */
+body:has(.game-screen) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body:has(.game-screen) :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* ── Pantalla completa imitada (iPhone) ─────────────────────────
+   Safari de iPhone no deja poner en pantalla completa nada que no sea
+   un vídeo: ahí el juego ocupa la ventana y se esconden el dock, el
+   pie y el orbe del chat. La clase la pone `unity-game.tsx` solo
+   mientras dura y la quita al salir. */
 body.game-immersive {
   overflow: hidden;
 }
 
-body.game-immersive header {
+body.game-immersive header,
+body.game-immersive footer,
+body.game-immersive .cw-dock {
   display: none;
 }
 
-body.game-immersive .cw-dock {
-  display: none;
+/* ── Barras de los indicadores ─────────────────────────────────
+   El ancho de la barra llega desde React a ~12 Hz (la telemetría):
+   la transición la hace avanzar suave en vez de a saltos. Se respeta
+   el ajuste REDUCIR MOVIMIENTO de la web (`data-motion="reduced"` en
+   el `<html>`). */
+.hud-fill {
+  transition: width 90ms linear;
+}
+
+[data-motion="reduced"] .hud-fill {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-fill {
+    transition: none;
+  }
+}
+
+/* ── Móvil: mandos abajo del todo ─────────────────────────────
+   Los indicadores van arriba (ver game-instruments.tsx), así que
+   abajo solo quedan los mandos táctiles, pegados al borde. */
+@media (max-width: 820px), (max-height: 500px) {
+  .game-touch {
+    bottom: 10px;
+  }
 }

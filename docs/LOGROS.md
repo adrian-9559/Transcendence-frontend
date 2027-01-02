@@ -81,31 +81,69 @@ create table if not exists achievements (
 - **`active`** es para retirar un logro sin romper el progreso que ya
   tiene la gente: los inactivos no se mandan ni se desbloquean, y sus
   `achievement_progress` se quedan. No hace falta borrarlos nunca.
-- **El orden en pantalla sale de `code`** (`ACH-001`…`ACH-009`), así
+- **El orden en pantalla sale de `code`** (`ACH-001`…`ACH-013`), así
   que no hace falta columna de orden.
 
 ### Semilla
 
 Los nueve logros del documento de diseño, copiados de
-`src/data/achievements.ts`:
+`src/data/achievements.ts`, más los cuatro de carrera (ACH-010…013,
+migración `0005_race_achievements.sql`):
 
 ```sql
 insert into achievements (code, title, description, tiers, unit, scope, mode, metric) values
-('ACH-001', 'The Fast and the Furious',        'Alcanza una velocidad de 1000 / 1500 / 2000.',                                  '[1000,1500,2000]',      'U/S',      'global',  null,       'maxSpeed'),
-('ACH-002', 'Controlador aéreo',                'Mantén una velocidad media de 250 / 500 / 750 durante una partida en el modo aterrizaje.', '[250,500,750]',    'U/S',      'match',   'landing',  'avgSpeed'),
+('ACH-001', 'The Fast and the Furious',        'Alcanza una velocidad de 5 / 9 / 14.',                                          '[5,9,14]',               'U/S',      'global',  null,       'maxSpeed'),
+('ACH-002', 'Controlador aéreo',                'Mantén una velocidad media de 3 / 5 / 7 durante una partida en el modo aterrizaje.', '[3,5,7]',            'U/S',      'match',   'landing',  'avgSpeed'),
 ('ACH-003', 'Salvador de los dinosaurios',      'Destruye 10 / 35 / 80 asteroides durante una sola partida en el modo carrera.',   '[10,35,80]',             'AST',      'match',   'race',     'asteroidsDestroyed'),
-('ACH-004', 'Autoestopista galáctico',          'Recorre 10.000 / 50.000 / 100.000 km.',                                           '[10000,50000,100000]',   'KM',       'global',  null,       'distance'),
+('ACH-004', 'Autoestopista galáctico',          'Recorre 1.000 / 5.000 / 15.000 km.',                                           '[1000,5000,15000]',      'KM',       'global',  null,       'distance'),
 ('ACH-005', 'Taladro que perfora los cielos',   'Destruye 1000 / 5000 / 10000 toneladas del terreno.',                            '[1000,5000,10000]',      'T',        'global',  null,       'terrainTons'),
-('ACH-006', 'Tocaorbitales',                    'Ataca al menos una vez a todos los jugadores de la partida.',                    '[1]',                   'MATCHES',  'match',   null,       'hitAllPlayers'),
-('ACH-007', 'Machaca orbitales',                'Golpea a jugadores 100 / 500 / 1000 veces.',                                     '[100,500,1000]',         'HITS',     'global',  null,       'playerHits'),
-('ACH-008', 'Soy mejor que tú',                 'Logra una puntuación de 10.000 / 20.000 / 50.000.',                              '[10000,20000,50000]',    'PTS',      'match',   null,       'score'),
-('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 500.000 / 1.000.000 / 5.000.000.',              '[500000,1000000,5000000]','PTS',      'global',  null,       'totalScore')
+('ACH-006', 'Tocaorbitales',                    'Choca con tu rival al menos una vez en una carrera.',                           '[1]',                   'HITS',     'global',  null,       'raceHits'),
+('ACH-007', 'Machaca orbitales',                'Choca con tu rival 5 / 25 / 75 veces en carreras.',                               '[5,25,75]',              'HITS',     'global',  null,       'raceHits'),
+('ACH-008', 'Soy mejor que tú',                 'Logra una puntuación de 3.000 / 6.500 / 11.000.',                                '[3000,6500,11000]',      'PTS',      'match',   null,       'score'),
+('ACH-009', 'Debería salir a tocar el césped',  'Alcanza una puntuación total de 100.000 / 300.000 / 750.000.',                  '[100000,300000,750000]','PTS',      'global',  null,       'totalScore'),
+-- Carrera multijugador (migración 0005): no vienen en POST /api/matches;
+-- los alimenta el árbitro de race al terminar la sala (ver §5).
+('ACH-010', 'Primer cara a cara',               'Termina tu primera carrera multijugador.',                                        '[1]',                  'RACES',    'global',  null,       'racePlayed'),
+('ACH-011', 'Cabeza a cabeza',                  'Gana 1 / 5 / 15 carreras multijugador.',                                           '[1,5,15]',             'WINS',     'global',  null,       'raceWins'),
+('ACH-012', 'Aterrizaje de seda',               'Aterriza limpio 1 / 10 / 25 veces en modo carrera.',                                '[1,10,25]',            'LANDINGS', 'global',  null,       'raceCleanLandings'),
+('ACH-013', 'Ni contigo ni sin ti',             'Empata 1 / 3 / 10 carreras multijugador.',                                          '[1,3,10]',             'DRAWS',    'global',  null,       'raceDraws')
 on conflict (code) do nothing;
 ```
 
 **A partir de aquí, añadir un logro = un `INSERT`.** Ni frontend ni
 backend se despliegan: la web lo pinta la próxima vez que abra el
 perfil.
+
+#### Umbrales recalibrados el 16 de diciembre de 2026
+
+Los de arriba **no son los del documento de diseño original** (1000 /
+1500 / 2000 de velocidad…). Ese documento estaba escrito para otro
+juego: con la escala real de este —velocidades de 4 a 16 u/s, partidas
+de 5 a 150 de recorrido—, `ACH-001`, `ACH-002` y `ACH-004` eran
+**inalcanzables para siempre** y `ACH-008`/`ACH-009` solo en sus
+niveles I.
+
+Se recalaron midiendo partidas reales (bot que empuja 7 s y cae):
+
+| Logro | Métrica | Medido en partida | Umbrales nuevos |
+| --- | --- | --- | --- |
+| ACH-001 | `maxSpeed` | 4 sin empujar, **15.6** con 7 s de empuje | `[5, 9, 14]` |
+| ACH-002 | `avgSpeed` | 2.2 partida corta, **6.6** vuelo largo | `[3, 5, 7]` |
+| ACH-004 | `distance` | 5 partida corta, **150** vuelo largo (acumulado) | `[1000, 5000, 15000]` |
+| ACH-008 | `score` | tope teórico **13.500** = 1000 × mult 9 × 1.5 (una partida = un aterrizaje) | `[3000, 6500, 11000]` |
+| ACH-009 | `totalScore` | acumulado; alineado con `LEVEL_THRESHOLDS` (100k/300k/750k = niveles 2/3/4) | `[100000, 300000, 750000]` |
+
+`ACH-003` y `ACH-005` **no se tocan** todavía: asteroides y destrucción
+de terreno ya existen en el juego (desde la build 1.2.41: rocas que se
+rompen con el motor y cráteres de explosión que cuentan toneladas),
+pero la recalibración de umbrales queda para cuando haya datos.
+`ACH-006`/`ACH-007` se recalibraron en la migración `0006` a la métrica
+`raceHits` (contactos por proximidad en carrera, ver §5).
+
+> **Ojo con `src/data/achievements.ts`**: es el respaldo que se pinta
+> si `GET /api/achievements` no responde, y espeja estas trece filas
+> (títulos, umbrales y métricas). La tabla manda siempre que llega; si
+> se añade un logro, se siembra en la tabla **y** se refleja ahí.
 
 ---
 
@@ -275,6 +313,14 @@ Los campos **ausentes cuentan como 0** —una carrera no mueve terreno y
 un aterrizaje no destruye asteroides—, así que `mode` es lo único que
 hay que mirar para no mezclar contadores.
 
+**Carrera (ACH-010…013)**: esas métricas no llegan en este cuerpo; las
+registra el árbitro de `/api/race` al cerrar la sala
+(`recordRaceProgress`): una jugada por piloto con cuenta, una victoria
+o un empate según el resultado, y los aterrizajes limpios de la
+carrera. Lo desbloqueado vuelve en el frame `ended` (`unlocked`) y el
+overlay de fin de carrera lo enseña; el invitado no tiene cuenta y no
+desbloquea.
+
 **201**
 
 ```json
@@ -312,23 +358,24 @@ que la ruta exista y responda como arriba, el resto es nuestro.
 
 ---
 
-## 6. Qué se ve hoy mientras nada de esto existe
+## 6. Qué se ve cuando el backend no contesta
 
-La sección de logros enseña la **copia local** con todos los niveles
-en cero y, debajo de la barra, el motivo:
+La sección de logros manda el backend (`GET /api/achievements` → 200,
+catálogo de la tabla con el progreso encima). Si la ruta falla, se
+enseña la **copia local** (`src/data/achievements.ts`, espejo fiel de
+las trece filas) con todos los niveles en cero y, debajo de la barra,
+el motivo:
 
 - `404` → `THE BACKEND HAS NO ACHIEVEMENTS ROUTE YET — EVERY TIER READS
   ZERO UNTIL IT LANDS (docs/LOGROS.md)`
 - cualquier otro fallo → `THE ACHIEVEMENTS ROUTE IS NOT ANSWERING —
   SHOWING NO PROGRESS FOR NOW`
 
-En cuanto `GET /api/achievements` responda `200`, desaparece el aviso y
-manda el catálogo de la tabla, con la copia local dejando de usarse
-para siempre.
+En cuanto la ruta responde `200`, desaparece el aviso y manda la tabla.
 
 ---
 
-## 7. `GET /api/achievements` devuelve 500 — diagnóstico
+## 7. `GET /api/achievements` devuelve 500 — diagnóstico (histórico, resuelto)
 
 Comprobado el **27 de octubre** contra el desplegado, con token válido
 (el de la sesión del frontend):

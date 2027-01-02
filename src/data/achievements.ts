@@ -10,17 +10,19 @@
  *
  * Este archivo se queda por dos motivos y ninguno es «por si acaso»:
  *
- *  - **Respaldo.** Mientras la ruta del backend no exista (404) o no
- *    responda, la web puede enseñar los nueve logros con su texto y el
- *    progreso a cero, en vez de una pantalla vacía. Es lo que hace la
- *    sección del perfil.
- *  - **Semilla.** Es la fuente de la que se copia a la tabla: el
- *    `INSERT` de `docs/LOGROS.md` está escrito a partir de aquí. Si se
- *    cambia un umbral, se cambia en los dos sitios —el papel lo dice—.
+ *  - **Respaldo.** Si la ruta del backend no responde, la web enseña
+ *    estos logros con su texto y el progreso a cero, en vez de una
+ *    pantalla vacía (es lo que hace la sección del perfil).
+ *  - **Semilla.** Es la fuente de la que se copió a la tabla: el
+ *    `INSERT` de `docs/LOGROS.md` y la migración
+ *    `0005_race_achievements.sql` salen de aquí. Si se cambia un
+ *    umbral, se cambia en los dos sitios —el papel lo dice—.
  *
  * Los textos y umbrales de la tabla mandan siempre que lleguen: si el
  * backend enseña un logro con un título distinto al de aquí, gana el
- * del backend. Aquí solo se pinta lo que no llega de allí.
+ * del backend. Aquí solo se pinta lo que no llega de allí. Esta es una
+ * copia fiel del catálogo actual (ACH-001…013, con los umbrales
+ * recalibrados el 16/12/2026 y los de carrera añadidos el 17/12/2026).
  */
 
 export type Achievement = {
@@ -40,10 +42,11 @@ export type Achievement = {
   /** El modo de esa mejor partida, cuando el logro es de un modo. */
   mode?: "landing" | "race";
   /**
-   * La métrica de la que nace el valor, con el nombre con el que viaja
-   * en `POST /api/matches` (docs/LOGROS.md). La UI no la usa: está aquí
-   * para que la semilla de la tabla y el cuerpo de esa ruta no se
-   * desincronicen sin que nadie lo vea.
+   * La métrica de la que nace el valor, con el nombre con el que la
+   * alimenta el backend (campo de `POST /api/matches`, o métrica de
+   * carrera del árbitro, `docs/LOGROS.md`). La UI no la usa: está aquí
+   * para que la semilla de la tabla y los productores de progreso no
+   * se desincronicen sin que nadie lo vea.
    */
   metric: string;
 };
@@ -51,75 +54,124 @@ export type Achievement = {
 export const achievements: Achievement[] = [
   {
     code: "ACH-001",
-    title: "First Contact",
-    description: "Complete a first touchdown without breaking the lander.",
-    tiers: [0, 0, 0],
-    unit: "times",
+    title: "The Fast and the Furious",
+    description: "Alcanza una velocidad de 5 / 9 / 14.",
+    tiers: [5, 9, 14],
+    unit: "U/S",
     scope: "global",
-    metric: "first_touchdown",
+    metric: "maxSpeed",
   },
   {
     code: "ACH-002",
-    title: "Soft Falling",
-    description: "Land with a vertical speed under 10.",
-    tiers: [0, 0, 0],
-    unit: "times",
-    scope: "global",
-    metric: "soft_landing",
+    title: "Controlador aéreo",
+    description:
+      "Mantén una velocidad media de 3 / 5 / 7 durante una partida en el modo aterrizaje.",
+    tiers: [3, 5, 7],
+    unit: "U/S",
+    scope: "match",
+    mode: "landing",
+    metric: "avgSpeed",
   },
   {
     code: "ACH-003",
-    title: "Full Tank",
-    description: "Touch down using less than a quarter of the fuel.",
-    tiers: [0, 0, 0],
-    unit: "times",
-    scope: "global",
-    metric: "full_tank",
+    title: "Salvador de los dinosaurios",
+    description:
+      "Destruye 10 / 35 / 80 asteroides durante una sola partida en el modo carrera.",
+    tiers: [10, 35, 80],
+    unit: "AST",
+    scope: "match",
+    mode: "race",
+    metric: "asteroidsDestroyed",
   },
   {
     code: "ACH-004",
-    title: "Hard Landing",
-    description: "Land with a vertical speed over 200.",
-    tiers: [0, 0, 0],
-    unit: "times",
+    title: "Autoestopista galáctico",
+    description: "Recorre 1.000 / 5.000 / 15.000 km.",
+    tiers: [1000, 5000, 15000],
+    unit: "KM",
     scope: "global",
-    metric: "hard_landing",
+    metric: "distance",
   },
   {
     code: "ACH-005",
-    title: "No Brakes",
-    description: "Complete a descent without firing the engine once.",
-    tiers: [0, 0, 0],
-    unit: "times",
+    title: "Taladro que perfora los cielos",
+    description: "Destruye 1000 / 5000 / 10000 toneladas del terreno.",
+    tiers: [1000, 5000, 10000],
+    unit: "T",
     scope: "global",
-    metric: "no_brakes",
+    metric: "terrainTons",
   },
   {
     code: "ACH-006",
-    title: "Time Attack Cleared",
-    description: "Finish a time attack run with fuel to spare.",
-    tiers: [0, 0, 0],
-    unit: "times",
-    scope: "global",
-    metric: "time_attack_cleared",
+    title: "Tocaorbitales",
+    description: "Ataca al menos una vez a todos los jugadores de la partida.",
+    tiers: [1],
+    unit: "MATCHES",
+    scope: "match",
+    metric: "hitAllPlayers",
   },
   {
     code: "ACH-007",
-    title: "Ridge Runner",
-    description: "Cross five peaks in a single descent.",
-    tiers: [0, 0, 0],
-    unit: "times",
+    title: "Machaca orbitales",
+    description: "Golpea a jugadores 100 / 500 / 1000 veces.",
+    tiers: [100, 500, 1000],
+    unit: "HITS",
     scope: "global",
-    metric: "ridge_runner",
+    metric: "playerHits",
   },
   {
     code: "ACH-008",
-    title: "Century",
-    description: "Score 1000 points in endless mode.",
-    tiers: [0, 0, 0],
-    unit: "points",
+    title: "Soy mejor que tú",
+    description: "Logra una puntuación de 3.000 / 6.500 / 11.000.",
+    tiers: [3000, 6500, 11000],
+    unit: "PTS",
+    scope: "match",
+    metric: "score",
+  },
+  {
+    code: "ACH-009",
+    title: "Debería salir a tocar el césped",
+    description: "Alcanza una puntuación total de 100.000 / 300.000 / 750.000.",
+    tiers: [100000, 300000, 750000],
+    unit: "PTS",
     scope: "global",
-    metric: "century",
+    metric: "totalScore",
+  },
+  {
+    code: "ACH-010",
+    title: "Primer cara a cara",
+    description: "Termina tu primera carrera multijugador.",
+    tiers: [1],
+    unit: "RACES",
+    scope: "global",
+    metric: "racePlayed",
+  },
+  {
+    code: "ACH-011",
+    title: "Cabeza a cabeza",
+    description: "Gana 1 / 5 / 15 carreras multijugador.",
+    tiers: [1, 5, 15],
+    unit: "WINS",
+    scope: "global",
+    metric: "raceWins",
+  },
+  {
+    code: "ACH-012",
+    title: "Aterrizaje de seda",
+    description: "Aterriza limpio 1 / 10 / 25 veces en modo carrera.",
+    tiers: [1, 10, 25],
+    unit: "LANDINGS",
+    scope: "global",
+    metric: "raceCleanLandings",
+  },
+  {
+    code: "ACH-013",
+    title: "Ni contigo ni sin ti",
+    description: "Empata 1 / 3 / 10 carreras multijugador.",
+    tiers: [1, 3, 10],
+    unit: "DRAWS",
+    scope: "global",
+    metric: "raceDraws",
   },
 ];
 

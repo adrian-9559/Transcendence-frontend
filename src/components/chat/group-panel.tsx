@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/i18n/language-provider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut, Trash2, UserX } from "lucide-react";
@@ -51,16 +52,18 @@ export function GroupPanel({
   me,
   onClose,
   onChanged,
-  onDeleted,
+  onGone,
 }: {
   groupId: string;
   me: string | null;
   onClose: () => void;
   /** Lo que pasa en la lista del chat: alguien entró o salió. */
   onChanged: () => void;
-  /** El grupo ha dejado de existir: hay que quitarlo de la lista. */
-  onDeleted: () => void;
+  /** El grupo ya no es tuyo —lo has dejado o lo has borrado—: hay que
+      quitarlo de la lista y dejar de tenerlo abierto. */
+  onGone: () => void;
 }) {
+  const { t, tm } = useLanguage();
   const [group, setGroup] = useState<Group | null>(null);
   const [friends, setFriends] = useState<Pilot[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -115,14 +118,14 @@ export function GroupPanel({
         onChanged();
       } catch (error) {
         setProblem(
-          error instanceof Error && error.message ? error.message : "Something went wrong",
+          error instanceof Error && error.message ? error.message : t("api.somethingWrong"),
         );
       } finally {
         inflight.current.delete(key);
         setBusy(new Set(inflight.current));
       }
     },
-    [refresh, onChanged],
+    [refresh, onChanged, t],
   );
 
   /* Mientras no llega el grupo no hay nada que gestionar. Se enseña el
@@ -130,8 +133,8 @@ export function GroupPanel({
      está cargando o si el grupo ha desaparecido. */
   if (!group) {
     return (
-      <Sheet title="GROUP" onClose={onClose}>
-        <p className="hud text-vector-mid">LOADING…</p>
+      <Sheet title={t("chat.group")} onClose={onClose}>
+        <p className="hud text-vector-mid">{t("chat.loading")}</p>
       </Sheet>
     );
   }
@@ -145,7 +148,16 @@ export function GroupPanel({
   const remove = (userId: string) =>
     run(`rm:${groupId}:${userId}`, () => removeGroupMember(groupId, userId));
 
-  const leave = () => me && run(`leave:${groupId}`, () => removeGroupMember(groupId, me));
+  /* Salir es, para quien sale, lo mismo que borrarlo: el grupo deja de
+     estar en su lista. Por eso avisa igual que `destroy`; sin esto el
+     chat seguía con el grupo elegido y en el móvil se quedaba en «NO
+     CONVERSATION OPEN» sin forma de volver a la lista. */
+  const leave = () =>
+    me &&
+    run(`leave:${groupId}`, async () => {
+      await removeGroupMember(groupId, me);
+      onGone();
+    });
 
   const add = (userId: string) =>
     run(`add:${groupId}:${userId}`, () => addGroupMember(groupId, userId));
@@ -153,7 +165,7 @@ export function GroupPanel({
   const destroy = () =>
     run(`del:${groupId}`, async () => {
       await deleteGroup(groupId);
-      onDeleted();
+      onGone();
     });
 
   return (
@@ -163,12 +175,12 @@ export function GroupPanel({
           role="alert"
           className="hud mb-4 border border-alert/50 bg-alert/10 px-3 py-2.5 text-alert-soft"
         >
-          {problem}
+          {tm(problem)}
         </p>
       )}
 
       <p className="hud mb-2 text-[0.625rem] text-vector-mid">
-        MEMBERS — {group.members.length}
+        {t("chat.members", { n: group.members.length })}
       </p>
 
       <ul className="flex flex-col gap-1.5">
@@ -184,12 +196,12 @@ export function GroupPanel({
             >
               <PilotMark avatar={pilot.avatar} avatarUrl={pilot.avatarUrl} hue={pilot.hue} size={24} />
               <span className="pixel-case min-w-0 flex-1 truncate text-[0.6875rem] text-vector">
-                {pilot.id === me ? "YOU" : pilot.name}
+                {pilot.id === me ? t("chat.you") : pilot.name}
               </span>
 
               {owner && (
                 <span className="hud-chip shrink-0 border border-neon/40 px-1.5 py-0.5 text-neon">
-                  ADMIN
+                  {t("chat.admin")}
                 </span>
               )}
 
@@ -199,7 +211,7 @@ export function GroupPanel({
                   onClick={() => remove(pilot.id)}
                   disabled={busy.has(key)}
                   className="hud cursor-pointer p-1 text-vector-off transition-colors hover:text-alert disabled:cursor-not-allowed disabled:text-vector-off"
-                  aria-label={`Remove ${pilot.name} from ${group.name}`}
+                  aria-label={t("chat.removeFromGroup", { name: pilot.name, group: group.name })}
                 >
                   <UserX size={12} strokeWidth={2} aria-hidden />
                 </button>
@@ -212,11 +224,11 @@ export function GroupPanel({
       {/* Invitar: los amigos que todavía no están dentro. */}
       {full ? (
         <p className="hud mt-4 text-[0.625rem] text-vector-mid">
-          THE GROUP IS FULL — {MAX_MEMBERS} PILOTS
+          {t("chat.groupFull", { n: MAX_MEMBERS })}
         </p>
       ) : candidates.length > 0 ? (
         <div className="mt-4">
-          <p className="hud mb-2 text-[0.625rem] text-vector-mid">ADD MEMBER</p>
+          <p className="hud mb-2 text-[0.625rem] text-vector-mid">{t("chat.addMember")}</p>
           <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
             {candidates.map((pilot) => {
               const key = `add:${groupId}:${pilot.id}`;
@@ -239,7 +251,7 @@ export function GroupPanel({
         </div>
       ) : (
         <p className="hud mt-4 text-[0.625rem] text-vector-mid">
-          EVERYONE YOU KNOW IS ALREADY IN
+          {t("chat.everyoneIn")}
         </p>
       )}
 
@@ -250,14 +262,14 @@ export function GroupPanel({
           confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="hud min-w-0 flex-1 text-[0.625rem] text-alert">
-                DELETE THIS GROUP FOR EVERYONE?
+                {t("chat.deleteGroupConfirm")}
               </p>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
                 className={softButton}
               >
-                CANCEL
+                {t("race.cancel")}
               </button>
               <button
                 type="button"
@@ -266,7 +278,7 @@ export function GroupPanel({
                 className={`${dangerButton} flex items-center gap-1.5`}
               >
                 <Trash2 size={13} strokeWidth={2} aria-hidden />
-                {busy.has(`del:${groupId}`) ? "DELETING…" : "DELETE"}
+                {busy.has(`del:${groupId}`) ? t("chat.deleting") : t("chat.delete")}
               </button>
             </div>
           ) : (
@@ -276,7 +288,7 @@ export function GroupPanel({
               className={`${quietButton} flex items-center justify-center gap-1.5`}
             >
               <Trash2 size={13} strokeWidth={2} aria-hidden />
-              DELETE GROUP
+              {t("chat.deleteGroup")}
             </button>
           )
         )}
@@ -288,7 +300,7 @@ export function GroupPanel({
           className={`${quietButton} flex items-center justify-center gap-1.5`}
         >
           <LogOut size={13} strokeWidth={2} aria-hidden />
-          LEAVE GROUP
+          {t("chat.leaveGroup")}
         </button>
       </div>
     </Sheet>

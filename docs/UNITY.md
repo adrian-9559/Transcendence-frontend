@@ -228,16 +228,21 @@ resultado, **medición de estadísticas** y **envío del resultado**.
 
 | Campo / método | Qué hace |
 | --- | --- |
-| `maxVerticalSpeed = 2.5` | tope de velocidad vertical para un aterrizaje válido |
+| `maxVerticalSpeed = 2.5` | tope de velocidad de caída para un aterrizaje válido |
 | `maxHorizontalSpeed = 1.5` | tope de velocidad horizontal |
 | `maxLandingAngle = 10°` | tope de inclinación |
-| `baseLandingPoints = 100` | puntos por aterrizaje × multiplicador de la plataforma |
+| `smoothAngularSpeed = 55` | giro (º/s) a partir del cual baja la nota del aterrizaje |
+| `minQualityReward = 0.5` / `maxQualityReward = 1.5` | puntos de un aterrizaje justo / perfecto (× `baseLandingPoints` × multiplicador) |
+| `resultDelay = 0.45` / `resultFade = 0.3` | respiro antes del menú y fundido del telón |
+| `baseLandingPoints = 100` | puntos base de aterrizaje × multiplicador de la plataforma |
 | `Awake()` | gravedad lunar + singleton `Instance` |
 | `Start()` | `currentScore = 0`, busca el lander, inicia `startTime`, crea la `APIManager` |
 | `Update()` | **muestrea stats mientras se vuela** (solo si la partida sigue viva) |
-| `FinishLanding(lander, pad, impactVelocity)` | único punto final de partida; calcula éxito/dureza/crash y llama a `SendResult` |
+| `FinishLanding(lander, pad, impactVelocity, contactPoint)` | único punto final de partida; nota el aterrizaje, escala puntos y llama a `SendResult` |
+| `LandingQuality(...)` | nota 0..1: peor eje (caída/deriva/inclinación/giro) + cercanía al centro |
 | `SendResult(finished)` | monta el `MatchPayload` y lo manda (una sola vez) |
 | `ShowResult(title, subtitle, accent)` | menú de fin de partida estilo app (titular + subtítulo + telón) |
+| `RevealResult()` | espera `resultDelay`, funde el telón y muestra texto/botón |
 | `EnsureResultPanel()` | crea el fondo negro al 88% bajo el texto (una vez) |
 | `StyleRestartButton()` | viste el botón uGUI de botón de la web (oscuro + texto claro) |
 | `RestartGame()` | `SceneManager.LoadScene` (partida limpia nueva) |
@@ -245,21 +250,37 @@ resultado, **medición de estadísticas** y **envío del resultado**.
 **Condiciones de resultado** (en `FinishLanding`):
 
 ```
-success      = pad != null && vSpeed ≤ 2.5 && hSpeed ≤ 1.5 && angle ≤ 10°
+success      = pad != null && caída ≤ 2.5 && hSpeed ≤ 1.5 && angle ≤ 10°
 hard landing = había plataforma pero se pasó de límites
 crash        = no había plataforma (roca/terreno)
 ```
 
-**Menú de fin de partida** (estilo de los menús de la app): al
-terminar, `ShowResult` pinta titular en mayúsculas con espaciado en
-el color del resultado + subtítulo apagado debajo (rich text de
-TMP), sobre un telón negro al 88% que atenúa el juego como un
-overlay `bg-void/90`, con el botón `RESTART` vestido de botón web
-(fondo oscuro, texto claro en mayúsculas). Todo se construye por
-código en `Start` (`EnsureResultPanel`, `StyleRestartButton`) para
-no editar el `.unity` a mano. Colores con significado, como en la
-web: blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro,
-`#ff3b52` (alerta) crash, `#6e8f97` (vector-dim) subtítulos.
+- La velocidad vertical es **solo la caída** (`max(0, −vy)`): un rebote
+  hacia arriba no cuenta como impacto.
+- La plataforma se resuelve por la **x del casco**
+  (`LandingPad.FindAt`), no por el collider que toque primero: rozar
+  la roca de al lado con una pata no invalida un aterrizaje centrado.
+
+**Nota del aterrizaje**: dentro de los límites, `LandingQuality` pesa
+el peor eje (caída, deriva, inclinación y giro) al 72% y la cercanía
+al centro de la plataforma al 28%. Los puntos van de
+`base × multiplicador × 0.5` (justo) a `× 1.5` (perfecto) y el
+titular cambia solo: `PERFECT LANDING` (≥ 0.72), `LANDING SUCCESSFUL`
+(≥ 0.4) o `ROUGH LANDING`. Así se nota la diferencia sin explicar
+nada en pantalla.
+
+**Menú de fin de partida** (modal de la web, desde la build 1.2.31):
+al terminar, Unity **ya no pinta su propio panel**: tras un retardo
+que deja ver el desenlace (0.45 s en éxito, +0.45 s en duro, +1.05 s
+en crash para no tapar la explosión), notifica a la página con
+`moonlander:match-result` y la web pinta el modal con el estilo de la
+app y el color de tema del usuario (ver §6.5). RETRY recarga la escena
+(`SendMessage("Restart")`), EXIT vuelve al menú de modos. El panel
+uGUI antiguo (`EnsureResultPanel` / `RevealResult` /
+`StyleRestartButton`) queda como **respaldo del Editor**, donde no hay
+página que avisar. Colores con significado, como en la web:
+blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro, `#ff3b52`
+(alerta) crash, `#6e8f97` (vector-dim) subtítulos.
 
 **Las estadísticas** (implementación del 14/12/2026):
 
@@ -270,7 +291,7 @@ web: blanco-neón éxito, `#ff7a1a` (fuego) aterrizaje duro,
 | `avgSpeed` | `distance / elapsed` — media **pesada por tiempo**, no promedio de frames | `SendResult()` |
 | `timeMs` | `(Time.time - startTime) × 1000`, mínimo 1 ms | `SendResult()` |
 | `fuel` | `lander.MaxFuel − lander.Fuel` = **lo consumido**, no lo que queda | `SendResult()` |
-| `score` | `currentScore` (100 × multiplicador por aterrizaje exitoso) | `SendResult()` |
+| `score` | `currentScore` (puntos de aterrizaje escalados por la nota) | `SendResult()` |
 
 Por qué así:
 
@@ -291,12 +312,15 @@ leer la respuesta.
 | Pieza | Detalle |
 | --- | --- |
 | `MatchPayload` | clase `[Serializable]` con los campos del contrato (§6.2) |
+| `MatchResultEvent` / `MatchSavedEvent` | JSON para la web: fin de partida y confirmación de guardado (§6.5) |
 | `Ensure()` | singleton perezoso: crea el `GameObject` si no existe o si murió al recargar la escena (el `== null` de Unity detecta objetos destruidos) |
 | `SetMode(string)` | método invocado desde la web con `SendMessage` (§7) |
+| `Restart(string)` | reinicio desde el modal de la web (`SendMessage("Restart")` → `GameManager.RestartGame()`; lleva parámetro aunque lo ignore porque `SendMessage` desde JS siempre manda uno) |
 | `Endpoint()` | origen de la página + `/api/matches` (§6.1) |
 | `ResolveMode()` | modo por `SendMessage`, si no por hash, si no `"landing"` |
 | `PostMatch()` | coroutine con hasta **3 intentos**, 2 s entre intentos |
-| `HandleSuccess()` | parsea el 201 y loguea `match.id` y nº de logros desbloqueados |
+| `HandleSuccess()` | parsea el 201, loguea `match.id` y nº de logros, y avisa a la web con `match-saved` para completar el modal |
+| **401** | sin sesión: **no se reintenta** (el body no es el problema) y se avisa a la web con `auth-required` para que redirija al login (§6.4) |
 
 Garantías de envío:
 
@@ -320,24 +344,45 @@ Garantías de envío:
 - **Combustible**: `maxFuel = 100`, `fuelConsumption = 12/seg` solo
   mientras hay empuje; llega a 0 y el motor se apaga (sigue cayendo).
 - **Propiedades públicas** que consumen otros scripts:
-  `Fuel`, `MaxFuel`, `Velocity`, `Angle` (desviación de la vertical).
-- **`Freeze()`** al terminar: controles off, velocidad a cero, cuerpo
-  a `RigidbodyType2D.Static`.
+  `Fuel`, `MaxFuel`, `Velocity`, `Angle` (desviación de la vertical),
+  `AngularSpeed` (giro en º/s).
+- **`SettleLanding(tidy)`** al terminar: corta controles y motor,
+  amortigua la velocidad y deja que la nave se apoye durante
+  0.18 s (0.12 s en crash); después `Freeze()` la deja
+  `RigidbodyType2D.Static`. Así el impacto se ve antes del menú.
 - **`OnCollisionEnter2D`**: el único final de partida. Ignora si los
   controles ya están off (evita doble disparo), captura
-  `collision.relativeVelocity` (la velocidad del impacto) y llama a
+  `collision.relativeVelocity` (quedándose con la componente más
+  desfavorable del último paso de física), saca el punto de contacto
+  y resuelve la plataforma por la x del casco
+  (`LandingPad.FindAt`). Llama a
   `GameManager.Instance.FinishLanding(...)`.
+- **`PlayImpactBurst(contactPoint, severity)`**: delega en
+  `LanderEffects`; la severidad (0..1) decide polvo suave vs. fuego
+  y chispas.
 
 > Usa **Input System** (`Keyboard.current`): si `Keyboard.current` es
 > `null` (nunca ha llegado un evento de teclado), `Update` sale sin
 > hacer nada. En pruebas automatizadas esto importa (§11.3).
 
-### 5.4 `HUDController.cs` — la telemetría en pantalla
+### 5.4 `HUDController.cs` — telemetría para los indicadores de la web
 
-Cada frame pinta: `FUEL`, `H-SPEED`, `V-SPEED` (solo descendente) y
-`ALTITUDE` (altura sobre el terreno, usando
-`TerrainGenerator.GetHeightAt(x)`). Es **solo visual**: no alimenta
-las stats enviadas (esas las mide `GameManager`).
+Cada frame mide: combustible que queda, `H-SPEED`, `V-SPEED` (solo
+descendente), `ALTITUDE` (altura sobre el terreno, usando
+`TerrainGenerator.GetHeightAt(x)`), ángulo firmado e inclinación. Es
+**solo visual**: no alimenta las stats enviadas (esas las mide
+`GameManager`). Desde la carrera emite además **`x`/`y`** (posición de
+la nave): la web los reenvía como `progress` y el rival los dibuja con
+`RivalIndicator` (§5.9).
+
+En WebGL no pinta sus textos (la web los sustituye por sus
+indicadores, ver §8.1): emite la lectura por el puente
+(`moonlander:telemetry`, ~12 Hz) y esconde los `TMP_Text` — incluido
+`POINTS`, que en vuelo siempre es 0 y sale en el modal al aterrizar.
+En el Editor siguen los textos de siempre, con `H-SPEED` y `V-SPEED`
+tiñéndose de `#ff7a1a` al acercarse a los límites (`warningStart` =
+0.65 del límite; el aviso de "vas fuerte" es el color, sin texto
+nuevo). En la web ese aviso son las zonas rojas de los diales.
 
 ### 5.5 `LandingPad.cs` — marcador de plataforma
 
@@ -346,28 +391,89 @@ Dos propiedades (`Width`, `ScoreMultiplier`) que
 generar la plataforma. `GameManager` lee `ScoreMultiplier` para el
 puntos.
 
+Además, el componente mide su `EdgeCollider2D` la primera vez que
+hace falta y guarda `CenterX` y `HalfWidth` en coordenadas de mundo.
+Un registro estático (`OnEnable` / `OnDisable`) permite resolver con
+`LandingPad.FindAt(worldX)` qué plataforma hay bajo el casco, sin
+depender del collider del contacto; `DistanceFromCenter` alimenta la
+parte de precisión de la nota.
+
 ### 5.6 `TerrainGenerator.cs` — el terreno procedural
 
-El script más grande (~640 líneas). Corre en `Awake()`:
+El script más grande (~1190 líneas). Corre en `Awake()` y genera un
+terreno **infinito a lo ancho**, trozo a trozo:
 
-1. **Perfil**: `sampleCount = 160` puntos, anclas de
-   `controlPointCount = 15` con altura aleatoria alrededor de
-   `averageHeight = −3.2` ± `heightVariation = 2.2`, más detalle de
-   Perlin (`detailAmount = 0.12`). Todo escalado al tamaño de la
-   cámara ortográfica.
-2. **Semilla**: `randomSeed = 0` → semilla aleatoria en cada partida
-   (terreno distinto siempre); un valor fijo lo reproduciría.
-3. **Zonas de aterrizaje**: `numberOfPads = 3` plataformas aplanadas
-   que no se solapan (100 intentos de colocación), anchos de
-   `wide (16%)` a `narrow (7.5%)` del terreno. **Cuanto más estrecha,
-   mayor el multiplicador** (de 5X a 2X) — así el riesgo paga.
-4. **Dibujo**: un `LineRenderer` para el perfil del terreno y otro
-   (más grueso, por encima) para cada plataforma.
-5. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
+1. **Trozos**: `chunkUnits = 60` unidades por trozo y
+   `streamRadius = 2` trozos vivos a cada lado del jugador: al volar
+   se generan los de delante y se sueltan los de atrás
+   (`Update()` → `EnsureChunks(focusX)`).
+2. **Perfil**: función pura de `x` (`ProfileHeight`) — anclas cada
+   `anchorSpacing = 1.8` unidades unidas con **interpolación suave**
+   (sin esquinas duras) más detalle de Perlin continuo
+   (`detailFrequency = 0.255`; `detailAmount` en la escena vale 1).
+   La altura de cada ancla sale de `AnchorHeight(i)`, determinista
+   por índice y semilla, y se multiplica por `reliefScale = 0.45`
+   para que el suelo sea más regular. **Cualquier trozo calcula lo
+   mismo y empalman sin costura**.
+3. **Semilla**: mapa **fijo** por defecto (`DefaultMapSeed`), así que
+   todas las partidas ocurren en el mismo mundo. `randomizeEachRun`
+   (Inspector) recupera el terreno distinto en cada arranque y
+   `randomSeed` ≠ 0 permite elegir otra semilla concreta.
+4. **Zonas de aterrizaje**: `padsPerChunk = 2` (3 en el trozo de
+   salida, con la zona central reservada como base segura). **Cuanto
+   más lejos del origen, mayor el multiplicador** y más estrecha la
+   plataforma — así el riesgo paga.
+   - **Transición sin escalón**: el suelo se lleva del todo hasta la
+     altura de la base (`padBlendStrength = 1`; antes solo al 70 % y
+     quedaba una pared en un lado). La transición mide al menos 1 u y
+     se alarga con el desnivel para no pasar de la cuesta
+     `padBlendSlope` (tope `padMaxBlend` u por lado).
+   - **Aspecto «luces de pista»**: la pista es una línea blanca
+     (`padColor`, `padLineWidthFactor` veces la línea del suelo), con
+     una luz ámbar con halo en cada punta y `padTrailDots` puntitos que
+     siguen hacia fuera apoyados en el suelo (`CreatePadLights`). Las
+     luces usan un material sin iluminar para brillar aunque el suelo
+     esté a oscuras; `padLights` las apaga.
+5. **Suelo lunar** (`BakeChunk`), estilo «luna oscura»: textura por
+   trozo en gris oscuro que se apaga hacia abajo (`surfaceTopColor` →
+   `surfaceMidColor` al 40 % → `surfaceDeepColor` a
+   `surfaceGradientDepth` unidades bajo la superficie), con manchas
+   suaves y grano fino, sin cráteres dibujados (en 2D los cráteres y
+   montañas los hace la silueta). Detrás del borde va una **sierra
+   lejana** sin colisión
+   (`drawFarRidge`, `RidgeHeightAt`). Todo es función pura de `x`
+   mundial, así que los trozos empalman sin costura. Va en
+   `sortingOrder = -1`, detrás de las plataformas; la silueta clara es
+   la línea del terreno (`terrainColor` de la escena). El degradado y
+   la luz se calculan con el terreno **sin piedras** (`BaseHeightAt`),
+   para que cada piedra no deje una franja vertical debajo.
+   - **Relieve variado** (`varyRelief`): un ruido lento reparte zonas
+     llanas (~25 %), normales (~45 %) y difíciles (~30 %), de unas
+     15–20 unidades cada una (`ReliefFactor`, `DetailFactor`).
+   - **Valles anchos** (`stretchValleys`): el paso entre anclas varía
+     de ~1,4 a ~4,4 unidades a lo largo del mapa (`AnchorT`).
+   - **Cráteres** (`drawCraters`, `ApplyCraters`): en la propia línea,
+     con borde, cuenco y fondo plano para aterrizar; ~1 de cada 3 sale
+     ancho. Uno como mucho cada `craterCellUnits`, nunca en pendientes
+     fuertes ni cerca de la salida.
+   - **Piedras** (`drawRocks`, `BuildRocks`): bultos de caras planas
+     sumados a la línea, así que tienen el mismo material y **colisión**.
+     Por toda la superficie (~48 cada 100 u), en tres tamaños
+     (pequeñas, medianas y alguna grande), con un hueco mínimo de
+     `rockGap` entre ellas. Algo más junto al borde de los cráteres; en
+     laderas solo pequeñas o medianas; nunca en el fondo de un cráter,
+     en las plataformas (±0,6 u) ni en la salida. Para que quepan en la línea,
+     `sampleSpacing` baja a 0,04 (≈1.500 puntos por trozo).
+6. **Colisión**: `EdgeCollider2D` por tramos — `Generated_Rock_*` para
    roca y `Generated_Pad_*` para plataformas (estos últimos llevan el
    componente `LandingPad`).
-6. **Etiquetas**: un `TextMeshPro` "2X"…"5X" bajo cada plataforma.
-7. `GetHeightAt(worldX)` interpola la altura para el HUD.
+7. **Cuevas**: desactivadas (`cavesPerChunk = 0`) para quedarse con el
+   relieve del terreno original; subiendo ese valor en el Inspector
+   vuelven (techo, suelo, repisas).
+8. **Etiquetas**: un `TextMeshPro` en negrita con el multiplicador bajo
+   cada plataforma, en claro (`padLabelColor`) para leerse sobre el
+   suelo oscuro.
+9. `GetHeightAt(worldX)` interpola la altura para el HUD.
 
 > Todo objeto generado se llama `Generated_*` y `ClearGeneratedObjects`
 > lo borra antes de regenerar, así que se puede re-generar en caliente.
@@ -376,15 +482,47 @@ El script más grande (~640 líneas). Corre en `Awake()`:
 
 | Script | Qué hace |
 | --- | --- |
-| `CameraFollow.cs` | `LateUpdate` con `Vector3.Lerp` sigue al lander con offset Z −10 |
+| `CameraFollow.cs` | `LateUpdate` con `Vector3.Lerp` sigue al lander con offset Z −10; `lookDown` (1,2) mantiene el suelo en pantalla, `minCameraY`/`maxCameraY` acotan el recorrido |
 | `CircularText.cs` | `[ExecuteAlways]`: reparte un texto (p. ej. "BAKE NFT · …") en círculo con TMP y lo rota; reconstruye los hijos al cambiar el texto |
 | `CyberButtonHover.cs` | micro-animación de botones uGUI: escala y glow al pasar/pressionar el ratón (corutina de 0.12 s) |
+| `RivalIndicator.cs` | solo `mode=race` (§5.9): chip del rival, marcador en pantalla y flecha de borde; UI creada por código |
+
+> **Perfil de postproceso que manda**: el prefab `PostProcess` apunta a
+> `Assets/Renderer/DefaultVolumeProfile.asset`. Hay otro homónimo en
+> `Assets/Settings/` que **no** se usa; el `FilmGrain` que ensuciaba el
+> suelo (intensidad máxima) vivía en el de `Renderer/` y está apagado
+> ahí. Editar el de `Settings/` no cambia el juego.
+
+### 5.9 `RivalIndicator.cs` + carrera — qué añade el multijugador
+
+La carrera no duplica el juego: es la misma escena con cuatro piezas
+nuevas (detalle completo del protocolo en [`MULTIPLAYER.md`](MULTIPLAYER.md)):
+
+1. **Semilla por URL**: `TerrainGenerator.ResolveSeed()` lee `seed=`
+   del hash (`#mode=race&seed=N`) antes que cualquier otra fuente.
+   Los dos clientes —y cada RETRY, que relee la URL— generan el mismo
+   terreno. Sin parámetro, el comportamiento es el de siempre.
+2. **`RivalIndicator`** (arriba): se auto-crea (`Ensure()`, canvas
+   colgado del propio objeto con `DontDestroyOnLoad` para sobrevivir
+   al RETRY) y solo se activa si `ResolveMode() == "race"`. Recibe
+   `{x,y,landings,state}` por `SendMessage("RivalIndicator",
+   "SetRival", json)` a ~4 Hz y pinta chip + marcador/flecha con
+   seguimiento suavizado.
+3. **Evento `moonlander:race-start`**: `GameManager.Start` lo emite
+   (solo en carrera, vía `WebBridge.NotifyRaceStart` + jslib) en cada
+   carga de escena; la web vuelve el estado del vuelo a `flying`.
+4. **Telemetría con `x`/`y`** (§5.4) para el punto 2.
+
+El enlace web↔Unity de la carrera (servidor, frames, overlays) no
+vive aquí: está en `MULTIPLAYER.md` §4–§7.
 
 ### 5.8 Qué scripts alimentan el sistema de logros
 
 El catálogo de logros vive en la tabla `achievements` del backend
-(9 logros ACH-001…ACH-009, ver `docs/LOGROS.md`). Métricas que el
-juego **puede** alimentar con lo que mide hoy:
+(13 logros ACH-001…ACH-013, ver `docs/LOGROS.md`). A los de carrera
+(ACH-010…013) no los alimenta este payload: los registra el árbitro
+del WebSocket al cerrar la sala (ver `MULTIPLAYER.md` §8). Métricas que
+el juego **puede** alimentar con lo que mide hoy:
 
 | Métrica del payload | Logros que la usan | ¿El juego la llena? |
 | --- | --- | --- |
@@ -514,7 +652,10 @@ Por qué mismo origen:
 ### 6.4 Reintentos y semántica de "enviado"
 
 ```
-intento 1 ──2xx──► éxito, se para
+intento 1 ──2xx──► éxito, se para (+ avisa a la web con match-saved)
+    │
+    ├─ 401 ──► sin sesión: avisa a la web (auth-required → login),
+    │           no se reintenta (el body no es el problema)
     │
     ├─ 4xx ──► error definitivo, se para (no se reenvía el mismo body)
     │
@@ -525,11 +666,51 @@ Reglas de `docs/LEADERBOARD.md` §2.6 que se implementan aquí:
 mandar al terminar, no reenviar un `201`, reintentar con el mismo
 body si la red falla, no mandar `level`.
 
+### 6.5 Puente Unity → web (desde la build 1.2.31)
+
+La web no puede leer dentro del canvas, así que Unity la avisa con
+**eventos DOM** sobre `window` (ver `Assets/Plugins/WebGL/
+MoonlanderBridge.jslib` + `Assets/Scripts/WebBridge.cs`):
+
+| Evento (`detail`) | Cuándo lo emite Unity | Qué hace la web (`unity-game.tsx`) |
+| --- | --- | --- |
+| `moonlander:match-result` (JSON `{outcome,title,subtitle,points,multiplier,quality}`) | al terminar, tras el retardo del desenlace | pinta el modal de resultado con el estilo y el color de tema de la app |
+| `moonlander:match-saved` (JSON `{matchId,unlocked:[{code,tier}]}`) | con el 201 del backend | completa el modal (SYNCED ✓ + logros); con el `matchId` y el `outcome` de `match-result` la web apunta cómo acabó (`PATCH /api/matches/:id/outcome`, `success` → `landed`) para el historial del perfil |
+| `moonlander:telemetry` (JSON `{fuel,fuelMax,vSpeed,hSpeed,altitude,angle,vLimit,hLimit}`) | ~12 Hz mientras se vuela (`HUDController`) | mueve los indicadores + marca `telemetryLive` |
+| `moonlander:auth-required` (sin detail) | con un 401 (sesión caducada a mitad de partida; el invitado no llega a mandar nada) | con sesión caducada: `router.push("/signin?next=/game")` |
+
+`telemetryLive` (desde la build 1.2.38): `createUnityInstance`
+resuelve —`ready`— y la escena tarda unos segundos más en arrancar.
+Los indicadores, los botones táctiles y la propia pantalla de carga
+esperan a la **primera telemetría** (la escena vive de verdad): así
+no salen a cero ni se ve nada a medias entre `ready` y el juego.
+
+**Sin splash "MADE WITH Unity"** (desde la build 1.2.39): el player
+la trae apagada en `ProjectSettings.asset` y en el perfil
+`Web - Desktop - Release` (`m_ShowUnitySplashScreen: 0`,
+`m_ShowUnitySplashLogo: 0`) — hace falta re-apagarla en **los dos
+sitios**, porque el perfil sobreescribe los ajustes globales al
+construir. La pantalla que se ve durante la carga es la nuestra
+(`unity-game.tsx`): fondo `void`, título en píxel con glow, barra de
+progreso neón con % mientras descarga, y `INITIALIZING MODULE` con
+puntos parpadeantes cuando ya solo falta arrancar la escena. Muestra
+en `docs/img/13-loading.png`.
+
+Fuera de WebGL (Editor) no hay página: `WebBridge` devuelve `false`
+y Unity usa su panel uGUI de respaldo. `/game` no es ruta privada: el
+invitado juega y la partida no se manda: mientras el juego está
+montado, `unity-game.tsx` envuelve el `fetch` de la página (Unity
+hace sus peticiones con él) y, sin sesión, contesta el
+`POST /api/matches` con un 200 vacío sin que salga nada a la red. Así
+no hay 401 ni errores en la consola; la web apunta la partida en el
+navegador (`lib/guest-matches.ts`) y el modal dice GUEST — SCORE NOT
+SAVED.
+
 ---
 
 ## 7. El paso de estado: de la tarjeta de la web al juego
 
-Hay **tres estados** que la web le pasa a Unity, todos por el mismo
+Hay **cuatro estados** que la web le pasa a Unity, todos por el mismo
 canal (`SendMessage` a la `APIManager`), todos con el mismo problema
 de timing y la misma solución de reintentos:
 
@@ -538,6 +719,8 @@ de timing y la misma solución de reintentos:
 | Modo (`landing`/`race`) | `SetMode(string)` | `pushState` a +1.2, +3.5, +6 y +9 s del READY (además del hash, §7.1) |
 | Teclas | `SetBindings(json)` | al cambiar en OPTIONS + en cada `pushState` |
 | Pausa | `SetPaused("1"/"0")` | al abrir/cerrar el menú, con reintentos en una ventana de 10 s (0, 250, 500, 1000…10000 ms) + en cada `pushState` |
+| Reinicio | `Restart("…")` | botón RETRY del modal de resultado (§6.5) |
+| Táctil | `SetTouch("accion:0/1")` | al pulsar/soltar cada botón o mover el joystick (§7.2) |
 
 **Por qué reintentos**: al resolverse `createUnityInstance` la
 escena **todavía no ha creado** la `APIManager` (en SwiftShader tarda
@@ -572,10 +755,12 @@ const backendMode = modeId === "time-attack" ? "race" : "landing";
 Unity recibe el modo por **dos canales redundantes**:
 
 1. **Hash de la URL (principal)** — antes de crear la instancia, la
-   web escribe `#mode=landing` (o `#mode=race`) con
+   web escribe `#mode=landing` (o `#mode=race&seed=<N>` en carrera,
+   con la semilla que manda el servidor) con
    `history.replaceState`. Unity lo lee en el momento del envío con
-   `Application.absoluteURL.Contains("mode=race")`. No depende de
-   cuándo esté lista la escena: la URL ya está escrita.
+   `Application.absoluteURL.Contains("mode=race")` y la semilla con
+   el parser de `TerrainGenerator` (§5.9). No depende de cuándo esté
+   lista la escena: la URL ya está escrita.
 2. **`SendMessage` (refuerzo)** — al terminar de cargar, la web llama
    `instance.SendMessage("APIManager", "SetMode", backendMode)`.
    Si el objeto aún no existe, Unity lo descarta en silencio y
@@ -586,6 +771,32 @@ no quede un `#mode=` huérfano en la URL.
 
 `ResolveMode()` en orden: `SelectedMode` si es válido → hash →
 `"landing"` por defecto.
+
+### 7.2 Entrada táctil (desde la build 1.2.38)
+
+En móvil no hay teclado (`Keyboard.current == null`) y el
+`LanderController` salía sin leer nada: ahora la entrada táctil se
+suma (`OR`) a la de teclado en el mismo `Update`, sin salir antes
+cuando no hay teclado.
+
+- La web manda `SendMessage("APIManager", "SetTouch", "thrust:1")`
+  (o `left`/`right`, `:0` al soltar); `APIManager.TouchLeft` /
+  `TouchRight` / `TouchThrust` son estáticos como las teclas y
+  sobreviven a la recarga de la escena.
+- Solo se mandan **cambios** (pulsar/soltar, lado del joystick): a 60
+  fps de pointermove, spamear `SendMessage` colgaría el puente.
+- Al suspender (menú, modal) la web suelta todo sin mandar basura:
+  así no queda un empuje pegado si se pausa con el dedo puesto.
+- Ojo con `thrustInput`: se resetea a `false` al inicio de cada
+  `Update` — antes solo se reasignaba con teclado, y sin él el primer
+  empuje táctil quedaba pegado para siempre.
+
+Salen **siempre** que el puntero principal es un dedo
+(`(pointer: coarse)`, `useIsTouchDevice`: móvil y tablet) y nunca con
+ratón, aunque la pantalla del portátil también sea táctil: no se pueden
+apagar, porque en un móvil sin ellos no habría forma de jugar. Lo único
+que se elige en CONTROLS es `TOUCH LAYOUT: BUTTONS/STICK` (en
+`localStorage`), y esa fila solo sale en aparatos táctiles.
 
 ---
 
@@ -619,31 +830,62 @@ no quede un `#mode=` huérfano en la URL.
   lo rechaza por no haber gesto reciente); al salir se llama a
   `exitFullscreen()`. Si el navegador la deniega, el modo inmersivo
   se apaña solo.
-- **Menú (orbe estilo chat)**: botón `cw-orb`/`cw-halo`/`cw-tip`
-  (las MISMAS clases que el orbe del chat) arriba a la derecha, que
-  **alterna** abrir/cerrar igual que el chat. Va envuelto en un
-  `div.absolute` porque `.cw-orb` declara `position: relative` y ese
-  CSS sin capa gana a la utilidad `absolute` de Tailwind (§12).
+- **Menú de pausa**: botón **⏸** arriba a la derecha de la caja, al
+  lado del de pantalla completa (sale cuando el runtime está listo).
+  En el móvil es la única puerta al menú: allí no hay ESC.
   - **`ESC` abre el menú de pausa cuando está cerrado y lo cierra
     cuando está abierto** (clásico); durante una captura de tecla,
     ESC cancela la captura. **Sin fullscreen automático**: el
     navegador reserva ESC para salir del fullscreen y la tecla no
-    llegaría a la página; el fullscreen queda como botón manual del
-    menú (entra y sale con el mismo botón).
-  - El menú trae: `CONTINUE` (reanuda), `OPTIONS` (rebind de
-    teclas), `FULLSCREEN` y `EXIT TO MENU`. Abrirlo pausa la partida
-    (§7); el overlay cubre el canvas con `bg-void/90`.
-- **Bindings**: estado en `localStorage` (`moonlander.bindings`),
-  captura con `event.code` (tecla física, layout-independiente),
-  chips por ranura con «PRESS…», `RESET` a defaults; cada cambio se
-  envía a Unity (`SetBindings`) y se guarda. **Los duplicados se
+    llegaría a la página; el fullscreen es su propio botón (y la F).
+  - El menú trae: `RESUME` (reanuda), `CONTROLS` y `EXIT TO MENU`
+    (sale al menú del juego; si está en pantalla completa, sale de
+    ella antes). Abrirlo pausa la partida (§7); el
+    overlay cubre el canvas con `bg-void/90`.
+- **CONTROLS** (`controls-panel.tsx`, el mismo panel que la sección
+  CONTROLS de `/settings`): táctil (botones o joystick, solo en
+  aparatos táctiles) y teclas. El estado vive en `src/lib/game-controls.ts`
+  (`useGameControls`, un `useSyncExternalStore` sobre
+  `localStorage`: `moonlander.bindings`,
+  `moonlander.touch-layout`), así que lo que se cambia en ajustes lo
+  lee el juego al arrancar. Captura con `event.code` (tecla física,
+  layout-independiente), chips por ranura con «PRESS…», `RESET KEYS`
+  a defaults; la captura escucha en fase de captura y corta el
+  evento, para que el juego no vea ese ESC ni esa F. Cada cambio de
+  teclas se envía a Unity (`SetBindings`). **Los duplicados se
   intercambian**: asignar una tecla ya usada la permuta con la
   desplazada, así ninguna tecla manda en dos acciones.
 - Estados que pinta: barra de progreso de carga, `MODULE FAULT` si
-  algo falla, diálogo `PAUSED`/`KEY BINDINGS`.
+  algo falla, diálogo `PAUSED`/`CONTROLS` (teclas + táctil).
 - Al desmontar: `instance.Quit()` + limpieza del hash del modo y de
   la clase del body.
 - Props: `modeId` (tarjeta elegida) y `onClose`.
+- **Indicadores** (`game-instruments.tsx`): cuatro cajas arriba con el
+  marco de los botones de pausa y pantalla completa — DESCENT y
+  SIDEWAYS (número y barra con marca en el límite), ALTITUDE y FUEL
+  (10 bloques). En rojo solo el número/barra que pasa del límite y el
+  combustible con ≤ 25 %. Rejilla a 8 px del borde y 8 px entre
+  cajas, alineada con esos botones: dos filas en caja estrecha (móvil),
+  una en ancha (container query sobre la caja del juego). Ya no
+  usa `angle` (la inclinación se ve en la nave). Vive
+  de la telemetría (§6.5) y solo aparece con `ready && telemetryLive`
+  —nunca sobre la carga ni sobre el arranque de la escena— y por
+  debajo del menú/modal.
+- **Controles táctiles** (`touch-controls.tsx`, desde la build
+  1.2.38): `↺ ↻ + ▲` (girar y empujar) o joystick + `▲`, con `pointer` events y
+  multitoque. Solo mandan cambios a Unity (§7.2) y se sueltan al
+  suspender. Visibles siempre en aparato táctil, nunca sin él.
+- **Modal de resultado** (desde la build 1.2.31): escucha los tres
+  eventos del puente (§6.5). Al llegar `match-result` pinta el modal
+  (`wire glow-ring`, titular en neón/fuego/alerta según desenlace,
+  subtítulo, logros si los hay, estado SYNCING/SYNCED) con RETRY
+  (`SendMessage("Restart")` + esconde el modal) y EXIT TO MENU.
+  Con `auth-required`: si se juega como invitado, el modal enseña
+  GUEST — SCORE NOT SAVED y un botón SIGN IN TO SAVE SCORES; si había
+  sesión (caducó a mitad de partida), redirige a `/signin?next=/game`.
+- **`/game` se puede jugar como invitado**: no está en `PRIVATE` de
+  `proxy.ts` ni en `PRIVATE_PATHS` de `auth-provider.tsx` (hay que
+  mantener las dos listas en sincronía).
 
 ### 8.2 `mode-select-screen.tsx` / `SplitHero`
 
@@ -714,63 +956,39 @@ unity build . \
 - El resultado también escribe `build/unity-build.provenance.json`
   (metadatos de la build; **no se versiona**, borrarlo).
 
-### 9.3 ⚠️ La trampa de Brotli (la sorpresa del 14/12/2026)
+### 9.3 Compresión desactivada (15/12/2026)
 
-El perfil **genera archivos `.br` (Brotli)**:
+El perfil `Web - Desktop - Release` lleva
+`webGLCompressionFormat: Disabled` (`2`): la build escribe
+`build.data`, `build.wasm` y `build.framework.js` **en crudo**, sin
+archivos `.br`.
 
-```
-build/Build/build.data.br          ← NUEVO (comprimido)
-build/Build/build.wasm.br          ← NUEVO
-build/Build/build.framework.js.br  ← NUEVO
-build/Build/build.data             ← VIEJO (¡no se toca!)
-build/Build/build.wasm             ← VIEJO (¡no se toca!)
-```
+Por qué:
 
-Pero **la web pide los archivos en crudo** (`build.data`, …) porque:
-
-1. El `unity-game.tsx` usa esas URLs (y siempre las usó).
-2. `next dev` **no** añade `Content-Encoding: br` a los `.br` — el
+1. La web sirve siempre los archivos en crudo: `unity-game.tsx` usa
+   esas URLs y `next dev` **no** añade `Content-Encoding: br` (el
    loader de Unity falla con *"still brotli-compressed… web server
-   did not specify Content-Encoding"*.
-3. Los navegadores solo aceptan `Content-Encoding: br` sobre HTTPS
-   (en `localhost` hacen excepción).
-4. El build anterior del equipo era "SIN COMPRESIÓN" (crudos), así
-   que ese era el estado conocido bueno.
+   did not specify Content-Encoding"*), y los navegadores solo
+   aceptan `br` sobre HTTPS.
+2. Comprimir para descomprimir a mano era **tiempo muerto**: el
+   Brotli del wasm se llevaba **~173 s de cada build** (de ~480 s en
+   total) y encada build había que pasar el `node -e` de
+   descompresión y borrar los `.br`.
 
-**Riesgo**: si copias a `public/` sin más, te llevas los crudos
-**VIEJOS** (sin tu código) junto a un loader nuevo → build roto o
-ejecutando código anterior. **Señal de alarma**: `grep -c "APIManager"
-build.data` da `0`.
+Con esto el flujo es: `unity build …` → copiar los 4 archivos a
+`public/` → subir `GAME_BUILD_VERSION`. Sin `.br`, sin `node -e`,
+sin `rm *.br`.
 
-**Solución aplicada** (brotli es sin pérdidas, se descomprime y ya):
+**Señal de alarma** (sigue vigente): si
+`grep -c "APIManager" build.data` da `0`, te has llevado un
+`build.data` viejo a `public/`.
 
-```bash
-cd frontend/game/MoonLander/build/Build
-node -e "
-const zlib=require('zlib'),fs=require('fs');
-for (const [src,dst] of [['build.data.br','build.data'],
-                         ['build.framework.js.br','build.framework.js'],
-                         ['build.wasm.br','build.wasm']]) {
-  fs.writeFileSync(dst, zlib.brotliDecompressSync(fs.readFileSync(src)));
-  console.log(dst, fs.statSync(dst).size, 'bytes');
-}"
-rm -f *.br   # no se versionan
-```
-
-Tamaños de la build del 14/12/2026 (Release):
-
-| Archivo | Antes (dev/sin comprimir) | Ahora |
-| --- | --- | --- |
-| `build.wasm` | 53.0 MB | **24.8 MB** |
-| `build.data` | 12.6 MB | 12.6 MB |
-| `build.framework.js` | 696 KB | 328 KB |
-| `build.loader.js` | 40.8 KB | 27.9 KB |
-
-> **Alternativa futura (no implementada)**: servir los `.br` de
-> verdad — cambiar las URLs del loader a `.br` y añadir en
-> `next.config.ts` un `headers()` que ponga `Content-Encoding: br`
-> para `/unity/moonlander/Build/*.br`. Aterrizaría el wasm en 6.4 MB,
-> pero exige verificar dev + Vercel; por eso se optó por el crudo.
+> **Alternativa futura (no implementada)**: volver a Brotli
+> (`webGLCompressionFormat: 0`) y servir `.br` de verdad — cambiar
+> las URLs del loader a `.br` y añadir en `next.config.ts` un
+> `headers()` con `Content-Encoding: br` para
+> `/unity/moonlander/Build/*.br`. Aterrizaría el wasm en ~6,4 MB,
+> pero exige verificar dev + Vercel.
 
 ### 9.4 Copiar a `public/` (paso obligatorio)
 
@@ -804,9 +1022,10 @@ versionados** en git; hay que commitearlos junto con los de
 ### 10.1 Cambiar algo del juego y publicarlo (flujo completo)
 
 1. Editar el/los `.cs` en `Assets/Scripts/`.
-2. Build (§9.2) → mirar `success: true`.
-3. Descomprimir `.br` si los hubiera (§9.3) + borrar
-   `unity-build.provenance.json`.
+2. Build (§9.2) → mirar `success: true`. Con `incrementalIl2cppBuild`
+   activo, un cambio en un `.cs` tarda ~65 s (antes ~8 min).
+3. Borrar `unity-build.provenance.json` (ya no hay `.br`: la
+   compresión está desactivada, §9.3).
 4. Copiar a `public/` (§9.4) + greps de verificación.
 5. Probar en local: `npm run dev` en `frontend` → `/game` → jugar.
 6. Commit de: scripts + `build/Build/*` + `public/…/Build/*`
@@ -897,9 +1116,10 @@ with sync_playwright() as p:
 
     # 1) sesión por la UI (deja la cookie httpOnly)
     page.goto("http://localhost:5500/signin", wait_until="networkidle")
+    page.get_by_role("button", name="SIGN IN WITH EMAIL").click()  # abre el formulario
     page.fill("#username", "e2e.moonlander@test.local")
     page.fill("#password", "MoonLander2026")
-    page.get_by_role("button", name="SIGN IN").click()
+    page.get_by_role("button", name="SIGN IN", exact=True).click()
     page.wait_for_url(lambda u: "/signin" not in u, timeout=30_000)
 
     # 2) lanzar ENDLESS (izquierda) o RACE (derecha)
@@ -964,10 +1184,10 @@ No rompe, pero en Unity 6 está obsoleto (depende del orden de IDs).
 ### 12.3 Build OK pero el juego no envía nada / ejecuta código viejo
 
 Síntoma: `grep "APIManager" build.data` → `0`.
-**Causa**: los crudos de `build/Build/` son de una build anterior
-(trampa de Brotli, §9.3).
-**Arreglo**: descomprimir los `.br` (§9.3), copiar de nuevo (§9.4) y
-volver a verificar los greps.
+**Causa**: los archivos de `build/Build/` son de una build anterior
+(ya no hay trampa de Brotli: la compresión está desactivada, §9.3).
+**Arreglo**: recompilar (§9.2), copiar de nuevo (§9.4) y volver a
+verificar los greps.
 
 ### 12.4 `NOT_SIGNED_IN` / `LICENSE_NOT_ACTIVE` / `Terms…`
 
@@ -1167,8 +1387,10 @@ Inspector. Terreno: campos de `TerrainGenerator` (semilla, nº de
 plataformas, anchos).
 
 **¿Cómo se reproduce una partida exacta?**
-Fijar `randomSeed` de `TerrainGenerator` a ≠ 0 (semilla fija) — con 0
-aleatoriza en cada arranque.
+El mapa ya es fijo (`DefaultMapSeed` en `TerrainGenerator`): cada
+arranque genera el mismo terreno. Para otro mundo concreto, pon
+`randomSeed` ≠ 0 en el Inspector; `randomizeEachRun` vuelve a
+aleatorizarlo.
 
 **¿Dónde están los logros y cómo se desbloquean?**
 Catálogo en la tabla `achievements` (backend), progreso en

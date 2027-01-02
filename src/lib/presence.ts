@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { DictKey } from "./i18n";
 
 /**
  * La presencia de un piloto, la única regla que la decide, y el estado
@@ -165,10 +166,10 @@ export function presenceFrom(lastSeenAt: number | null): Presence {
  * «tiene el chat abierto», «HA ESTADO POR AQUÍ HACE POCO» es «no lo
  * tiene pero acaba de estar» y «OFFLINE» es «no se le ve».
  */
-export const PRESENCE_LABEL: Record<Presence, string> = {
-  online: "ONLINE",
-  recently: "LAST SEEN RECENTLY",
-  offline: "OFFLINE",
+export const PRESENCE_LABEL: Record<Presence, DictKey> = {
+  online: "chat.online",
+  recently: "presence.recently",
+  offline: "presence.offline",
 };
 
 /* ══ EL ESTADO ════════════════════════════════════════════════ */
